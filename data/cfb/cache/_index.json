@@ -6,27 +6,27 @@
    "remaining": 0
   },
   "remaining": {
-   "at": "2026-12-05T18:23:35Z",
-   "n": 4909,
-   "t": 1796495015
+   "at": "2026-12-06T17:52:30Z",
+   "n": 4903,
+   "t": 1796579550
   }
  },
  "games__seasonType-postseason__year-2026": {
-  "at": "2026-12-05T18:23:34Z",
+  "at": "2026-12-06T17:52:26Z",
   "bytes": 3,
   "endpoint": "/games?seasonType=postseason&year=2026",
   "rows": 0,
   "sha": "cd0d4cc32346",
-  "t": 1796495014,
+  "t": 1796579546,
   "ttl": 21600
  },
  "games__seasonType-regular__year-2026": {
-  "at": "2026-12-05T18:23:33Z",
-  "bytes": 357380,
+  "at": "2026-12-06T17:52:26Z",
+  "bytes": 357355,
   "endpoint": "/games?seasonType=regular&year=2026",
   "rows": 902,
-  "sha": "f03ec473f78a",
-  "t": 1796495013,
+  "sha": "478183ddca35",
+  "t": 1796579546,
   "ttl": 21600
  },
  "games_teams__seasonType-regular__week-10__year-2026": {
@@ -63,6 +63,15 @@
   "rows": 78,
   "sha": "7830d8da221c",
   "t": 1795958869,
+  "ttl": 259200
+ },
+ "games_teams__seasonType-regular__week-14__year-2026": {
+  "at": "2026-12-06T17:52:29Z",
+  "bytes": 12949,
+  "endpoint": "/games/teams?seasonType=regular&week=14&year=2026",
+  "rows": 19,
+  "sha": "2cf9a81d966a",
+  "t": 1796579549,
   "ttl": 259200
  },
  "games_teams__seasonType-regular__week-4__year-2026": {
@@ -120,12 +129,12 @@
   "ttl": 259200
  },
  "lines__seasonType-regular__year-2026": {
-  "at": "2026-12-05T18:23:35Z",
-  "bytes": 389395,
+  "at": "2026-12-06T17:52:27Z",
+  "bytes": 389396,
   "endpoint": "/lines?seasonType=regular&year=2026",
   "rows": 1569,
-  "sha": "675d41059219",
-  "t": 1796495015,
+  "sha": "68a5a91f31f7",
+  "t": 1796579547,
   "ttl": 21600
  },
  "roster__year-2026": {
@@ -164,6 +173,15 @@
   "t": 1795958869,
   "ttl": null
  },
+ "stats_game_advanced__seasonType-regular__week-14__year-2026": {
+  "at": "2026-12-06T17:52:30Z",
+  "bytes": 3324,
+  "endpoint": "/stats/game/advanced?seasonType=regular&week=14&year=2026",
+  "rows": 38,
+  "sha": "4c0294cb0b51",
+  "t": 1796579550,
+  "ttl": null
+ },
  "stats_player_season__category-rushing__year-2025": {
   "at": "2026-09-26T02:34:42Z",
   "bytes": 925355,
@@ -183,12 +201,12 @@
   "ttl": null
  },
  "teams_fbs__year-2026": {
-  "at": "2026-11-21T20:06:14Z",
+  "at": "2026-12-06T17:52:28Z",
   "bytes": 161749,
   "endpoint": "/teams/fbs?year=2026",
   "rows": 138,
   "sha": "5dc158325843",
-  "t": 1795291574,
+  "t": 1796579548,
   "ttl": 1209600
  },
  "venues": {
