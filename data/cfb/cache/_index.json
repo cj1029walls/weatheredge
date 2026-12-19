@@ -6,27 +6,27 @@
    "remaining": 0
   },
   "remaining": {
-   "at": "2026-12-18T15:45:50Z",
-   "n": 4699,
-   "t": 1797608750
+   "at": "2026-12-19T10:49:00Z",
+   "n": 4695,
+   "t": 1797677340
   }
  },
  "games__seasonType-postseason__year-2026": {
-  "at": "2026-12-18T15:45:50Z",
-  "bytes": 16067,
+  "at": "2026-12-19T10:48:59Z",
+  "bytes": 16440,
   "endpoint": "/games?seasonType=postseason&year=2026",
-  "rows": 40,
-  "sha": "f78c8e416a01",
-  "t": 1797608750,
+  "rows": 41,
+  "sha": "7ccd5db6426e",
+  "t": 1797677339,
   "ttl": 21600
  },
  "games__seasonType-regular__year-2026": {
-  "at": "2026-12-18T15:45:49Z",
+  "at": "2026-12-19T10:48:58Z",
   "bytes": 357350,
   "endpoint": "/games?seasonType=regular&year=2026",
   "rows": 902,
   "sha": "6fa1ede9bdf9",
-  "t": 1797608749,
+  "t": 1797677338,
   "ttl": 21600
  },
  "games_teams__seasonType-regular__week-10__year-2026": {
@@ -75,12 +75,12 @@
   "ttl": 259200
  },
  "games_teams__seasonType-regular__week-15__year-2026": {
-  "at": "2026-12-16T04:30:58Z",
+  "at": "2026-12-19T10:49:00Z",
   "bytes": 3420,
   "endpoint": "/games/teams?seasonType=regular&week=15&year=2026",
   "rows": 5,
   "sha": "3087c1f3a532",
-  "t": 1797395458,
+  "t": 1797677340,
   "ttl": 259200
  },
  "games_teams__seasonType-regular__week-4__year-2026": {
@@ -138,12 +138,12 @@
   "ttl": 259200
  },
  "lines__seasonType-postseason__year-2026": {
-  "at": "2026-12-18T15:45:50Z",
-  "bytes": 11473,
+  "at": "2026-12-19T10:48:59Z",
+  "bytes": 11693,
   "endpoint": "/lines?seasonType=postseason&year=2026",
-  "rows": 43,
-  "sha": "73d660222fe0",
-  "t": 1797608750,
+  "rows": 44,
+  "sha": "98936658b128",
+  "t": 1797677339,
   "ttl": 21600
  },
  "lines__seasonType-regular__year-2026": {
