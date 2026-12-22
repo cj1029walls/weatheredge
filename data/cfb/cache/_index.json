@@ -6,27 +6,27 @@
    "remaining": 0
   },
   "remaining": {
-   "at": "2026-12-21T17:56:08Z",
-   "n": 4682,
-   "t": 1797875768
+   "at": "2026-12-22T14:59:31Z",
+   "n": 4607,
+   "t": 1797951571
   }
  },
  "games__seasonType-postseason__year-2026": {
-  "at": "2026-12-21T17:56:05Z",
-  "bytes": 17585,
+  "at": "2026-12-22T14:59:28Z",
+  "bytes": 17575,
   "endpoint": "/games?seasonType=postseason&year=2026",
   "rows": 44,
-  "sha": "c7c2632b6bc3",
-  "t": 1797875765,
+  "sha": "17bee91e060d",
+  "t": 1797951568,
   "ttl": 21600
  },
  "games__seasonType-regular__year-2026": {
-  "at": "2026-12-21T17:56:05Z",
+  "at": "2026-12-22T14:59:28Z",
   "bytes": 357350,
   "endpoint": "/games?seasonType=regular&year=2026",
   "rows": 902,
   "sha": "6fa1ede9bdf9",
-  "t": 1797875765,
+  "t": 1797951568,
   "ttl": 21600
  },
  "games_teams__seasonType-regular__week-10__year-2026": {
@@ -75,12 +75,12 @@
   "ttl": 259200
  },
  "games_teams__seasonType-regular__week-15__year-2026": {
-  "at": "2026-12-19T10:49:00Z",
+  "at": "2026-12-22T14:59:30Z",
   "bytes": 3420,
   "endpoint": "/games/teams?seasonType=regular&week=15&year=2026",
   "rows": 5,
   "sha": "3087c1f3a532",
-  "t": 1797677340,
+  "t": 1797951570,
   "ttl": 259200
  },
  "games_teams__seasonType-regular__week-4__year-2026": {
@@ -138,12 +138,12 @@
   "ttl": 259200
  },
  "lines__seasonType-postseason__year-2026": {
-  "at": "2026-12-21T17:56:06Z",
-  "bytes": 12714,
+  "at": "2026-12-22T14:59:29Z",
+  "bytes": 12708,
   "endpoint": "/lines?seasonType=postseason&year=2026",
   "rows": 48,
-  "sha": "d0d175aaac55",
-  "t": 1797875766,
+  "sha": "aade5ef349f1",
+  "t": 1797951569,
   "ttl": 21600
  },
  "lines__seasonType-regular__year-2026": {
@@ -156,12 +156,12 @@
   "ttl": 21600
  },
  "roster__year-2026": {
-  "at": "2026-12-14T23:32:09Z",
-  "bytes": 1260001,
+  "at": "2026-12-22T14:59:32Z",
+  "bytes": 1262162,
   "endpoint": "/roster?year=2026",
-  "rows": 11594,
-  "sha": "8b54bab7b7a1",
-  "t": 1797291129,
+  "rows": 11613,
+  "sha": "cb7560a532a4",
+  "t": 1797951572,
   "ttl": 604800
  },
  "stats_game_advanced__seasonType-regular__week-11__year-2026": {
