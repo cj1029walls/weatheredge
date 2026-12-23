@@ -476,7 +476,7 @@ def main():
                 leans.append(dict(k="RUSH FADE", side="FADE", who=e["team"],
                         rush=ident, rb=rb,
                     game=f"{a} @ {h}", neutral=neutral, cd=e["cdiff"],
-                    why=(f"{e['cdiff']} trench edge. {form_txt}. Edges this low finished under "
+                    why=(f"−{abs(e['cdiff'])} trench edge. {form_txt}. Edges this low finished under "
                          f"the {bench} median yards per carry {f_rate}% of the time in {years}.")))
     # keep the board scannable: biggest edges first, targets and fades each capped
     # so one side never crowds the other off the board

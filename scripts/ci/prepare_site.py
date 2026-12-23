@@ -215,15 +215,16 @@ def words():
         "index.html": ("Today in plain text", ["The strongest weather on the board:"] + big + ["Our record:"] + rec),
         "weather/index.html": ("Every sport's forecast in plain text", [r[0] for r in every] or [v[0] for v in L.values() if v[0]]),
         "record/index.html": ("The record in plain text", rec)}
-    blocks.update({f"{k}/index.html": ("Every forecast in plain text", [r[0] for r in v[1]] or [v[0]]) for k, v in L.items() if v[0]})
+    # out of season a sport's page has no forecasts to list: it keeps the one line saying when it is back
+    blocks.update({f"{k}/index.html": ("Every forecast in plain text", [r[0] for r in v[1]]) for k, v in L.items() if v[0]})
     done = 0
     for name, (title, items) in blocks.items():
         p, items = os.path.join(SITE, name), [x for x in items if x]
         s = read(p)
-        if "<!--words-->" not in s or not items:
+        if "<!--words-->" not in s:
             continue
         cls = "sec" if '<main class="wrap"' in s else "wrap sec"      # the home page sets its margins section by section
-        s = s.replace("<!--words-->", f'<section class="{cls}"><details class="more"><summary>{html.escape(title)}</summary><div class="in words"><p>{day}, all times Eastern.</p><ul>'
+        s = s.replace("<!--words-->", "" if not items else f'<section class="{cls}"><details class="more"><summary>{html.escape(title)}</summary><div class="in words"><p>{day}, all times Eastern.</p><ul>'
                       + "".join(f"<li>{html.escape(x, quote=False)}</li>" for x in items) + "</ul></div></details></section>")
         k = name.split("/")[0]
         if k in L and L[k][0]:                       # what the page says until its script has drawn it
