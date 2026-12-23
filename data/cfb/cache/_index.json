@@ -6,27 +6,27 @@
    "remaining": 0
   },
   "remaining": {
-   "at": "2026-12-23T15:47:37Z",
-   "n": 4604,
-   "t": 1798040857
+   "at": "2026-12-23T22:57:27Z",
+   "n": 4579,
+   "t": 1798066647
   }
  },
  "games__seasonType-postseason__year-2026": {
-  "at": "2026-12-23T15:47:36Z",
-  "bytes": 17559,
+  "at": "2026-12-23T22:57:25Z",
+  "bytes": 19315,
   "endpoint": "/games?seasonType=postseason&year=2026",
   "rows": 44,
-  "sha": "4bd571ada85d",
-  "t": 1798040856,
+  "sha": "4e0108b33178",
+  "t": 1798066645,
   "ttl": 21600
  },
  "games__seasonType-regular__year-2026": {
-  "at": "2026-12-23T15:47:36Z",
-  "bytes": 357350,
+  "at": "2026-12-23T22:57:25Z",
+  "bytes": 369362,
   "endpoint": "/games?seasonType=regular&year=2026",
   "rows": 902,
-  "sha": "6fa1ede9bdf9",
-  "t": 1798040856,
+  "sha": "3dd2f4436f68",
+  "t": 1798066645,
   "ttl": 21600
  },
  "games_teams__seasonType-regular__week-10__year-2026": {
@@ -138,12 +138,12 @@
   "ttl": 259200
  },
  "lines__seasonType-postseason__year-2026": {
-  "at": "2026-12-23T15:47:37Z",
-  "bytes": 12711,
+  "at": "2026-12-23T22:57:25Z",
+  "bytes": 12699,
   "endpoint": "/lines?seasonType=postseason&year=2026",
   "rows": 48,
-  "sha": "090e4adb8360",
-  "t": 1798040857,
+  "sha": "54fb3bad50bf",
+  "t": 1798066645,
   "ttl": 21600
  },
  "lines__seasonType-regular__year-2026": {
@@ -198,6 +198,15 @@
   "rows": 38,
   "sha": "4c0294cb0b51",
   "t": 1796579550,
+  "ttl": null
+ },
+ "stats_game_advanced__seasonType-regular__week-15__year-2026": {
+  "at": "2026-12-23T22:57:27Z",
+  "bytes": 874,
+  "endpoint": "/stats/game/advanced?seasonType=regular&week=15&year=2026",
+  "rows": 10,
+  "sha": "d8187574c2a6",
+  "t": 1798066647,
   "ttl": null
  },
  "stats_player_season__category-rushing__year-2025": {
