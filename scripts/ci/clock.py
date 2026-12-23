@@ -88,6 +88,11 @@ SLOTS = {
     "nascar-weekly.yml": [(EVERY, "06:19", 20.0)],
 }
 SKIP_IF_STARTING = {"odds-props.yml": "daily.yml"}
+# Football doesn't only play on its usual days (Christmas, December Saturdays,
+# bowls, playoffs), so its pre-game slots follow the live slate: one build about
+# two hours before each group of today's kickoffs. The table above is what is
+# used when the slate can't be read, and for college Saturdays in the regular season.
+KICKOFFS = {"nfl-weekly.yml": "/nfl/data.json", "cfb-weekly.yml": "/cfb/data.json"}
 
 # workflow -> minutes without any progress after which a run is stuck.
 # daily.yml: build <= 30 min, deploy <= 10, report <= 5. publish.yml: one job,
@@ -156,12 +161,40 @@ def open_slot(slots, now_et):
     return best
 
 
-def due_now(now_et=None, runs=runs_of):
+def kickoff(g):
+    """A game's kickoff in Eastern time, from either feed's sortTime."""
+    s = str(g.get("sortTime") or "")
+    try:
+        return datetime.fromisoformat(s).astimezone(ET) if "T" in s else datetime.strptime(s, "%Y-%m-%d%H:%M").replace(tzinfo=ET)
+    except ValueError:
+        return None
+
+
+def pregame(wf, slots, now_et, fetch):
+    """The table's slots, with the pre-game ones moved to today's real kickoffs."""
+    if wf not in KICKOFFS:
+        return slots
+    try:
+        games = fetch(KICKOFFS[wf]).get("games") or []
+    except Exception as e:
+        print(f"  {wf}: slate not readable ({str(e)[:80]}) — using the fixed pre-game times")
+        return slots
+    if wf == "cfb-weekly.yml" and not any(g.get("stage") for g in games):
+        return slots
+    out, last = [s for s in slots if s[0] == EVERY], None
+    for k in sorted(k for k in map(kickoff, games) if k and k.date() == now_et.date()):
+        if last is None or k - last >= timedelta(hours=2, minutes=30):
+            due, last = k - timedelta(minutes=115), k
+            out.append(((due.weekday(),), due.strftime("%H:%M"), 1.4))
+    return out
+
+
+def due_now(now_et=None, runs=runs_of, fetch=None):
     """Workflows to start on this tick, in SLOTS order."""
     now_et = now_et or datetime.now(ET)
     start = []
     for wf, slots in SLOTS.items():
-        slot = open_slot(slots, now_et)
+        slot = open_slot(pregame(wf, slots, now_et, fetch or fetch_feed), now_et)
         if not slot:
             print(f"  {wf}: no slot open")
             continue

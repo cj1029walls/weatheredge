@@ -654,7 +654,7 @@
     if (!root) return;
     var btns = $$("[data-tab]", root);
     var panels = btns.map(function (b) { return document.querySelector('[data-panel="' + b.getAttribute("data-tab") + '"]'); });
-    function pick(k, focus) {
+    function pick(k, focus, first) {
       btns.forEach(function (b, i) {
         var on = b.getAttribute("data-tab") === k;
         b.setAttribute("aria-selected", on ? "true" : "false");
@@ -662,7 +662,7 @@
         if (panels[i]) panels[i].hidden = !on;
         if (on && focus) b.focus();
       });
-      if (key) { try { sessionStorage.setItem(key, k); } catch (e) {} }
+      if (key && !first) { try { sessionStorage.setItem(key, k); } catch (e) {} }      // remember a choice, not the default
       if (onChange) onChange(k);
     }
     btns.forEach(function (b, i) {
@@ -680,7 +680,7 @@
       var cur = btns.filter(function (b) { return b.getAttribute("aria-selected") === "true"; })[0] || btns[0];
       start = cur && cur.getAttribute("data-tab");
     }
-    if (start) pick(start);
+    if (start) pick(start, false, true);
     return { pick: pick };
   }
 
