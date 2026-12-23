@@ -37,7 +37,7 @@
   <section class="ph">
     <div class="ph__eyebrow"><span>Props</span><span class="faint">·</span><span>Every sport</span></div>
     <h1 class="ph__title">Our number against the books' — every sport</h1>
-    <p class="ph__lede">We take the weather, the venue's history, the umpire or referee and the matchup, build our own number for each prop, and put it beside the sportsbooks' price. Where they disagree, that's the edge. Every call is graded at the price that was posted.</p>
+    <p class="ph__lede">We take the weather, the venue's history, the plate umpire and the matchup, build our own number for each prop, and put it beside the sportsbooks' price. Where they disagree, that's the edge. Every call is graded at the price that was posted.</p>
   </section>
 
   <section class="sec">
@@ -99,8 +99,8 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!(p.games || []).length) return "No games today";
       return n + " HR props priced · " + (p.kprops || []).filter(function (x) { return isNum(x.line); }).length + " strikeout lines";
     }
-    if (k === "nfl") { var L = F2.nfl.picks(p); return D.plural(L.length, "lean") + " · " + L.filter(function (x) { return x.priced; }).length + " priced" + (p.week ? " · week " + p.week : ""); }
-    if (k === "cfb") return p.paused ? "Paused — data source down" : D.plural((p.leans || []).length, "rushing lean");
+    if (k === "nfl") { var L = F2.nfl.picks(p); return D.plural(L.length, "lean") + " · " + L.filter(function (x) { return x.priced; }).length + " priced" + (F2.nfl.week((p.games || [])[0]) ? " · " + F2.nfl.week(p.games[0]) : ""); }
+    if (k === "cfb") return p.over ? "Regular season complete" : p.paused ? "Paused — data source down" : D.plural((p.leans || []).length, "rushing lean");
     if (k === "pga") return p.seasonComplete ? "Season complete" : D.plural((p.leans || []).length, "target") + (p.event ? " · " + p.event.name : "");
     if (k === "nascar") return p.seasonComplete ? "Season complete" : D.plural((p.leans || []).length, "target") + (p.race ? " · " + p.race.name : "");
     return "";
@@ -110,10 +110,7 @@ document.addEventListener("DOMContentLoaded", function () {
     return !ss.on && ss.back && (c === "No games today" || c === "Season complete") ? "Off-season · back " + ss.back : c;
   }
   H.load(["pro", "rec"]).then(function (all) {
-    var gate = function (st) {
-      document.getElementById("picks").innerHTML = ORDER.map(function (k) { return H.pickCard(k, all[k]); }).join("");
-    };
-    gate();
+    H.pickRow(document.getElementById("picks"), all, { max: 5 });
     document.getElementById("desks").innerHTML = ORDER.map(function (k) {
       var sp = D.sport(k), rl = H.recordLine(k, all[k]);
       return '<a class="card card--pad" href="' + D.u(sp.props) + '" style="display:flex;flex-direction:column;gap:12px">' +

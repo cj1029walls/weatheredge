@@ -43,7 +43,7 @@
 
   <section class="sec" id="watch-sec" hidden>
     <div class="sec__h"><div><h2 class="sec__title">Weather watch</h2>
-      <p class="sec__sub">Wind, rain and temperature strong enough to change how these games are played — Power 4 first.</p></div></div>
+      <p class="sec__sub" id="watch-sub">The games with real weather in them, and what conditions like that have meant — Power 4 first.</p></div></div>
     <div class="watch" id="watch"></div>
   </section>
 
@@ -80,16 +80,16 @@ document.addEventListener("DOMContentLoaded", function () {
   var D = DR, FC = F.cfb, esc = D.esc;
   D.shell({ section: "weather", sport: "cfb" });
   var S = { d: null, filter: "all", q: "" };
-  var FILTERS = [["all", "All games"], ["p4", "Power 4"], ["watch", "Weather watch"], ["wind", "Wind 12+"], ["rain", "Rain"]];
+  var FILTERS = [["all", "All games"], ["p4", "Power 4"], ["watch", "Weather watch"], ["wind", "Wind 12+"], ["rain", "Rain or snow"]];
 
   function inFilter(g, f, ids) {
-    if (S.q && (g.away + " " + g.home).toLowerCase().indexOf(S.q) < 0) return false;
+    if (S.q && (g.away + " " + g.home + " " + (g.bowl || "")).toLowerCase().indexOf(S.q) < 0) return false;
     if (f === "all") return true;
     if (f === "p4") return !!g.p4;
     if (g.dome) return false;
     if (f === "watch") return ids[g.id];
     if (f === "wind") return g.wind >= 12;
-    if (f === "rain") return (g.rain || 0) >= 30;
+    if (f === "rain") return F.wetPct(g) >= 30;
     return true;
   }
   function renderAll() {
@@ -99,7 +99,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var days = [], by = {};
     list.forEach(function (g) { var k = g.day || ""; if (!by[k]) { by[k] = []; days.push(k); } by[k].push(g); });
     document.getElementById("days").innerHTML = list.length ? days.map(function (k) {
-      return '<div class="label" style="margin:26px 0 12px">' + esc(k) + " · " + D.plural(by[k].length, "game") + '</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Game</th><th class="num">Kickoff</th><th class="num">Temp</th><th class="num">Wind</th><th class="num">Rain</th><th class="num">Weather</th></tr></thead><tbody>' +
+      return '<div class="label" style="margin:26px 0 12px">' + esc(k) + " · " + D.plural(by[k].length, "game") + '</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Game</th><th class="num hide-sm">Kickoff, ET</th><th class="num">Temp</th><th class="num">Wind</th><th class="num">Rain</th><th class="num hide-sm">Weather</th></tr></thead><tbody>' +
         by[k].map(C.row).join("") + "</tbody></table></div>";
     }).join("") : '<div class="empty card"><h3>No games match</h3></div>';
     document.getElementById("filters").innerHTML = FILTERS.map(function (f) {
@@ -111,7 +111,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function openGame(id, push) {
     var g = S.d && S.d.games.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
-    var root = D.sheet.open(g.away + " at " + g.home + " · " + g.day, C.detail(g, { d: S.d }), function () { C.dispose(); D.setHash("g", null); });
+    var root = D.sheet.open(g.away + " " + F.vs(g, 1) + " " + g.home + " · " + g.day, C.detail(g, { d: S.d }), function () { C.dispose(); D.setHash("g", null); });
     C.afterDetail(root, g);
     if (push) D.setHash("g", id);
   }
@@ -131,20 +131,22 @@ document.addEventListener("DOMContentLoaded", function () {
     var d = r[0], pro = r[1];
     if (!d || !d.games) { document.getElementById("lede").textContent = "This week's forecasts couldn't be loaded — refresh in a minute."; document.getElementById("days").innerHTML = ""; return; }
     S.d = d;
-    var wk = d.games[0] && d.games[0].week;
-    document.getElementById("wk").textContent = wk ? "Week " + wk : "This week";
-    document.getElementById("h1").textContent = "Every stadium's forecast, all " + d.games.length + " games";
+    var bowls = d.label === "Bowl season";
+    document.getElementById("wk").textContent = FC.week(d) || "This week";
+    document.getElementById("h1").textContent = bowls ? "Every bowl's forecast" : "Every stadium's forecast, all " + d.games.length + " games";
+    if (bowls) document.getElementById("watch-sub").textContent = "The bowls with real weather in them, strongest first, and what conditions like that have meant.";
     var f = D.fresh(document.getElementById("fresh"), { built: d.generated, stale: d.stale, status: d.status, maxAgeH: 30 });
     if (f && f.level === "warn") {
       var st = document.getElementById("stale"); st.hidden = false;
       D.banner(st, f.text + " — forecasts may have shifted since.", "Our college data source (CollegeFootballData) stopped answering, so this week's slate hasn't rebuilt. Forecasts older than a day or two can miss a change in the weather — check back after the next refresh.");
     }
     var c = d.counts || {};
-    var open = d.games.filter(function (g) { return !g.dome; });
-    var windy = open.filter(function (g) { return g.wind >= 16; }).length, wet = open.filter(function (g) { return g.rain >= 50; }).length;
-    document.getElementById("lede").textContent = D.plural(d.games.length, "game") + " inside the forecast window. " +
-      (windy ? D.plural(windy, "game") + " with 16+ mph wind" : "No big wind") + ", " + (wet ? wet + " with a better-than-even chance of rain" : "no serious rain threats") + "." +
-      (c.indoor ? " " + D.plural(c.indoor, "game") + " indoors." : "");
+    var ahead = d.games.filter(function (g) { return FC.phase(g) === "pre"; }), open = ahead.filter(function (g) { return !g.dome; });
+    var windy = open.filter(function (g) { return g.wind >= 16; }).length, wet = open.filter(function (g) { return g.rain >= 50; }).length, roof = ahead.length - open.length;
+    document.getElementById("lede").textContent = !d.games.length ? "No college games inside the forecast window right now." : !ahead.length ? "Every game on this slate has kicked off." :
+      D.plural(ahead.length, bowls ? "bowl" : "game") + " still to play inside the forecast window. " +
+      (windy ? D.plural(windy, "game") + " with 16+ mph wind" : "No big wind") + ", " + (wet ? wet + " with a better-than-even chance of rain or snow" : "no serious rain or snow") + "." +
+      (roof ? " " + D.plural(roof, "game") + " indoors." : "");
     document.getElementById("meta-chips").innerHTML = '<span class="chip">' + D.plural(d.games.length, "game") + "</span>" +
       (c.severe ? '<span class="chip chip--bad">' + c.severe + " severe</span>" : "") + (c.elevated ? '<span class="chip chip--warn">' + c.elevated + " elevated</span>" : "");
     var w = FC.watch(d);
@@ -156,8 +158,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }).join("");
     var feat = w.slice(0, 4).map(function (x) { return d.games.filter(function (g) { return g.id === x.id; })[0]; }).filter(Boolean);
     document.getElementById("feature-sec").hidden = !feat.length;
-    document.getElementById("feature").innerHTML = feat.map(C.card).join("");
+    document.getElementById("feature").innerHTML = feat.map(function (g) { return C.card(g, { d: d }); }).join("");
     var pn = document.getElementById("props-note");
+    if (pro && pro.over) document.getElementById("props-band").hidden = true;      // regular season only: nothing to open in bowl season
     if (pro && (pro.paused || pro.stale)) pn.innerHTML = '<div class="note note--warn">' + D.IC.warn + "<div><b>The trench board is paused this week.</b> " + esc((pro.status && pro.status.reason) || "Our college data source isn't answering.") + " The record and the wind study are still up.</div></div>";
     else if (pro && pro.leans && pro.leans.length) pn.innerHTML = '<div class="note note--cyan">' + D.IC.info + "<div><b>" + D.plural(pro.leans.length, "rushing lean") + "</b> on the board this week — the top one is free.</div></div>";
     renderAll(); route();

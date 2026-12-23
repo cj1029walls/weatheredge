@@ -253,6 +253,13 @@ def attach_rush_props(leans):
     print(f"rush props: priced {priced}/{len(named)} named backs from {used} event calls")
 
 
+def bt_summary(bt):
+    """The backtest receipts the page shows, on a live board or an off-season one."""
+    return dict(model="line", seasons=bt["seasons"], n=bt["n"], ladder=bt["ladder"],
+                targets=bt["targets"], fades=bt["fades"], ownNorm=bt["ownNorm"],
+                weightEdge=bt["weightEdge"])
+
+
 def season_rows(season, hist, games, before_week=99, fetch=True):
     """One season's finished FBS team-games in linemodel's row format: the
     committed dataset first, then (for weeks it does not hold) CFBD through the
@@ -342,7 +349,8 @@ def main():
     pool = near or future
     if not pool:
         json.dump(dict(updated=now.strftime("%Y-%m-%d %H:%M ET"), season=season,
-                       week=None, games=[], leans=[],
+                       week=None, games=[], leans=[], over=True, model="line",
+                       backtest=bt_summary(bt),
                        note=("Regular season complete — the Trench Edge board covers regular-season "
                              "weeks only. Bowl and playoff weather is on the free CFB radar; the "
                              "board returns for Week 1." if now.month in (12, 1) else
@@ -476,9 +484,7 @@ def main():
     # normal and shown honestly; guarded so odds failures never break a build.
     attach_rush_props(leans)
 
-    backtest = dict(model="line", seasons=bt["seasons"], n=bt["n"], ladder=bt["ladder"],
-                    targets=bt["targets"], fades=bt["fades"], ownNorm=bt["ownNorm"],
-                    weightEdge=bt["weightEdge"])
+    backtest = bt_summary(bt)
 
     fc_missing = sum(1 for g2 in out_games if g2["wx"] is None)
     notes = []

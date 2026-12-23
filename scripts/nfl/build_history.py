@@ -18,10 +18,12 @@ res=over/under/push vs that game's own closing line, dome=roof closed.
 No third-party dependencies.
 """
 import csv, functools, io, json, os, statistics, sys, time, urllib.request
-from datetime import date, datetime
+from datetime import date
 
-sys.path.insert(0, os.path.dirname(__file__))
-from stadiums import STADIUMS, axis_angle
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from stadiums import STADIUMS, axis_angle, bearing_in
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import wx as W                                       # noqa: E402
 
 print = functools.partial(print, flush=True)
 
@@ -92,10 +94,13 @@ def stadium_weather(meta, years):
     out = {}
     for i in range(0, len(years), 4):
         chunk = years[i:i + 4]
+        # From January 1: `years` are calendar years, and starting each chunk in
+        # August dropped every January game of its first year (all of January
+        # 2019 and 36 of 42 games in January 2023 were missing).
         url = ARCHIVE_URL.format(lat=meta["lat"], lon=meta["lon"],
-                                 start=f"{chunk[0]}-08-01", end=f"{chunk[-1]}-12-31" if chunk[-1] < date.today().year else date.today().isoformat(),
+                                 start=f"{chunk[0]}-01-01", end=f"{chunk[-1]}-12-31" if chunk[-1] < date.today().year else date.today().isoformat(),
                                  tz=meta["tz"].replace("/", "%2F"))
-        data = json.loads(fetch(url))
+        data = json.loads(fetch(W.om(url)))
         h = data["hourly"]
         for t, temp, ws, wd in zip(h["time"], h["temperature_2m"],
                                    h["wind_speed_10m"], h["wind_direction_10m"]):
@@ -143,7 +148,7 @@ def main():
                 res = ("push" if g["pts"] == g["line"]
                        else "over" if g["pts"] > g["line"] else "under")
             rows.append(dict(d=d, t=round(temp), w=round(ws),
-                             ax=round(axis_angle(wd, meta["bearing"])),
+                             ax=round(axis_angle(wd, bearing_in(meta, g["season"]))),
                              pts=g["pts"], line=g["line"], res=res,
                              dome=g["dome"]))
             league_pts.append(g["pts"])
@@ -154,7 +159,7 @@ def main():
 
     history["_league"] = dict(pts=round(statistics.mean(league_pts), 1), n=len(league_pts))
     history["_built"] = date.today().isoformat()
-    history["_seasons"] = [FIRST_SEASON, date.today().year - 1]
+    history["_seasons"] = [FIRST_SEASON, max(g["season"] for g in games)]
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w") as f:
         json.dump(history, f, separators=(",", ":"))

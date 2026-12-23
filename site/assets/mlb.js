@@ -18,7 +18,7 @@
     var rows = [
       { k: "Rain", f: function (h) { return isNum(h.rain) ? h.rain + "%" : null; }, cls: function (h) { return D.rainCls(h.rain); } },
       { k: "Temp", f: function (h) { return isNum(h.t) ? h.t + "°" : null; } },
-      { k: "Wind", f: function (h) { return isNum(h.w) ? h.w + (detail ? " mph" : "") : null; } },
+      { k: "Wind" + (detail ? " mph" : ""), f: function (h) { return isNum(h.w) ? h.w : null; } },
       { k: "Dir", f: function (h) { return h.dir || null; } }
     ];
     if (detail) {

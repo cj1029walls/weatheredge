@@ -6,20 +6,22 @@
   "use strict";
   var D = window.DR, F = window.F, esc = D.esc, isNum = D.isNum, FN = F.nfl;
 
-  function teams(g) { return esc(FN.name(g.away)) + ' <span class="at">at</span> ' + esc(FN.name(g.home)); }
+  function teams(g) { return esc(FN.name(g.away)) + ' <span class="at">' + F.vs(g, 1) + "</span> " + esc(FN.name(g.home)); }
   function where(g) { var c = FN.city(g); return esc(FN.venue(g)) + (c ? " · " + esc(c) : g.neutral ? " · " + esc(String(g.stadium).split("·")[1] || "").trim() : ""); }
-  function when(g) { return esc((g.day || "") + " · " + g.time); }
-  function axWord(ax) { return ax == null ? "" : ax >= 60 ? "cross" : ax <= 30 ? "axis" : "angled"; }
+  function when(g) { return esc((g.stage ? g.stage + " · " : "") + (g.day || "") + " · " + g.time); }
+  function real(g) { return { from: g.windDir, bearing: g.bearing }; }        // the field's true direction, when the feed has it
+  function axWord(ax) { return ax == null ? "" : ax >= 60 ? "cross" : ax <= 30 ? "down" : "angled"; }
   function statTile(v, l, s) { return '<div class="stat"><div class="stat__v">' + v + '</div><div class="stat__l">' + l + "</div>" + (s ? '<div class="stat__s">' + s + "</div>" : "") + "</div>"; }
   function tile(ico, v, l, lcls) { return '<div class="gc__tile">' + ico + '<div style="min-width:0"><div class="v">' + v + '</div><div class="l ' + (lcls || "") + '">' + l + "</div></div></div>"; }
 
-  function hourRows(detail) {
+  function hourRows(detail, g) {
     var r = [
-      { k: "Rain", f: function (h) { return isNum(h.rain) ? h.rain + "%" : null; }, cls: function (h) { return D.rainCls(h.rain); } },
+      { k: g.wet === "mix" ? "Rain/snow" : F.wetWord(g), f: function (h) { return isNum(h.rain) ? h.rain + "%" : null; }, cls: function (h) { return D.rainCls(h.rain); } },
       { k: "Temp", f: function (h) { return isNum(h.t) ? h.t + "°" : null; } },
-      { k: "Wind", f: function (h) { return isNum(h.w) ? h.w + (detail ? " mph" : "") : null; } },
+      { k: "Wind" + (detail ? " mph" : ""), f: function (h) { return isNum(h.w) ? h.w : null; } },
       { k: "Vs field", f: function (h) { return h.ax == null ? null : axWord(h.ax); } }
     ];
+    if (detail && (g.hourly || []).some(function (h) { return isNum(h.g); })) r.splice(3, 0, { k: "Gusts", f: function (h) { return isNum(h.g) ? h.g : null; } });
     if (detail) r.push({ k: "Humidity", f: function (h) { return isNum(h.rh) ? h.rh + "%" : null; } });
     return r;
   }
@@ -37,8 +39,9 @@
 
   /* ------------------------------------------------------------ card */
   function card(g, ctx) {
+    var ph = FN.phase(g), tz = ctx.d && ctx.d.tz;
     var head = '<div class="gc__h"><div><div class="gc__teams">' + teams(g) + '</div><div class="gc__where">' + where(g) + "</div></div>" +
-      '<div class="gc__when"><div class="t">' + esc(g.time) + '</div><div class="l">' + esc(g.day || "Kickoff") + "</div></div></div>";
+      '<div class="gc__when"><div class="t">' + esc(g.time) + '</div><div class="l">' + esc(D.PHASE[ph] || g.day || "Kickoff") + "</div></div></div>";
     var n = leansFor(g, ctx.pro).length;
     var foot = '<div class="gc__foot"><button class="dr-link" type="button" data-open="' + esc(g.id) + '">Full forecast, splits &amp; history →</button>' +
       (n ? '<a class="small dim" href="' + D.u("/props/nfl/") + "#game=" + encodeURIComponent(g.away + "@" + g.home) + '">' + D.plural(n, "lean") + "</a>" : "") + "</div>";
@@ -48,19 +51,18 @@
         '<div><div style="font:700 16px/1.3 var(--display)">Roof closed — weather-neutral</div><div class="small dim">' +
         (isNum(g.ptsGm) && g.sample ? g.ptsGm + " points per game indoors here (" + g.sample + " games)" : "Indoor game") + "</div></div></div></div>" + foot + "</article>";
     }
-    var dl = g.delay && FN.delay[g.delay.level];
-    var rainL = dl ? dl[0] : "Rain chance";
+    var dl = FN.delayOf(g);
+    var rainL = dl ? dl[0] : F.wetWord(g) + " chance";
     var ouOk = g.ou && g.ou.n >= 8;
     var tiles =
       tile('<span class="ico" aria-hidden="true">' + D.sky(g) + "</span>", g.temp + "°", g.sky ? esc(g.sky) : "At kickoff") +
-      tile(D.fieldWind(g.ax, g.wind, false, 52), (isNum(g.wind) ? g.wind : "—") + "<small>mph</small>", esc(F.cap(FN.axis(g))), g.wind >= 15 ? "warn" : "") +
-      tile('<span class="ico" aria-hidden="true">' + D.wx("drop") + "</span>", (isNum(g.rain) ? g.rain : "—") + "%", rainL, dl ? dl[1] : "") +
+      tile(D.fieldWind(g.ax, g.wind, false, 52, real(g)), (isNum(g.wind) ? g.wind : "—") + "<small>mph</small>", esc(F.cap(FN.axis(g))) + (F.gusty(g) ? " · gusts " + g.gust : ""), g.wind >= 15 ? "warn" : "") +
+      tile('<span class="ico" aria-hidden="true">' + D.wx(g.wet === "snow" ? "snow" : "drop") + "</span>", (isNum(g.rain) ? g.rain : "—") + "%", rainL, dl ? dl[1] : "") +
       tile('<span class="ico" aria-hidden="true">' + D.wx("football") + "</span>", ouOk ? g.ou.over + "%" : "—", ouOk ? "Overs in similar games" : "Too little history");
     var chips = [];
     ((g.edge && g.edge.badges) || []).forEach(function (b) { chips.push('<span class="chip" title="' + esc(b.txt + (b.rec ? " — " + b.rec : "")) + '">' + esc(F.cap(b.k.toLowerCase())) + " · " + esc(b.team) + "</span>"); });
-    if (g.windFx && /HIGH|EXTREME/.test(g.windFx.rating) && g.wind >= 10) chips.push('<span class="chip">Wind-sensitive stadium</span>');
     if (isNum(g.total)) chips.push('<span class="chip">Total ' + g.total + "</span>");
-    return '<article class="gc" id="g-' + esc(g.id) + '">' + head + '<div class="gc__tiles">' + tiles + "</div>" + D.hourly(g.hourly || [], hourRows(false)) +
+    return '<article class="gc" id="g-' + esc(g.id) + '">' + head + '<div class="gc__tiles">' + tiles + "</div>" + D.hourly(g.hourly || [], hourRows(false, g), { tz: tz }) +
       (chips.length ? '<div class="gc__impact"><div class="chips">' + chips.join("") + "</div></div>" : "") + foot + "</article>";
   }
 
@@ -141,27 +143,29 @@
     h.push('<div class="sec"><div class="ph__eyebrow" style="margin-bottom:8px">' + when(g) + " · " + where(g) + "</div>" +
       '<h2 style="font-size:clamp(24px,3vw,32px)">' + teams(g) + "</h2>" +
       '<div class="chips mt12">' + (g.dome ? '<span class="chip">Roof closed</span>' : "") + (isNum(g.total) ? '<span class="chip">Total ' + g.total + "</span>" : "") +
-      (g.windFx ? '<span class="chip">Stadium wind factor: ' + esc(g.windFx.rating.toLowerCase()) + "</span>" : "") + badges + "</div></div>");
+      D.phaseChip(FN.phase(g)) + badges + "</div></div>");
 
     h.push('<div class="sec"><div class="sec__h"><h3 class="sec__title">At kickoff</h3></div><div class="stats">' +
       statTile(D.sky(g) + g.temp + "°", "Temperature", esc(g.sky || "")) +
-      statTile((isNum(g.wind) ? g.wind : "—") + "<small>mph</small>", "Wind", esc(F.cap(FN.axis(g)))) +
-      statTile((isNum(g.rain) ? g.rain : "—") + "<small>%</small>", "Rain chance", g.delay && FN.delay[g.delay.level] ? FN.delay[g.delay.level][0] + (isNum(g.delay.pct) ? " — up to " + g.delay.pct + "%" : "") : "Dry") +
+      statTile((isNum(g.wind) ? g.wind : "—") + "<small>mph</small>", "Wind", esc(F.cap(FN.axis(g))) + (isNum(g.gust) && g.gust > g.wind ? ", gusts to " + g.gust : "")) +
+      statTile((isNum(g.rain) ? g.rain : "—") + "<small>%</small>", F.wetWord(g) + " chance", FN.delayOf(g) ? FN.delayOf(g)[0] + (isNum(g.delay.pct) ? " — up to " + g.delay.pct + "%" : "") : g.dome ? "" : "Dry") +
       statTile((isNum(g.dew) ? g.dew : "—") + "°", "Dew point", isNum(g.rh) ? g.rh + "% humidity" : "") +
       statTile((isNum(g.pres) ? g.pres : "—") + "<small>hPa</small>", "Pressure", "") + "</div></div>");
 
     if (!g.dome) {
-      var wtxt = !isNum(g.wind) || g.wind < 4 ? "Barely a breeze." : g.wind + " mph, " + FN.axis(g) + (g.windClass === "cross" ? " — crosswinds hurt kickers and deep throws the most." : g.windClass === "along" ? " — one team gets it at its back each quarter." : ".");
-      var fx = g.windFx && isNum(g.windFx.pct10) ? " At " + esc(FN.venue(g)) + ", each extra 10 mph has moved scoring about " + D.signed(g.windFx.pct10, 0, "%") + " historically." : "";
+      var end = F.windEnd(g), from = F.windFrom(g);
+      var wtxt = !isNum(g.wind) || g.wind < 4 ? "Barely a breeze." : g.wind + " mph" + (from ? " " + from : "") + (isNum(g.gust) && g.gust > g.wind ? ", gusting to " + g.gust : "") + ": " + (g.windClass === "cross" ? "a crosswind, the kind that hurts kickers and deep throws most."
+        : g.windClass === "along" ? "straight down the field" + (end ? " toward the " + end + " end" : "") + ". Each team has it at its back for about half the game." : g.windClass === "angled" ? "quartering across the field." : "its direction against this field isn't on file.");
+      var fx = g.windFx && g.windFx.scope === "league" ? " Across the league, each extra 10 mph of wind has meant about " + Math.abs(g.windFx.pct10) + "% " + (g.windFx.pct10 < 0 ? "fewer" : "more") + " points (" + g.windFx.n.toLocaleString("en-US") + " outdoor games)." : "";
       h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">Wind at ' + esc(FN.venue(g)) + '</h3><p class="sec__sub">' + esc(wtxt) + fx + "</p></div>" + D.btn3d("View in 3D") + "</div>" +
-        '<div class="card card--flat" style="padding:18px;display:flex;justify-content:center;overflow:hidden" data-3d-box><div data-flat style="width:100%;display:flex;justify-content:center">' + D.fieldWindBig(g.ax, g.wind, false) + "</div></div></div>");
+        '<div class="card card--flat" style="padding:18px;display:flex;justify-content:center;overflow:hidden" data-3d-box><div data-flat style="width:100%;display:flex;justify-content:center">' + D.fieldWindBig(g.ax, g.wind, false, real(g)) + "</div></div></div>");
     }
-    h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">Hour by hour</h3><p class="sec__sub">Kickoff hour highlighted.</p></div></div>' +
-      '<div class="card card--flat" style="padding:10px 14px">' + D.hourly(g.hourly || [], hourRows(true), { full: true }) + "</div></div>");
+    if (g.hourly && g.hourly.length) h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">Hour by hour</h3><p class="sec__sub">Kickoff hour highlighted' + (ctx.d && ctx.d.tz ? ", Eastern time" : "") + ".</p></div></div>" +
+      '<div class="card card--flat" style="padding:10px 14px">' + D.hourly(g.hourly, hourRows(true, g), { full: true, tz: ctx.d && ctx.d.tz }) + "</div></div>");
 
     if ((g.sample || 0) > 0) {
       h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">What weather like this has meant here</h3>' +
-        '<p class="sec__sub">Games at this stadium in conditions like these, since ' + ((ctx.d && ctx.d.seasons && ctx.d.seasons[0]) || 2015) + " — " + esc(g.note || "a close weather window") + ".</p></div></div>" +
+        '<p class="sec__sub">Games at this stadium in conditions like these, since ' + ((ctx.d && ctx.d.seasons && ctx.d.seasons[0]) || 2015) + " — " + esc(g.note || "a close weather window") + "." + (g.histNote ? " " + esc(g.histNote) : "") + "</p></div></div>" +
         '<div class="grid g2"><div class="card card--flat card--pad"><div class="label" style="margin-bottom:14px">Scoring vs this stadium\'s normal · ' + D.plural(g.sample, "game") + "</div>" +
         D.impact("Points", g.pts) + '<p class="small dim mt16">' + D.fixed(g.ptsGm, 1) + " points per game in those games vs " + D.fixed(g.ptsStad, 1) + " normally here.</p></div>" +
         (g.ou && g.ou.n ? '<div class="card card--flat card--pad"><div class="label" style="margin-bottom:14px">Against their own closing totals</div><div class="row" style="gap:18px">' +
@@ -174,7 +178,7 @@
       h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">The teams and players in this weather</h3><p class="sec__sub">' +
         (want.length ? "Split for today's conditions: " + want.map(function (k) { return (CLAB[k] || k).toLowerCase(); }).join(" and ") + ". Bold = in those conditions; grey = normal." :
           "No weather extreme today — splits shown for wind, cold and heat for reference.") + "</p></div></div>" + teamSplits(g) + players(g) +
-        '<p class="small dim mt12">Players listed by games on file for these franchises since ' + ((ctx.d && ctx.d.seasons && ctx.d.seasons[0]) || 2015) + " — check today's active roster.</p></div>");
+        '<p class="small dim mt12">Players with a real role in their team\'s last game, and their games on file since ' + ((ctx.d && ctx.d.seasons && ctx.d.seasons[0]) || 2015) + ". Check the inactives before kickoff.</p></div>");
     }
     var rest = g.edge && g.edge.rest;
     if (rest && isNum(rest.away) && isNum(rest.home)) {
@@ -197,7 +201,7 @@
   /* ------------------------------------------------------------ props in this game */
   function leanRow(p, isFree) {
     var sideLine = (isNum(p.line) ? " " + p.line : "");
-    return '<tr><td class="who">' + esc(p.player) + (isFree ? ' <span class="chip chip--free">FREE PICK</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + esc(p.market) + " · " + esc(p.factor) + "</small></td>" +
+    return '<tr><td class="who">' + esc(p.player) + " " + D.phaseChip(p.phase) + (isFree ? ' <span class="chip chip--free">FREE PICK</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + esc(p.market) + " · " + esc(p.factor) + "</small></td>" +
       "<td>" + window.P.sideTag(p.side) + '<b class="tnum">' + esc(sideLine) + "</b></td>" +
       '<td class="num">' + (D.validOdds(p.price) ? "<b>" + D.odds(p.price) + "</b>" + bestLine(p) : '<span class="dim">' + (p.side === "WATCH" ? "info" : "no price") + "</span>") + "</td>" +
       '<td class="num">' + (isNum(p.delta) ? '<span class="' + (p.delta >= 5 ? "good" : p.delta <= -5 ? "cool" : "dim") + '">' + D.signed(p.delta, 0, "%") + "</span>" + (p.n ? '<div class="small dim" style="font-size:11.5px">' + p.n + " games</div>" : "") : '<span class="dim">—</span>') + "</td></tr>";
@@ -232,7 +236,7 @@
     v3 = D.view3d({ auto: true, onLabel: "Show the diagram", btn: btn, box: box, flat: box.querySelector("[data-flat]"), spec: { sport: "nfl", g: g },
       chips: ['<span class="chip' + (calm ? "" : " chip--cyan") + '">' + D.wx("wind") + (calm ? "Light wind" : g.wind + " mph · " + esc(FN.axis(g))) + "</span>",
         '<span class="chip">' + (isNum(g.temp) ? g.temp + "°" : "") + " at kickoff</span>"],
-      cap: "Wind drawn at its forecast angle to the field. The forecast gives the angle, not which end it blows toward.",
+      cap: F.windCap(g),
       label: "3D view of " + FN.venue(g) + (calm ? " in light wind" : " with a " + g.wind + " mph wind " + FN.axis(g)) });
   }
   function dispose() { if (v3) v3.close(); v3 = null; }

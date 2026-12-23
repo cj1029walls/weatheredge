@@ -20,12 +20,15 @@ No third-party dependencies — runs on a bare GitHub Actions Python.
 """
 import csv, functools, io, json, os, statistics, sys, time, urllib.request, zipfile
 from datetime import date
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parks import PARKS, RETRO_TO_CODE, wind_rel_angle
+import wx as W                                       # noqa: E402
 
 print = functools.partial(print, flush=True)   # live logs on CI
 
-SEASONS = list(range(2015, date.today().year))   # completed seasons only
+# Completed seasons only; from November the one that just ended counts too (it
+# is skipped with a warning until Retrosheet publishes it).
+SEASONS = list(range(2015, date.today().year + (1 if date.today().month >= 11 else 0)))
 # v5: 2019 -> 2015. Per-park qualification still governed by parks.py 'since'
 # (ATL 2017, TEX 2020, ATH 2025), so no park inherits another stadium's games.
 OUT = os.path.join(os.path.dirname(__file__), "..", "data", "parks_history.json")
@@ -138,7 +141,7 @@ def park_weather(code, years):
         url = ARCHIVE_URL.format(lat=meta["lat"], lon=meta["lon"],
                                  start=f"{chunk[0]}-03-01", end=f"{chunk[-1]}-11-15",
                                  tz=meta["tz"].replace("/", "%2F"))
-        data = json.loads(fetch(url))
+        data = json.loads(fetch(W.om(url)))
         h = data["hourly"]
         prec = h.get("precipitation", [None] * len(h["time"]))
         for t, temp, dew, ws, wd, pr in zip(h["time"], h["temperature_2m"],

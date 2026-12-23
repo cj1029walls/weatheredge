@@ -114,7 +114,8 @@ def _snake(*names):
 GAME_KEYS = _snake("id", "season", "week", "seasonType", "startDate", "startTimeTBD",
                    "completed", "neutralSite", "venueId", "venue",
                    "homeTeam", "homeConference", "homeClassification", "homePoints",
-                   "awayTeam", "awayConference", "awayClassification", "awayPoints") + (
+                   "awayTeam", "awayConference", "awayClassification", "awayPoints",
+                   "notes") + (                        # the bowl's name, in the postseason
                    "home_division", "away_division")
 TRENCH_POS = {"OL", "OT", "OG", "C", "G", "T", "DL", "DT", "DE", "NT", "EDGE",
               "RB", "FB", "HB", "TB"}

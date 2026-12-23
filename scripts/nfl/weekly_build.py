@@ -21,8 +21,13 @@ import urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
 
 print = functools.partial(print, flush=True)
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stadiums import STADIUMS, axis_angle, wind_class, neutral_venue
+import usage                                         # noqa: E402
+for _d in ("..", os.path.join("..", "odds")):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), _d))
+import wx                                            # noqa: E402
+from prices import consensus_line                    # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 HISTORY = os.path.join(ROOT, "data", "nfl", "stadiums_history.json")
@@ -32,6 +37,7 @@ OUT = os.path.join(ROOT, "site", "nfl", "data.json")
 GAMES_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
 FC_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
           "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,"
+          "wind_gusts_10m,snowfall,"
           "cloud_cover,precipitation_probability,relative_humidity_2m,surface_pressure"
           "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone={tz}&forecast_days=16")
 ODDS_URL = ("https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds"
@@ -67,6 +73,7 @@ def _vkey(s):
     return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 
 VENUE_TO_TEAM = {_vkey(m["name"]): code for code, m in STADIUMS.items()}
+VENUE_TO_TEAM[_vkey("NRG Stadium")] = "HOU"          # Reliant Stadium again since Aug 2026
 
 
 def get_json(url, tries=5):
@@ -108,7 +115,7 @@ def fetch_book_totals():
                if mk.get("key") == "totals" for oc in mk.get("outcomes", [])
                if oc.get("name") == "Over" and oc.get("point") is not None]
         if pts:
-            out[f"{a}@{h}"] = statistics.median(pts)
+            out[f"{a}@{h}"] = consensus_line(pts)   # the line most books hang, never a blend like 48.25
     unmapped = sorted({n for ev in events for n in (ev.get("away_team"), ev.get("home_team"))
                        if n and n not in ODDS_TEAM_NAMES})
     if unmapped:
@@ -155,36 +162,39 @@ _FC = {}
 def forecast(meta):
     k = meta["name"]
     if k not in _FC:
-        _FC[k] = get_json(FC_URL.format(lat=meta["lat"], lon=meta["lon"],
-                                        tz=meta["tz"].replace("/", "%2F")))
+        _FC[k] = get_json(wx.om(FC_URL.format(lat=meta["lat"], lon=meta["lon"],
+                                              tz=meta["tz"].replace("/", "%2F"))))
         time.sleep(1)
     return _FC[k]
 
 
-def sky_of(cloud, pp, hour):
-    night = hour >= 20 or hour < 6
-    if pp is not None and pp >= 55: return ("🌧️", "Rain risk")
-    if cloud is None: return ("🌤️", "—")
-    if cloud >= 85: return ("☁️", "Overcast")
-    if cloud >= 45: return ("🌙", "Partly cloudy") if night else ("⛅", "Partly cloudy")
-    return ("🌙", "Clear") if night else ("☀️", "Sunny")
+def league_wind(hist_all):
+    """How scoring moves with wind across every outdoor game on file, each
+    stadium measured against its own average.
+
+    There used to be a rating per stadium here ("extreme" and so on). It did
+    not survive a check on Dec 23, 2026: the spread between stadiums (8.3
+    points of percent) is what chance alone produces (7.4, 95th percentile
+    9.4), and a stadium's rating from one half of its games says almost
+    nothing about the other half (r = 0.10). The league-wide effect is solid."""
+    xs, ys, mean = [], [], []
+    for code, blob in hist_all.items():
+        rows = [] if code.startswith("_") else [g for g in blob["games"] if not g.get("dome")]
+        if len(rows) < 20:
+            continue
+        mx, my = statistics.mean(g["w"] for g in rows), statistics.mean(g["pts"] for g in rows)
+        xs += [g["w"] - mx for g in rows]
+        ys += [g["pts"] - my for g in rows]
+        mean += [g["pts"] for g in rows]
+    sxx = sum(x * x for x in xs)
+    if len(xs) < 500 or not sxx:
+        return None
+    slope = sum(x * y for x, y in zip(xs, ys)) / sxx
+    return dict(scope="league", pct10=round(slope * 10 / statistics.mean(mean) * 100), n=len(xs))
 
 
-def wind_receptivity(games):
-    """Points vs wind speed at this stadium (outdoor games)."""
-    rows = [g for g in games if not g.get("dome")]
-    if len(rows) < 60:
-        return None
-    xs = [g["w"] for g in rows]; ys = [g["pts"] for g in rows]
-    n = len(xs); mx, my = sum(xs)/n, sum(ys)/n
-    sxx = sum((x-mx)**2 for x in xs)
-    if not sxx or not my:
-        return None
-    slope = sum((x-mx)*(y-my) for x, y in zip(xs, ys)) / sxx
-    pct10 = round(slope * 10 / my * 100)
-    a = abs(pct10)
-    rating = "LOW" if a < 4 else "MEDIUM" if a < 8 else "HIGH" if a < 13 else "EXTREME"
-    return dict(rating=rating, pct10=pct10)
+STAGE = dict(WC="Wild Card weekend", DIV="Divisional round", CON="Conference championships",
+             SB="Super Bowl")
 
 
 def match_games(hist_games, temp, wind, ax, dome):
@@ -302,7 +312,10 @@ def main():
         print(f"deep layer: {len(deep.get('refs', {}))} refs, "
               f"{len(deep.get('qbs', {}))} QBs, {len(deep.get('kickers', {}))} kickers")
 
+    wind_fx = league_wind(hist_all)
+    print(f"league wind effect: {wind_fx}")
     upcoming = [] if args.offline else load_upcoming()
+    roles = usage.roles(upcoming[0]["season"], before_week=upcoming[0]["week"]) if upcoming else {}
     totals = {} if args.offline else fetch_book_totals()
 
     games = []
@@ -351,7 +364,9 @@ def main():
         rh = h["relative_humidity_2m"][idx]; pres = h["surface_pressure"][idx]
         axis_known = meta.get("bearing") is not None
         ax = round(axis_angle(wdir, meta["bearing"])) if axis_known else None
-        icon, sky = ("🏟️", "Indoor") if dome else sky_of(cloud, pp, local_h)
+        snow_h = h.get("snowfall") or [None] * len(h["time"])
+        gust_h = h.get("wind_gusts_10m") or [None] * len(h["time"])
+        icon, sky = ("🏟️", "Indoor") if dome else wx.sky_word(cloud, pp, local_h, temp, snow_h[idx])
 
         hourly = []
         if not dome:
@@ -360,17 +375,21 @@ def main():
                 if j < 0 or j >= len(h["time"]):
                     continue
                 hh = datetime.fromisoformat(h["time"][j])
-                ic, _ = sky_of(h["cloud_cover"][j], h["precipitation_probability"][j], hh.hour)
+                ic, _ = wx.sky_word(h["cloud_cover"][j], h["precipitation_probability"][j], hh.hour,
+                                    h["temperature_2m"][j], snow_h[j])
                 hourly.append(dict(
-                    lab=hh.strftime("%-I %p"), fp=(off == 0), c=ic,
+                    lab=wx.clock_et(h["time"][j], meta["tz"]), fp=(off == 0), c=ic,
                     t=round(h["temperature_2m"][j]), w=round(h["wind_speed_10m"][j]),
+                    g=None if gust_h[j] is None else max(round(gust_h[j]), round(h["wind_speed_10m"][j])),
                     ax=(round(axis_angle(h["wind_direction_10m"][j], meta["bearing"]))
                         if axis_known else None),
                     rain=None if h["precipitation_probability"][j] is None else round(h["precipitation_probability"][j]),
                     rh=None if h["relative_humidity_2m"][j] is None else round(h["relative_humidity_2m"][j])))
         delay = None
         if not dome and hourly:
-            worst = max((x["rain"] or 0) for x in hourly)
+            # kickoff onward: the hour before is shown, but it isn't the game
+            game_h = hourly[next((i for i, x in enumerate(hourly) if x["fp"]), 0):]
+            worst = max((x["rain"] or 0) for x in game_h)
             delay = dict(level=("clear" if worst < 20 else "watch" if worst < 45
                                 else "likely" if worst < 70 else "severe"), pct=worst)
 
@@ -402,8 +421,12 @@ def main():
             stadium=(meta["name"] + (f" · {meta['city']}" if meta.get("city") else "")
                      + (" · roof closed" if dome and roof != "dome" else "")),
             day=d_obj.strftime("%a %b %-d"), time=f"{et_h % 12 or 12}:{et_m:02d} {'PM' if et_h >= 12 else 'AM'} ET",
-            sortTime=day + gt, neutral=neutral,
+            sortTime=day + gt, neutral=neutral, stage=STAGE.get(r.get("game_type")),
             temp=temp, dew=dew, wind=0 if dome else wind, ax=ax, windClass=wc,
+            gust=None if dome or gust_h[idx] is None else max(round(gust_h[idx]), wind),
+            wet=None if dome else wx.wet(temp, snow_h[idx]),
+            windDir=None if dome or wdir is None else round(wdir),
+            bearing=None if dome else meta.get("bearing"),
             windLabel=wind_label, sky=sky, skyIcon=icon, dome=dome,
             rain=None if pp is None else round(pp),
             rh=None if rh is None else round(rh),
@@ -416,11 +439,13 @@ def main():
                     push=round(pushes / len(lined) * 100) if lined else 0,
                     n=len(lined)),
             total=today_line, lineSource="book" if today_line else None,
-            note=note, windFx=None if dome else wind_receptivity(hist["games"]),
+            note=note, windFx=None if dome else wind_fx,
+            histNote=(f"Through {meta['was'][0]} these games were played in the old stadium next door."
+                      if meta.get("was") and not neutral else None),
             matches=[dict(d=x["d"], t=x["t"], w=x["w"], ax=x["ax"], pts=x["pts"],
                           line=x["line"], res=x["res"])
                      for x in sorted(rows, key=lambda x: x["d"], reverse=True)[:15]],
-            edge=build_edge(r, away, home, deep),
+            edge=usage.trim_edge(build_edge(r, away, home, deep), roles),
         ))
         if dome:
             games[-1]["pts"] = 0
@@ -434,17 +459,19 @@ def main():
         if windy["wind"] >= 12:
             parts.append(f"Wind watch: {windy['wind']} mph {windy['windLabel']} for "
                          f"{windy['away']} @ {windy['home']} at {windy['stadium'].split(' ·')[0]}.")
-        rain = sorted([g for g in live if (g.get('rain') or 0) >= 45], key=lambda x: -x['rain'])
-        if rain:
-            parts.append("Rain risk: " + ", ".join(f"{g['away']} @ {g['home']} ({g['rain']}%)"
-                                                   for g in rain) + ".")
-        else:
-            parts.append("No serious rain threats on the slate.")
+        wet = sorted([g for g in live if (g.get('rain') or 0) >= 45], key=lambda x: -x['rain'])
+        for word, kinds in (("Snow risk", ("snow",)), ("Rain or snow", ("mix",)), ("Rain risk", ("rain", None))):
+            hit = [g for g in wet if g.get("wet") in kinds]
+            if hit:
+                parts.append(f"{word}: " + ", ".join(f"{g['away']} @ {g['home']} ({g['rain']}%)" for g in hit) + ".")
+        if not wet:
+            parts.append("No serious rain or snow on the slate.")
     domes = sum(1 for g in games if g["dome"])
     if domes:
         parts.append(f"{domes} game{'s' if domes > 1 else ''} under a roof — weather-neutral.")
 
-    payload = dict(generated=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),
+    payload = dict(generated=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"), tz="ET",
+                   label=games and games[0]["stage"] or None,
                    league=league, seasons=hist_all.get("_seasons"),
                    brief=" ".join(parts),
                    games=sorted(games, key=lambda x: x["sortTime"]))

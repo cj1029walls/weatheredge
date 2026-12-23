@@ -44,6 +44,7 @@ print = functools.partial(print, flush=True)
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "scripts", "nfl"))
 import weekly_build as WB                      # build_edge, GAMES_URL, get_json, ET
+import usage                                   # who had a role in his team's last game
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "odds"))
 from prices import consensus_line, median_price, payout, valid   # noqa: E402
 from stadiums import STADIUMS
@@ -117,6 +118,15 @@ def fmt_time(r):
         return f"{h12}:{mm} {ap} ET"
     except ValueError:
         return t
+
+
+def kicked_off(g, now=None):
+    """True once a board game's scheduled kickoff (ET) has passed."""
+    try:
+        t = datetime.strptime(f"{g['date']} {g['time'].replace(' ET', '')}", "%Y-%m-%d %I:%M %p")
+    except (KeyError, TypeError, ValueError):
+        return False
+    return (now or datetime.now(WB.ET)) >= t.replace(tzinfo=WB.ET)
 
 
 def spread_txt(r, away, home):
@@ -350,6 +360,18 @@ def attach_prices(leans, props):
     return leans
 
 
+def plays(ln, rl, opened):
+    """Is the player this call names expected to play?"""
+    m = re.match(r"(.+?) \(([A-Z]{2,4})\)$", ln.get("who") or "")
+    if not m or ln.get("prop") not in MKT:
+        return True                      # a team or schedule spot, not a player
+    if ln.get("line") is not None:
+        return True
+    if (ln["game"], MKT[ln["prop"]]) in opened:
+        return False
+    return usage.active(rl, m.group(2), m.group(1), ln["prop"]) is not False
+
+
 # ---------------------------------------------------------------- main
 def main():
     deep = json.load(open(DEEP)) if os.path.exists(DEEP) else {}
@@ -385,6 +407,7 @@ def main():
             day=datetime.strptime(r["gameday"], "%Y-%m-%d").strftime("%a"),
             stadium=((r.get("stadium") or "") if (r.get("location") or "Home") != "Home"
                      else (STADIUMS.get(home) or {}).get("name", r.get("stadium", ""))),
+            neutral=(r.get("location") or "Home") != "Home", stage=WB.STAGE.get(r.get("game_type")),
             spread=spread_txt(r, away, home),
             total=(float(r["total_line"]) if (r.get("total_line") or "").strip() else None),
             roof=r.get("roof"), edge=edge,
@@ -398,13 +421,32 @@ def main():
     props = fetch_props(games, all_leans)
     attach_prices(all_leans, props)
 
+    # Name only players who are playing (scripts/nfl/usage.py): a posted line
+    # settles it; a market the books have opened without him settles it the
+    # other way; before that, he needs a real role in his team's last game.
+    rl = usage.roles(season, before_week=week)
+    opened = {(gm, mk) for gm, mk, _ in props}
+    out_ = [ln for ln in all_leans if not plays(ln, rl, opened)]
+    if out_:
+        print(f"usage: {len(out_)} call(s) left off — no role: "
+              + ", ".join(sorted({ln["who"] for ln in out_})))
+    gone = {id(ln) for ln in out_}
+    all_leans = [ln for ln in all_leans if id(ln) not in gone]
+    for g in games:
+        g["leans"] = [ln for ln in g["leans"] if id(ln) not in gone]
+        lined = {ln["who"].split(" (")[0] for ln in g["leans"] if ln.get("line") is not None}
+        keep = {w: {nm: p for nm, p in ((g["edge"] or {}).get(w) or {}).items() if nm in lined}
+                for w in ("qbs", "rbs", "wrs", "kickers")}
+        usage.trim_edge(g["edge"], rl)
+        for w, extra in keep.items():
+            if extra:
+                g["edge"][w].update(extra)
+
     fc_missing = sum(1 for g in games if g["wx"] is None)
     notes = []
     if fc_missing:
         notes.append(f"Weather leans activate when kickoffs enter the 16-day "
                      f"forecast window ({fc_missing} of {len(games)} games still outside it).")
-    if not any(g["edge"].get("ref") for g in games):
-        notes.append("Referee assignments post Thu–Fri of game week — crew leans load then.")
 
     out = dict(
         updated=datetime.now(WB.ET).strftime("%Y-%m-%d %H:%M ET"),
@@ -424,7 +466,8 @@ def main():
                           games=[dict(away=g["away"], home=g["home"], date=g["date"],
                                       spread=g["spread"], total=g["total"])
                                  for g in games]),
-                key_fields=("game", "k", "who", "prop"), label="NFL archive")
+                key_fields=("game", "k", "who", "prop"), label="NFL archive",
+                started={f"{g['away']}@{g['home']}" for g in games if kicked_off(g)})
     print(f"archived predictions -> {arc}")
 
 

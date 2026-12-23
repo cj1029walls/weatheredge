@@ -94,6 +94,10 @@ jobs:
           "PRO card=${{ steps.pro.outcome }}"
           "Carry-forward=${{ steps.carry.outcome }}"
           "Archive push=${{ steps.persist.outcome }}"
+      - name: Prepare the pages (versions, dates)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python scripts/ci/prepare_site.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

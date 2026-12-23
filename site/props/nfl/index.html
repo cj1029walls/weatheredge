@@ -64,7 +64,7 @@
       <p class="small dim mt12"><b>Split</b> = the player's average in this kind of weather against his normal, and how many games it's built on. Lines and prices are the books' — the median across US books when we last pulled them.</p>
     </div>
     <div data-panel="spots" hidden><div id="b-spots"></div>
-      <p class="small dim mt12">Schedule and officiating spots: body clock, rest, the crew's scoring history. <b>Watch</b> means worth knowing, not a bet on its own.</p></div>
+      <p class="small dim mt12">Schedule spots: body clock, rest and travel, plus team totals in the cold. <b>Watch</b> means worth knowing, not a bet on its own.</p></div>
     <div data-panel="splits" hidden><div id="b-splits"></div>
       <p class="small dim mt12">Every player we track in this week's weather games, split for that game's conditions — the raw material behind the leans. Build your own.</p></div>
     <div data-panel="games" hidden><div id="b-games"></div></div>
@@ -79,7 +79,7 @@
   <section class="sec"><div class="grid g2">
     <details class="more"><summary>How a weather lean is made</summary><div class="in">
       <p>A lean needs two things: a forecast strong enough to matter (15+ mph wind, or a sub-40° kickoff) and a player whose own games in that weather moved his number — quarterbacks down 8%+ in wind over 5+ games, receivers down 10%+, backs up 5%+ when the wind pushes teams to run.</p>
-      <p>The split, its sample and the forecast behind it are on every row. Small samples are shown so you can judge them.</p>
+      <p>He also needs a real role: a posted line at the sportsbooks, or a regular part in his team's last game. The split, its sample and the forecast behind it are on every row, so you can judge the small samples yourself.</p>
     </div></details>
     <details class="more"><summary>What "the books' number" means</summary><div class="in">
       <p>Lines and prices are the sportsbooks' own — the median across US books at our last pull, never ours. Books post player props a few days out; leans can appear before their prices do.</p>
@@ -97,9 +97,10 @@ document.addEventListener("DOMContentLoaded", function () {
   var SPOT_K = { "SPOT": 1, "COLD": 1, "REF TOTAL": 1 };
 
   function leanExpand(p) {
-    return '<p class="why" style="max-width:none"><b>Why:</b> ' + esc(p.why) + "</p>" +
+    return (p.phase !== "pre" ? '<p class="small dim" style="margin-bottom:8px">' + (p.phase === "live" ? "This game is under way." : "This game has been played.") + " The call is locked as posted and grades after the week's box scores are in.</p>" : "") +
+      '<p class="why" style="max-width:none"><b>Why:</b> ' + esc(p.why) + "</p>" +
       (isNum(p.atd) ? '<p class="small dim mt8">Anytime TD (books\' price, context only): ' + D.odds(p.atd) + "</p>" : "") +
-      '<p class="small mt8"><a href="../../nfl/#g=' + encodeURIComponent(gameId(p.game)) + '">Open the ' + esc(p.game.replace("@", " @ ")) + " forecast →</a></p>";
+      '<p class="small mt8"><a href="../../nfl/#g=' + encodeURIComponent(gameId(p.game)) + '">Open the ' + esc(p.gameTxt) + " forecast →</a></p>";
   }
   function gameId(key) {
     var d = S.wx; if (!d) return "";
@@ -107,18 +108,18 @@ document.addEventListener("DOMContentLoaded", function () {
     var g = d.games.filter(function (x) { return x.away === ab[0] && x.home === ab[1]; })[0];
     return g ? g.id : "";
   }
+  function books(p) { return D.validOdds(p.price) ? "<b>" + D.odds(p.price) + "</b>" + N.bestLine(p) : '<span class="dim">' + (p.side === "WATCH" ? "info" : "not posted") + "</span>"; }
   var COLS = [
     { k: "player", label: "Player · prop", html: function (p, i, free) {
-      return '<div class="who">' + esc(p.player) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + esc(p.market) + " · " + esc(p.game.replace("@", " @ ")) + "</small></div>"; } },
-    { k: "lean", label: "Lean", html: function (p) { return P.sideTag(p.side) + (isNum(p.line) ? '<b class="tnum">' + p.line + "</b>" : ""); } },
-    { k: "price", label: "Books", num: true, sort: function (p) { return D.validOdds(p.price) ? p.price : null; }, html: function (p) {
-      return D.validOdds(p.price) ? "<b>" + D.odds(p.price) + "</b>" + N.bestLine(p) : '<span class="dim">' + (p.side === "WATCH" ? "info" : "not posted") + "</span>"; } },
+      return '<div class="who">' + esc(p.player) + " " + D.phaseChip(p.phase) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + esc(p.market) + " · " + esc(p.gameTxt) + "</small></div>"; } },
+    { k: "lean", label: "Lean", html: function (p) { return '<span class="nb">' + P.sideTag(p.side) + (isNum(p.line) ? '<b class="tnum">' + p.line + "</b>" : "") + '</span><span class="show-sm"><br><span class="small">' + books(p) + "</span></span>"; } },
+    { k: "price", label: "Books", num: true, sm: false, sort: function (p) { return D.validOdds(p.price) ? p.price : null; }, html: books },
     { k: "delta", label: "Split", num: true, sort: function (p) { return isNum(p.delta) ? Math.abs(p.delta) : null; }, html: function (p) {
-      return isNum(p.delta) ? '<b class="' + (p.delta >= 5 ? "good" : p.delta <= -5 ? "cool" : "") + '">' + D.signed(p.delta, 0, "%") + "</b>" + (p.n ? '<div class="small dim" style="font-size:11.5px">' + p.n + " games</div>" : "") : '<span class="dim">—</span>'; } },
-    { k: "factor", label: "Weather", num: true, html: function (p) { return '<span class="chip chip--sm">' + esc(p.factor) + "</span>"; } }
+      return isNum(p.delta) ? '<b class="' + (p.delta >= 5 ? "good" : p.delta <= -5 ? "cool" : "") + '">' + D.signed(p.delta, 0, "%") + "</b>" + (p.n ? '<div class="small dim nb" style="font-size:11.5px">' + p.n + " games</div>" : "") : '<span class="dim">—</span>'; } },
+    { k: "factor", label: "Weather", num: true, sm: false, html: function (p) { return '<span class="chip chip--sm">' + esc(p.factor) + "</span>"; } }
   ];
   var SPOT_COLS = [
-    { k: "who", label: "Spot", html: function (p) { return '<div class="who">' + esc(p.player) + "<small>" + esc(p.market) + " · " + esc(p.game.replace("@", " @ ")) + "</small></div>"; } },
+    { k: "who", label: "Spot", html: function (p) { return '<div class="who">' + esc(p.player) + " " + D.phaseChip(p.phase) + "<small>" + esc(p.market) + " · " + esc(p.gameTxt) + "</small></div>"; } },
     { k: "side", label: "Lean", html: function (p) { return P.sideTag(p.side); } },
     { k: "why", label: "Why", html: function (p) { return '<span class="why" style="display:block;font-size:13px">' + esc(p.why) + "</span>"; } }
   ];
@@ -134,7 +135,7 @@ document.addEventListener("DOMContentLoaded", function () {
         Object.keys(obj || {}).forEach(function (nm) {
           var p = obj[nm], s = p[cond], b = p.base;
           if (!s || !b || !isNum(s[fld])) return;
-          out.push({ nm: nm, team: p.team, pos: pos, game: g.away + " @ " + g.home, cond: cond, v: s[fld], b: b[fld], delta: s.delta, n: s.g, lab: lab,
+          out.push({ nm: nm, team: p.team, pos: pos, game: F.pairing(g), phase: FN.phase(g), cond: cond, v: s[fld], b: b[fld], delta: s.delta, n: s.g, lab: lab,
             fc: cond === "windy" ? wx.wind + " mph" : wx.temp + "°" });
         });
       };
@@ -142,42 +143,42 @@ document.addEventListener("DOMContentLoaded", function () {
       Object.keys(e.kickers || {}).forEach(function (nm) {
         var k = e.kickers[nm], s = k[cond];
         if (!s || !k.all) return;
-        out.push({ nm: nm, team: k.team, pos: "K", game: g.away + " @ " + g.home, cond: cond, v: s.pct, b: k.all.pct, delta: s.pct - k.all.pct, n: s.att, lab: "FG%", fc: cond === "windy" ? wx.wind + " mph" : wx.temp + "°", att: true });
+        out.push({ nm: nm, team: k.team, pos: "K", game: F.pairing(g), phase: FN.phase(g), cond: cond, v: s.pct, b: k.all.pct, delta: s.pct - k.all.pct, n: s.att, lab: "FG%", fc: cond === "windy" ? wx.wind + " mph" : wx.temp + "°", att: true });
       });
     });
     return out;
   }
   var SPLIT_COLS = [
-    { k: "nm", label: "Player", html: function (r) { return '<div class="who">' + esc(r.nm) + "<small>" + esc(r.pos) + " · " + esc(r.team) + " · " + esc(r.game) + "</small></div>"; } },
-    { k: "fc", label: "Forecast", html: function (r) { return '<span class="chip chip--sm">' + (r.cond === "windy" ? "Wind " : "Cold ") + esc(r.fc) + "</span>"; } },
+    { k: "nm", label: "Player", html: function (r) { return '<div class="who">' + esc(r.nm) + " " + D.phaseChip(r.phase) + "<small>" + esc(r.pos) + " · " + esc(r.team) + " · " + esc(r.game) + "</small></div>"; } },
+    { k: "fc", label: "Forecast", sm: false, html: function (r) { return '<span class="chip chip--sm">' + (r.cond === "windy" ? "Wind " : "Cold ") + esc(r.fc) + "</span>"; } },
     { k: "v", label: "In this weather", num: true, html: function (r) { return "<b>" + D.fixed(r.v, r.lab === "FG%" ? 0 : 1) + (r.lab === "FG%" ? "%" : "") + '</b> <span class="dim">/ ' + D.fixed(r.b, r.lab === "FG%" ? 0 : 1) + (r.lab === "FG%" ? "%" : "") + '</span><div class="small dim" style="font-size:11.5px">' + esc(r.lab) + "</div>"; } },
     { k: "delta", label: "Vs normal", num: true, sort: function (r) { return r.delta; }, html: function (r) { return '<b class="' + (r.delta >= 5 ? "good" : r.delta <= -5 ? "cool" : "") + '">' + D.signed(r.delta, 0, r.lab === "FG%" ? " pts" : "%") + "</b>"; } },
-    { k: "n", label: "Sample", num: true, sort: function (r) { return r.n; }, html: function (r) { return r.n + (r.att ? " att" : " games"); } }
+    { k: "n", label: "Sample", num: true, sm: false, sort: function (r) { return r.n; }, html: function (r) { return r.n + (r.att ? " att" : " games"); } }
   ];
   var GAME_COLS = [
-    { k: "g", label: "Game", html: function (g) { return '<div class="who">' + esc(FN.name(g.away)) + " @ " + esc(FN.name(g.home)) + "<small>" + esc(g.day + " " + (g.date || "").slice(5).replace("-", "/") + " · " + g.time) + " · " + esc(g.stadium) + "</small></div>"; } },
+    { k: "g", label: "Game", html: function (g) { return '<div class="who">' + esc(FN.name(g.away)) + " " + F.vs(g) + " " + esc(FN.name(g.home)) + " " + D.phaseChip(FN.phase(g)) + "<small>" + esc(g.day + " " + (g.date || "").slice(5).replace("-", "/") + " · " + g.time) + " · " + esc(g.stadium) + "</small></div>"; } },
     { k: "wx", label: "Forecast", html: function (g) { var w = g.wx; return !w ? '<span class="dim">not in range yet</span>' : w.dome ? '<span class="dim">roof</span>' : w.temp + "° · " + w.wind + " mph" + (w.sky ? ' <span class="dim">' + esc(w.sky.toLowerCase()) + "</span>" : ""); } },
-    { k: "spread", label: "Spread", num: true, html: function (g) { return esc(g.spread || "—"); } },
+    { k: "spread", label: "Spread", num: true, sm: false, html: function (g) { return esc(g.spread || "—"); } },
     { k: "total", label: "Total", num: true, sort: function (g) { return g.total; }, html: function (g) { return isNum(g.total) ? String(g.total) : "—"; } },
-    { k: "n", label: "Leans", num: true, sort: function (g) { return (g.leans || []).length; }, html: function (g) { var n = (g.leans || []).length; return n ? "<b>" + n + "</b>" : '<span class="dim">0</span>'; } }
+    { k: "n", label: "Leans", num: true, sm: false, sort: function (g) { return (g.leans || []).length; }, html: function (g) { var n = (g.leans || []).length; return n ? "<b>" + n + "</b>" : '<span class="dim">0</span>'; } }
   ];
 
   function render() {
     var m = S.member, all = FN.picks(S.pro);
     var props = all.filter(function (p) { return !SPOT_K[p.k]; }), spots = all.filter(function (p) { return SPOT_K[p.k]; });
     var list = props.filter(function (p) { return (!S.game || p.game === S.game) && (!S.priced || p.priced); });
-    if (!m) list = props.slice(0, 1).concat(props.slice(1));
+    var started = function (p) { return p.phase !== "pre"; };
     document.getElementById("lean-tools").style.display = m ? "" : "none";
-    P.board(document.getElementById("b-leans"), { cols: COLS, rows: list, key: function (p) { return p.player + p.game + p.k; }, expand: leanExpand, member: m, free: 1,
+    P.board(document.getElementById("b-leans"), { cols: COLS, rows: list, key: function (p) { return p.player + p.game + p.k; }, expand: leanExpand, member: m, free: 1, last: started,
       sort: { k: "delta", dir: "desc" }, lock: { what: "weather lean" }, emptyTitle: "No weather props this week", empty: "Leans appear when the forecast turns strong enough — wind 15+ mph or a sub-40° kickoff." });
-    P.board(document.getElementById("b-spots"), { cols: SPOT_COLS, rows: spots, key: function (p) { return p.player + p.game + p.k; }, member: m, free: 0,
+    P.board(document.getElementById("b-spots"), { cols: SPOT_COLS, rows: spots, key: function (p) { return p.player + p.game + p.k; }, member: m, free: 0, last: started,
       lock: { what: "spot", title: D.plural(spots.length, "game spot") + " — unlock with PRO" }, emptyTitle: "No spots this week" });
     var sr = splitRows();
-    P.board(document.getElementById("b-splits"), { cols: SPLIT_COLS, rows: sr, key: function (r) { return r.nm + r.game + r.pos; }, member: m, free: 0, limit: 40,
+    P.board(document.getElementById("b-splits"), { cols: SPLIT_COLS, rows: sr, key: function (r) { return r.nm + r.game + r.pos; }, member: m, free: 0, limit: 40, last: started,
       sort: { k: "delta", dir: "asc" }, lock: { what: "split", title: D.plural(sr.length, "player split") + " for this week's weather — unlock with PRO" },
       emptyTitle: "No weather games this week", empty: "Splits show for games forecast at 12+ mph wind or under 40°." });
     var gs = (S.pro.games || []).slice();
-    P.board(document.getElementById("b-games"), { cols: GAME_COLS, rows: gs, key: function (g) { return g.away + g.home; }, member: true, free: 99, sort: { k: "n", dir: "desc" } });
+    P.board(document.getElementById("b-games"), { cols: GAME_COLS, rows: gs, key: function (g) { return g.away + g.home; }, member: true, free: 99, last: function (g) { return FN.phase(g) !== "pre"; }, sort: { k: "n", dir: "desc" } });
     document.getElementById("ct-leans").textContent = props.length;
     document.getElementById("ct-spots").textContent = spots.length;
     document.getElementById("ct-splits").textContent = sr.length;
@@ -185,11 +186,11 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function renderTop() {
-    var picks = FN.picks(S.pro).filter(function (p) { return !SPOT_K[p.k]; });
+    var picks = FN.picks(S.pro).filter(function (p) { return !SPOT_K[p.k] && p.phase === "pre"; });
     if (!picks.length) { document.getElementById("top-sec").hidden = true; return; }
     document.getElementById("top-sec").hidden = false;
     var mk = function (p, free) {
-      return P.topCard({ sportLabel: "NFL · " + p.market.toLowerCase() + " · " + p.game.replace("@", " @ "), player: p.player, side: p.side, sub: (p.team ? p.team + " · " : "") + p.factor + " split",
+      return P.topCard({ sportLabel: "NFL · " + p.market.toLowerCase() + " · " + p.gameTxt, player: p.player, side: p.side, sub: (p.team ? p.team + " · " : "") + p.factor + " split",
         nums: [{ v: isNum(p.line) ? String(p.line) : "—", l: "Books' line" }, { v: D.validOdds(p.price) ? D.odds(p.price) : "—", l: "Books' price" }, { v: isNum(p.delta) ? D.signed(p.delta, 0, "%") : "—", l: "In this weather", cls: p.delta <= -5 ? "cool" : p.delta >= 5 ? "good" : "" }],
         why: esc(p.why) }, free ? {} : { tag: "PRO", pro: true, plain: true });
     };
@@ -201,15 +202,15 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!r) { el.innerHTML = '<div class="note">' + D.IC.info + "<div>The NFL record starts after the first graded week.</div></div>"; return; }
     var graded = [];
     (S.rec.recent || []).forEach(function (w) { (w.leans || []).forEach(function (l) { graded.push(Object.assign({ week: w.week }, l)); }); });
-    var u = P.units(graded.map(function (l) { return { price: l.price, hit: l.hit }; }));
+    var u = r.units;                    // season-long, at the posted price
     var items = [{ v: r.overall.w + "–" + (r.overall.n - r.overall.w), l: "All leans", s: r.overall.n ? D.pct(r.overall.w / r.overall.n * 100, 0) + " over " + D.plural(r.weeks, "week") : "" }];
     if (r.props && r.props.n) items.push({ v: r.props.w + "–" + (r.props.n - r.props.w), l: "Player props", s: "Graded at the posted line" });
-    if (u.n) items.push({ v: D.signed(u.units, 2, "u"), cls: u.units >= 0 ? "good" : "bad", l: "At the posted price", s: D.plural(u.n, "priced lean") + " · 1 unit each" });
+    if (u && u.n) items.push({ v: D.signed(u.u, 2, "u"), cls: u.u >= 0 ? "good" : "bad", l: "At the posted price", s: D.plural(u.n, "priced lean") + " · 1 unit each" });
     Object.keys(r.byKind || {}).slice(0, 2).forEach(function (k) { var b = r.byKind[k]; items.push({ v: b.w + "–" + (b.n - b.w), l: k.toLowerCase(), s: "" }); });
-    el.innerHTML = P.recordStrip(items);
+    el.innerHTML = P.recordStrip(items) + P.corrections(S.rec.corrections);
     var list = graded.slice(0, 12).map(function (l) {
       return { res: l.hit === true ? "w" : l.hit === false ? "l" : "p", title: esc(l.who) + " · " + esc(l.side.toLowerCase()) + (l.line != null ? " " + l.line : "") + (l.prop ? " " + esc(l.prop) : ""),
-        sub: esc(String(l.week || "").replace(/^(\d{4})-w(\d+)$/, "$1 · week $2")) + " · " + esc(l.game || "") + (l.act != null ? " · actual " + l.act : ""),
+        sub: esc(F.weekKey(l.week, true)) + " · " + esc(l.game || "") + (l.act != null ? " · actual " + l.act : ""),
         right: D.validOdds(l.price) ? D.odds(l.price) : "" };
     });
     document.getElementById("rec-recent").innerHTML = list.length ? '<div class="label" style="margin:22px 0 12px">Recent results</div>' + P.results(list) : "";
@@ -219,15 +220,14 @@ document.addEventListener("DOMContentLoaded", function () {
     S.pro = r[0]; S.rec = r[1]; S.wx = r[2];
     renderRecord();
     if (!S.pro || !S.pro.games) { document.getElementById("boards").innerHTML = '<div class="empty card"><h3>This week\'s board isn\'t posted yet</h3></div>'; return; }
-    document.getElementById("wk").textContent = S.pro.week ? "Week " + S.pro.week : "This week";
+    document.getElementById("wk").textContent = FN.week((S.pro.games || [])[0]) || FN.week(S.pro) || "This week";
     var f = D.fresh(document.getElementById("fresh"), { built: S.pro.updated, stale: S.pro.stale, status: S.pro.status, maxAgeH: 30 });
     if (f && f.level === "warn") { var st = document.getElementById("stale"); st.hidden = false; D.banner(st, f.text + ".", f.why); }
     var picks = FN.picks(S.pro);
     document.getElementById("meta-chips").innerHTML = '<span class="chip">' + D.plural(picks.filter(function (p) { return !SPOT_K[p.k]; }).length, "weather prop") + "</span>" +
-      '<span class="chip">' + picks.filter(function (p) { return p.priced; }).length + " priced</span>" + '<span class="chip">' + D.plural(S.pro.games.length, "game") + "</span>" +
-      (S.pro.note ? '<span class="chip" title="' + esc(S.pro.note) + '">Ref crews post Thu–Fri</span>' : "");
+      '<span class="chip">' + picks.filter(function (p) { return p.priced; }).length + " priced</span>" + '<span class="chip">' + D.plural(S.pro.games.length, "game") + "</span>";
     var sel = document.getElementById("lean-game");
-    S.pro.games.forEach(function (g) { var o = document.createElement("option"); o.value = g.away + "@" + g.home; o.textContent = g.away + " @ " + g.home + " · " + g.day + " " + g.time; sel.appendChild(o); });
+    S.pro.games.forEach(function (g) { var o = document.createElement("option"); o.value = g.away + "@" + g.home; o.textContent = F.pairing(g) + " · " + g.day + " " + g.time; sel.appendChild(o); });
     var want = D.hashParam("game"); if (want) { sel.value = want; S.game = want; }
     sel.addEventListener("change", function (e) { S.game = e.target.value; render(); });
     document.getElementById("lean-priced").addEventListener("change", function (e) { S.priced = e.target.checked; render(); });

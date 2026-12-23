@@ -44,7 +44,7 @@
 
   <section class="sec" id="watch-sec" hidden>
     <div class="sec__h"><div><h2 class="sec__title">Weather watch</h2>
-      <p class="sec__sub">The games where wind, rain or temperature is strong enough to change how they're played.</p></div></div>
+      <p class="sec__sub">The games with real weather in them, strongest first, and what conditions like that have meant.</p></div></div>
     <div class="watch" id="watch"></div>
   </section>
 
@@ -67,9 +67,10 @@
 
   <section class="sec">
     <details class="more"><summary>How to read this page</summary><div class="in">
-      <p><b>Wind is measured against the field.</b> A crosswind punishes kickers and deep passing far more than wind blowing straight down the field, where each team gets it at its back for half the game. The small diagram on each card shows the angle.</p>
+      <p><b>Wind is measured against the field.</b> We have the compass direction of every NFL home field, so a forecast from the northwest becomes a crosswind in one stadium and a tailwind in another. The small diagram on each card shows it. Across 1,900+ outdoor games since 2015, each extra 10 mph has meant about 8% fewer points.</p>
+      <p><b>Cold and heat</b> matter less than their reputation. Freezing games without wind have scored within about 1% of mild ones; freezing games with 12+ mph wind, about 10% less.</p>
       <p><b>Similar weather</b> means games at the same stadium within a few degrees and a few mph of the kickoff forecast, since 2015. Over/under shares grade each of those games against its own closing total.</p>
-      <p>Forecasts refresh every morning and sharpen as kickoff gets closer. Domes and closed roofs are weather-neutral.</p>
+      <p>Every time on this page is Eastern. Forecasts refresh every morning and sharpen as kickoff gets closer. Domes and closed roofs are weather-neutral.</p>
     </div></details>
   </section>
 </main>
@@ -81,16 +82,19 @@ document.addEventListener("DOMContentLoaded", function () {
   var D = DR, FN = F.nfl, esc = D.esc;
   D.shell({ section: "weather", sport: "nfl" });
   var S = { d: null, pro: null, filter: "all", member: false, freeKey: null };
-  var FILTERS = [["all", "All games"], ["watch", "Weather watch"], ["wind", "Wind"], ["rain", "Rain"], ["roof", "Roof"]];
+  var FILTERS = [["all", "All games"], ["watch", "Weather watch"], ["wind", "Wind 10+"], ["rain", "Rain or snow"], ["roof", "Roof"]];
   function ctx() { return { d: S.d, pro: S.pro, member: S.member, freeKey: S.freeKey }; }
 
   function summary(d) {
-    var g = d.games, open = g.filter(function (x) { return !x.dome; }), parts = [];
-    parts.push(D.plural(g.length, "game") + " this week" + (g.length - open.length ? ", " + (g.length - open.length) + " under a roof." : "."));
+    var all = d.games, g = all.filter(function (x) { return FN.phase(x) === "pre"; }), open = g.filter(function (x) { return !x.dome; }), parts = [];
+    if (!g.length) return "Every game " + (all[0].stage ? "of this round" : "this week") + " has kicked off. The next forecasts post as its games come into range.";
+    parts.push(D.plural(g.length, "game") + (g.length < all.length ? " still to play" : all[0].stage ? "" : " this week") + (g.length - open.length ? ", " + (g.length - open.length) + " under a roof." : "."));
     var windy = open.filter(function (x) { return x.wind >= 15; }).sort(function (a, b) { return b.wind - a.wind; }).slice(0, 2);
     if (windy.length) parts.push("Wind is the story at " + windy.map(function (x) { return FN.venue(x) + " (" + x.wind + " mph, " + FN.axis(x) + ")"; }).join(" and ") + ".");
-    var wet = open.filter(function (x) { return (x.rain || 0) >= 40 || (x.delay && FN.delay[x.delay.level]); }).sort(function (a, b) { return b.rain - a.rain; });
-    parts.push(wet.length ? "Rain in the forecast for " + wet.map(function (x) { return x.away + " @ " + x.home + " (" + Math.max(x.rain, (x.delay && x.delay.pct) || 0) + "%)"; }).join(", ") + "." : "No serious rain in the forecast.");
+    var wet = open.filter(function (x) { return F.wetPct(x) >= 40; }).sort(function (a, b) { return F.wetPct(b) - F.wetPct(a); }), kinds = [];
+    wet.forEach(function (x) { var w = F.wetWord(x); if (kinds.indexOf(w) < 0) kinds.push(w); });
+    kinds.forEach(function (w) { parts.push(w + " in the forecast for " + wet.filter(function (x) { return F.wetWord(x) === w; }).map(function (x) { return F.pairing(x) + " (" + F.wetPct(x) + "%)"; }).join(", ") + "."); });
+    if (!wet.length && open.length) parts.push("No serious rain or snow in the forecast.");
     var t = open.filter(function (x) { return D.isNum(x.temp); }).sort(function (a, b) { return a.temp - b.temp; });
     if (t.length > 1) parts.push("Kickoff temperatures run from " + t[0].temp + "° to " + t[t.length - 1].temp + "°.");
     return parts.join(" ");
@@ -101,7 +105,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (g.dome) return false;
     if (f === "watch") return ids[g.id];
     if (f === "wind") return g.wind >= 10;
-    if (f === "rain") return (g.rain || 0) >= 25 || (g.delay && FN.delay[g.delay.level]);
+    if (f === "rain") return F.wetPct(g) >= 25;
     return true;
   }
   function slotName(g) {
@@ -113,14 +117,24 @@ document.addEventListener("DOMContentLoaded", function () {
     if (day === "Sun" && h < 19) return "Sunday afternoon";
     return full + " · " + t;
   }
+  /* a time slot with one game leaves half the row empty: such slots are listed by day instead */
+  function slots(list) {
+    var by = {}, day = {}, order = [], groups = {};
+    list.forEach(function (g) { var k = slotName(g); by[k] = (by[k] || 0) + 1; });
+    list.forEach(function (g) {
+      var ph = FN.phase(g), k = ph === "live" ? "Underway" : ph === "done" ? "Played" : by[slotName(g)] > 1 ? slotName(g) : D.longDate(String(g.sortTime).slice(0, 10));
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(g);
+    });
+    order = order.filter(function (k) { return k !== "Underway" && k !== "Played"; }).concat(["Underway", "Played"].filter(function (k) { return groups[k]; }));
+    return order.map(function (k) { return { k: k, g: groups[k] }; });
+  }
   function renderGames() {
     var d = S.d, c = ctx(), ids = {};
     FN.watch(d).forEach(function (w) { ids[w.id] = true; });
     var list = d.games.filter(function (g) { return inFilter(g, S.filter, ids); }).slice().sort(function (a, b) { return String(a.sortTime).localeCompare(String(b.sortTime)); });
-    var groups = [], by = {};
-    list.forEach(function (g) { var k = slotName(g); if (!by[k]) { by[k] = []; groups.push(k); } by[k].push(g); });
-    document.getElementById("slots").innerHTML = list.length ? groups.map(function (k) {
-      return '<div class="label" style="margin:28px 0 14px">' + esc(k) + " · " + D.plural(by[k].length, "game") + '</div><div class="grid g2">' + by[k].map(function (g) { return N.card(g, c); }).join("") + "</div>";
+    document.getElementById("slots").innerHTML = list.length ? slots(list).map(function (s) {
+      return '<div class="label" style="margin:28px 0 14px">' + esc(s.k) + " · " + D.plural(s.g.length, "game") + '</div><div class="grid g2 g2--slot">' + s.g.map(function (g) { return N.card(g, c); }).join("") + "</div>";
     }).join("") : '<div class="empty card"><h3>No games match this filter</h3></div>';
     document.getElementById("filters").innerHTML = FILTERS.map(function (f) {
       var n = d.games.filter(function (g) { return inFilter(g, f[0], ids); }).length;
@@ -138,7 +152,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }).join("");
   }
   function renderProps() {
-    var band = document.getElementById("props-band"), picks = FN.picks(S.pro);
+    var band = document.getElementById("props-band"), picks = FN.picks(S.pro).filter(function (p) { return p.phase === "pre"; });
     if (!picks.length) { band.hidden = true; return; }
     band.hidden = false;
     var p = picks[0];
@@ -148,14 +162,14 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("props-cards").innerHTML = cards.join("");
   }
   function card(p, free) {
-    return P.topCard({ sportLabel: "NFL · " + p.market.toLowerCase() + " · " + p.game.replace("@", " @ "), player: p.player, side: p.side, sub: (p.team ? p.team + " · " : "") + p.factor + " split",
+    return P.topCard({ sportLabel: "NFL · " + p.market.toLowerCase() + " · " + p.gameTxt, player: p.player, side: p.side, sub: (p.team ? p.team + " · " : "") + p.factor + " split",
       nums: [{ v: D.isNum(p.line) ? String(p.line) : "—", l: "Books' line" }, { v: D.validOdds(p.price) ? D.odds(p.price) : "—", l: "Books' price" }, { v: D.isNum(p.delta) ? D.signed(p.delta, 0, "%") : "—", l: "In this weather", cls: p.delta <= -5 ? "cool" : p.delta >= 5 ? "good" : "" }],
       why: esc(p.why), href: "../props/nfl/", hrefLabel: "All NFL leans" }, free ? {} : { tag: "PRO", pro: true, plain: true });
   }
   function openGame(id, push) {
     var g = S.d && S.d.games.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
-    var root = D.sheet.open(FN.name(g.away) + " at " + FN.name(g.home) + " · " + (g.day || "") + " " + g.time, N.detail(g, ctx()), function () { N.dispose(); D.setHash("g", null); });
+    var root = D.sheet.open(FN.name(g.away) + " " + F.vs(g, 1) + " " + FN.name(g.home) + " · " + (g.day || "") + " " + g.time, N.detail(g, ctx()), function () { N.dispose(); D.setHash("g", null); });
     N.afterDetail(root, g);
     if (push) D.setHash("g", id);
   }
@@ -177,8 +191,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var d = r[0]; S.pro = r[1];
     if (!d || !d.games) { document.getElementById("lede").textContent = "This week's forecasts couldn't be loaded — refresh in a minute."; document.getElementById("slots").innerHTML = ""; return; }
     S.d = d;
-    var wk = d.games[0] && d.games[0].week;
-    document.getElementById("wk").textContent = wk ? "Week " + wk : "This week";
+    document.getElementById("wk").textContent = FN.week(d.games[0]) || "This week";
     var f = D.fresh(document.getElementById("fresh"), { built: d.generated, stale: d.stale, status: d.status, maxAgeH: 30 });
     if (f && f.level === "warn") { var st = document.getElementById("stale"); st.hidden = false; D.banner(st, f.text + ".", f.why); }
     if (!d.games.length) {

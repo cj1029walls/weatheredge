@@ -150,8 +150,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }).join("");
     watch.sort(function (a, b) { return b.sev - a.sev; });
     document.getElementById("watch").innerHTML = watch.length ? watch.slice(0, 4).map(H.watchItem).join("") : '<div class="empty card" style="grid-column:1/-1"><p>A quiet day — nothing on the watch list.</p></div>';
-    var withPick = ORDER.filter(function (k) { var c = H.pickCard(k, all[k]); return c.indexOf("pc--free") >= 0; });
-    document.getElementById("picks").innerHTML = (withPick.length ? withPick : ORDER).slice(0, 3).map(function (k) { return H.pickCard(k, all[k]); }).join("");
+    H.pickRow(document.getElementById("picks"), all);
     var recs = ORDER.map(function (k) { return { k: k, r: H.recordLine(k, all[k]) }; }).filter(function (x) { return x.r.v !== "—"; });
     document.getElementById("rec-chips").innerHTML = recs.map(function (x) { return '<span class="chip">' + D.sport(x.k).name + " <b style=\"color:var(--text)\">" + x.r.v + "</b></span>"; }).join("") +
       '<a class="chip chip--cyan" href="record/">Every call, graded →</a>';

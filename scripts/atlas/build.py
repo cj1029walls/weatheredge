@@ -67,6 +67,14 @@ def share(part, whole):
     return round(100 * len(part) / len(whole)) if whole else 0
 
 
+# Renamed venues keep the address their page has had since the Atlas opened.
+SLUG = {"Reliant Stadium": "nrg-stadium", "Casino Del Sol Stadium": "arizona-stadium",
+        "Acrisure Bounce House": "fbc-mortgage-stadium", "Galaxy Stadium": "jones-at-and-t-stadium"}
+FORMERLY = {"Reliant Stadium": "NRG Stadium until 2026.", "Casino Del Sol Stadium": "Arizona Stadium until 2025.",
+            "Acrisure Bounce House": "FBC Mortgage Stadium until 2025.",
+            "Galaxy Stadium": "Jones AT&T Stadium until 2026."}
+
+
 def slug(s):
     s = s.replace("&", " and ").replace("é", "e").replace("ñ", "n")
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
@@ -119,7 +127,8 @@ def mlb():
                  ["First pitch" if p["roof"] == "open" else "Outside at first pitch",
                   f"{avg([x['t'] for x in g], 0):.0f}°", "average temperature"]]
         if air:
-            tiles.append(["Wind", f"{avg([x['w'] for x in air]):.1f} mph", "average, roof open"])
+            tiles.append(["Wind", f"{avg([x['w'] for x in air]):.1f} mph",
+                          "average at first pitch" if p["roof"] == "open" else "average, roof open"])
         if p["roof"] != "open":
             tiles.append(["Roof closed", f"{share([x for x in g if x.get('rc')], g)}%", "of games"])
         notes = []
@@ -162,14 +171,14 @@ def mlb():
 
 
 # ------------------------------------------------------------- football
-def football(sport, name, sub, games, dome, roof, lg_pts, months, gd, extra=None):
+def football(sport, name, sub, games, dome, roof, lg_pts, months, gd, extra=None, first=None):
     retract = roof == ROOF["retract"]       # no record of the roof's position game by game
     air = [] if dome or retract else [x for x in games if not x.get("dome")]
     tiles = [["Points a game", f"{avg([x['pts'] for x in games]):.1f}",
               f"league {lg_pts:.1f}" if lg_pts else "both teams"]]
     if extra:
         tiles.append(extra)
-    notes = []
+    notes = [first] if first else []
     if air:
         tiles += [["Kickoff", f"{avg([x['t'] for x in air], 0):.0f}°", "average temperature"],
                   ["Wind", f"{avg([x['w'] for x in air]):.1f} mph", "average at kickoff"]]
@@ -197,8 +206,9 @@ def football(sport, name, sub, games, dome, roof, lg_pts, months, gd, extra=None
     else:
         notes.append("Played indoors: the weather outside does not reach the field.")
     model = ("A generic stadium, not a likeness: the field" + (" and the roof are" if dome else " is")
-             + " right, the stands are not." + ("" if sport == "nfl" else
-             " The field is drawn north–south; we do not have this stadium's bearing."))
+             + " right, the stands are not." + ("" if dome else
+             " The field points the way it does in real life; N marks north." if gd.get("bearing") is not None else
+             " The field is drawn north–south: its real direction is not on file yet."))
     return dict(id=f"{sport}-{slug(name)}", sport=sport, name=name, sub=sub, roof=roof, n=len(games),
                 unit="games", span=span(games), tiles=tiles,
                 bars=dict(title="Average kickoff temperature by month", unit="°",
@@ -219,24 +229,31 @@ def nfl():
         s = stadiums[codes[0]]
         games = sorted((g for c in codes for g in hist[c]["games"]), key=lambda g: str(g["d"]))
         dome = s["roof"] == "dome"
+        first = (f"A new stadium: the games below, through {s['was'][0]}, were played in the old one next door."
+                 if s.get("was") else FORMERLY.get(name))
         out.append(football("nfl", name, " · ".join(NFL.get(c, c) for c in codes), games, dome,
                             ROOF.get(s["roof"]), lg, [9, 10, 11, 12, 1],
-                            dict(home=NFL.get(codes[0], codes[0]), homeAb=codes[0], dome=dome, sky="Clear")))
+                            dict(home=NFL.get(codes[0], codes[0]), homeAb=codes[0], dome=dome, sky="Clear",
+                                 bearing=s.get("bearing")), first=first))
     return out
 
 
 def cfb():
     hist = load("data/cfb/venues_history.json")
+    facts = mod("scripts/cfb/venues.py", "cfb_venues")
     lg = (hist.get("_league") or {}).get("pts")
     out = []
     for vid, v in hist.items():
         if vid.startswith("_") or not v.get("games"):
             continue
         pa = avg([g.get("pa") for g in v["games"]], 0)
-        out.append(football("cfb", v["name"], " · ".join(x for x in (v.get("team"), v.get("conf")) if x),
+        name = facts.NAME.get(int(vid), v["name"])
+        out.append(football("cfb", name, " · ".join(x for x in (v.get("team"), v.get("conf")) if x),
                             v["games"], bool(v.get("dome")), "Dome" if v.get("dome") else "Open air", lg,
-                            [8, 9, 10, 11, 12], dict(home=v.get("team"), dome=bool(v.get("dome")), sky="Clear"),
-                            ["Passing yards a game", f"{pa:.0f}", "both teams"] if pa else None))
+                            [8, 9, 10, 11, 12], dict(home=v.get("team"), dome=bool(v.get("dome")), sky="Clear",
+                                                     bearing=facts.BEARING.get(int(vid))),
+                            ["Passing yards a game", f"{pa:.0f}", "both teams"] if pa else None,
+                            first=FORMERLY.get(name)))
     return out
 
 
@@ -329,9 +346,28 @@ def nascar():
 
 
 # ----------------------------------------------------------------- pages
+def page_title(v):
+    """Up to about 65 characters: search engines cut longer ones off."""
+    team = v["sub"].split(" · ")[0]
+    for t in (f"{v['name']} ({team}) Weather & Wind History | DFSRADAR", f"{v['name']} Weather & Wind History | DFSRADAR",
+              f"{v['name']} Weather History | DFSRADAR", f"{v['name']} Weather | DFSRADAR"):
+        if len(t) <= 65:
+            return t
+    return t
+
+
+def page_desc(v):
+    d = f"{v['name']} in 3D with its weather history:"
+    for n in v["notes"]:                       # whole sentences only, about 160 characters
+        for part in re.split(r"(?<=[.])\s+", n):
+            if len(d) + len(part) + 1 > 165:
+                return d if not d.endswith("history:") else d[:-1] + ": wind, temperature and what each has meant here."
+            d += " " + part
+    return d if not d.endswith("history:") else d[:-1] + "."
+
+
 def page(tpl, v):
-    title = f"{v['name']} Weather History — {v['sub'].split(' · ')[0]} | DFSRADAR Venue Atlas"
-    desc = (f"{v['name']} in 3D with its weather history: " + " ".join(v["notes"]))[:300]
+    title, desc = page_title(v), page_desc(v)
     url = f"{BASE}/atlas/{v['slug']}/"
     t = tpl.replace("../assets/", "../../assets/").replace('src="atlas.js', 'src="../atlas.js')
     t = re.sub(r"<title>.*?</title>", "<title>" + html.escape(title) + "</title>", t, count=1, flags=re.S)
@@ -356,7 +392,7 @@ def main():
             print(f"::warning title=Atlas::{fn.__name__} skipped ({e})")
     used = set()
     for v in venues:
-        s = slug(v["name"])
+        s = SLUG.get(v["name"]) or slug(v["name"])
         if s in used:
             s = slug(v["name"] + " " + v["sub"].split(" · ")[0])
         used.add(s)

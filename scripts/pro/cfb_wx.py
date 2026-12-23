@@ -232,7 +232,7 @@ def main():
         if c > 1:
             wind_by_name.pop(nm, None)
 
-    games, week, updated = [], None, None
+    games, week, updated, label = [], None, None, None
     season = None
     pro_path = os.path.join(ROOT, "site", "pro", "cfb.json")
     if os.path.exists(pro_path):
@@ -243,7 +243,7 @@ def main():
         week = None if (pro.get("stale") or pro.get("paused")) else pro.get("week")
     if os.path.exists(FREE):
         free = json.load(open(FREE))
-        updated = free.get("generated")
+        updated, label = free.get("generated"), free.get("label")
         wks = [g.get("week") for g in free.get("games") or [] if g.get("week") is not None]
         if wks:
             week = max(set(wks), key=wks.count)
@@ -260,6 +260,7 @@ def main():
                 "awayAb": g.get("awayAb"), "homeAb": g.get("homeAb"),
                 "awayColor": g.get("awayColor"), "homeColor": g.get("homeColor"),
                 "stadium": g.get("stadium"), "conf": g.get("conf"), "p4": g.get("p4"),
+                "neutral": bool(g.get("neutral")), "bowl": g.get("bowl"),
                 "day": g.get("day"), "time": g.get("time"), "sortTime": g.get("sortTime"),
                 "wind": w, "windDir": g.get("windDir"), "temp": g.get("temp"),
                 "sky": g.get("sky"), "skyIcon": g.get("skyIcon"),
@@ -273,7 +274,7 @@ def main():
 
     payload = {
         "updated": updated or datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),
-        "season": season, "week": week,
+        "season": season, "week": None if label else week, "label": label,
         "seasons": hist.get("_seasons") or hist.get("_era"),
         "nGames": len(pooled), "nVenues": len(outdoor),
         "sigZ": SIG_Z,

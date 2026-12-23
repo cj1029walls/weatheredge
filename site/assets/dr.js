@@ -245,7 +245,7 @@
           '<a href="' + u(isW ? s.weather : s.props) + '"' + (o.sport === s.k ? ' aria-current="page"' : "") +
           (off ? ' style="opacity:.6" title="Off-season — back ' + s.season.back + '"' : "") + ">" + s.name + "</a>";
       }).join("");
-    return '<div class="wrap dr-sub__in"><span class="lab">' + (isW ? "Weather" : "Props") + "</span>" + links + "</div>";
+    return '<nav class="wrap dr-sub__in" aria-label="' + (isW ? "Weather by sport" : "Props by sport") + '"><span class="lab">' + (isW ? "Weather" : "Props") + "</span>" + links + "</nav>";
   }
 
   function footer() {
@@ -388,7 +388,17 @@
     document.body.appendChild(sheetEl);
     sheetEl.addEventListener("click", function (e) { if (e.target === sheetEl) closeSheet(); });
     sheetEl.querySelector(".sheet__x").addEventListener("click", function () { closeSheet(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && sheetEl && !sheetEl.hidden) closeSheet(); });
+    document.addEventListener("keydown", function (e) {
+      if (!sheetEl || sheetEl.hidden) return;
+      if (e.key === "Escape") { closeSheet(); return; }
+      if (e.key !== "Tab") return;              // keep the keyboard inside the open panel
+      var f = $$('a[href],button:not([disabled]),input,select,summary,[tabindex="0"]', sheetEl).filter(function (x) { return x.offsetParent !== null; });
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1], at = document.activeElement;
+      if (!sheetEl.contains(at)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+    });
     return sheetEl;
   }
   function openSheet(title, html, onClose) {
@@ -418,7 +428,7 @@
   /* hash routes: #g=<id>  (deep links + back button close the sheet) */
   function hashParam(k) {
     var m = new RegExp("(?:^|[#&])" + k + "=([^&]+)").exec(location.hash);
-    return m ? decodeURIComponent(m[1]) : null;
+    try { return m ? decodeURIComponent(m[1]) : null; } catch (e) { return null; }   // a mangled link must not stop the page
   }
   function setHash(k, v) {
     var h = v == null ? "" : "#" + k + "=" + encodeURIComponent(v);
@@ -432,7 +442,7 @@
   function hourly(hours, rows, opt) {
     opt = opt || {};
     if (!hours || !hours.length) return "";
-    var head = "<tr><th></th>" + hours.map(function (h) {
+    var head = '<tr><th class="tz">' + esc(opt.tz || "") + "</th>" + hours.map(function (h) {
       return '<th class="' + (h.fp ? "fp" : "") + '">' + (h.c ? '<span class="ic" aria-hidden="true">' + emo(h.c) + "</span>" : "") + esc(h.lab) + "</th>";
     }).join("") + "</tr>";
     var body = rows.map(function (r) {
@@ -449,6 +459,10 @@
   function compass(deg) {
     if (!isNum(deg)) return "";
     return ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+  }
+
+  function compassWord(deg) {                 // "northwest": the nearest of eight
+    return isNum(deg) ? ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][Math.round(((deg % 360) + 360) % 360 / 45) % 8] : "";
   }
 
   /* Ballpark wind: a diamond seen from above, arrow drawn in the direction the
@@ -488,7 +502,7 @@
     var fan = "M" + hx0 + " " + hy0 + " L" + lf[0].toFixed(1) + " " + lf[1].toFixed(1) + " A" + R + " " + R + " 0 0 1 " + rf[0].toFixed(1) + " " + rf[1].toFixed(1) + " Z";
     var b1 = P(-45, 64), b2 = P(0, 90.5), b3 = P(45, 64);
     var dia = "M" + hx0 + " " + hy0 + " L" + b3[0].toFixed(1) + " " + b3[1].toFixed(1) + " L" + b2[0].toFixed(1) + " " + b2[1].toFixed(1) + " L" + b1[0].toFixed(1) + " " + b1[1].toFixed(1) + " Z";
-    var lab = function (deg, t) { var p = P(deg, R + 14); return '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 4).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".08em" fill="#8E97AD" font-family="Ubuntu,sans-serif">' + t + "</text>"; };
+    var lab = function (deg, t) { var p = P(deg, R + 14); return '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 4).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".08em" fill="#A9B2C5" font-family="Ubuntu,sans-serif">' + t + "</text>"; };
     var base = '<path d="' + fan + '" fill="rgba(34,197,94,.09)" stroke="rgba(255,255,255,.22)" stroke-width="1.4"/>' +
       '<path d="' + dia + '" fill="rgba(200,160,110,.10)" stroke="rgba(255,255,255,.3)" stroke-width="1.2"/>' +
       '<circle cx="' + hx0 + '" cy="' + hy0 + '" r="3" fill="#EFF1F7"/>' + lab(-38, "LF") + lab(0, "CF") + lab(38, "RF");
@@ -511,18 +525,30 @@
     return svg(base + streams + tag);
   }
 
+  /* Which way the wind blows across a field drawn left to right, as a step on
+     the page. real = {from, bearing}: with the forecast's direction and the
+     stadium's, it is the true one (the left end is the end the field points
+     to). With only the angle, which end it blows toward is not known. */
+  function fieldDir(ax, real) {
+    if (real && isNum(real.from) && isNum(real.bearing)) {
+      var t = (real.from + 180 - real.bearing) * Math.PI / 180;
+      return { x: -Math.cos(t), y: -Math.sin(t) };
+    }
+    var a = -Math.max(0, Math.min(90, ax)) * Math.PI / 180;
+    return { x: Math.cos(a), y: Math.sin(a) };
+  }
+
   /* Football field from above; ax = degrees between the wind and the long axis. */
-  function fieldWind(ax, mph, dome, size) {
+  function fieldWind(ax, mph, dome, size, real) {
     size = size || 52;
     var f = '<rect x="4" y="15" width="44" height="22" rx="2" fill="rgba(34,197,94,.10)" stroke="rgba(255,255,255,.28)" stroke-width="1.2"/>' +
       '<path d="M9 15v22M43 15v22M26 15v22" stroke="rgba(255,255,255,.22)" stroke-width="1"/>';
     if (dome) return '<svg class="wd" viewBox="0 0 52 52" width="' + size + '" height="' + size + '" aria-hidden="true"><path d="M3 34 A23 23 0 0 1 49 34" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.6"/>' + f + "</svg>";
     if (!isNum(ax) || !isNum(mph) || mph < 1) return '<svg class="wd" viewBox="0 0 52 52" width="' + size + '" height="' + size + '" aria-hidden="true">' + f + "</svg>";
-    var a = -Math.max(0, Math.min(90, ax)) * Math.PI / 180;
     var col = ax <= 35 ? "#fcd34d" : ax >= 60 ? "#93b4dd" : "#C7CEDC";
     var len = 10 + Math.min(mph, 25) / 25 * 9;
-    var cx = 26, cy = 26;
-    var hx = Math.cos(a), hy = Math.sin(a);
+    var cx = 26, cy = 26, dv = fieldDir(ax, real);
+    var hx = dv.x, hy = dv.y;
     var x1 = cx - hx * len, y1 = cy - hy * len, x2 = cx + hx * len, y2 = cy + hy * len;
     var head = x2 + "," + y2 + " " + (x2 - hx * 6 - hy * 4.2) + "," + (y2 - hy * 6 + hx * 4.2) + " " + (x2 - hx * 6 + hy * 4.2) + "," + (y2 - hy * 6 - hx * 4.2);
     return '<svg class="wd" viewBox="0 0 52 52" width="' + size + '" height="' + size + '" aria-hidden="true">' + f +
@@ -530,21 +556,23 @@
       '<polygon points="' + head + '" fill="' + col + '"/></svg>';
   }
 
-  /* The big football field: end zones left and right, wind drawn at its angle
-     to the long axis (we know the angle, not which end it blows toward). */
-  function fieldWindBig(ax, mph, dome) {
+  /* The big football field: end zones left and right, wind drawn across it.
+     With the stadium's direction on file each end is named by the compass. */
+  function fieldWindBig(ax, mph, dome, real) {
     var W = 340, H = 200, x0 = 20, y0 = 30, fw = 300, fh = 140, ez = 26;
     var lines = "";
     for (var i = 1; i < 10; i++) { var x = x0 + ez + (fw - 2 * ez) * i / 10; lines += '<line x1="' + x.toFixed(1) + '" y1="' + y0 + '" x2="' + x.toFixed(1) + '" y2="' + (y0 + fh) + '" stroke="rgba(255,255,255,' + (i === 5 ? ".32" : ".14") + ')" stroke-width="1"/>'; }
     var base = '<rect x="' + x0 + '" y="' + y0 + '" width="' + fw + '" height="' + fh + '" rx="4" fill="rgba(34,197,94,.09)" stroke="rgba(255,255,255,.25)" stroke-width="1.4"/>' +
       '<rect x="' + x0 + '" y="' + y0 + '" width="' + ez + '" height="' + fh + '" fill="rgba(255,255,255,.04)"/><rect x="' + (x0 + fw - ez) + '" y="' + y0 + '" width="' + ez + '" height="' + fh + '" fill="rgba(255,255,255,.04)"/>' + lines;
+    if (real && isNum(real.bearing)) base += [[x0 + ez / 2, real.bearing], [x0 + fw - ez / 2, real.bearing + 180]].map(function (e) {
+      return '<text x="' + e[0] + '" y="' + (y0 + fh / 2 + 4) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="#C7CEDC" font-family="Ubuntu,sans-serif">' + compass(Math.round(e[1] / 45) * 45) + "</text>"; }).join("");
     var svg = function (inner) { return '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" style="max-width:440px" role="img" aria-label="Wind diagram">' + inner + "</svg>"; };
     var mid = function (t) { return '<text x="170" y="' + (y0 + fh / 2 + 5) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#C7CEDC" font-family="Sora,sans-serif">' + t + "</text>"; };
     if (dome) return svg(base + mid("Roof closed"));
     if (!isNum(mph) || mph < 2) return svg(base + mid("Calm"));
     if (ax == null || !isNum(ax)) return svg(base + mid(Math.round(mph) + " mph · direction not on file"));
     var col = ax <= 30 ? "#fcd34d" : ax >= 60 ? "#93b4dd" : "#DDE2EC";
-    var a = -Math.max(0, Math.min(90, ax)) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+    var dv = fieldDir(ax, real), ux = dv.x, uy = dv.y, nx = -uy, ny = ux;
     var len = 60 + Math.min(mph, 25) / 25 * 80, cx = 170, cy = y0 + fh / 2;
     var arrow = function (ox, oy, L, w, op) {
       var x1 = cx + ox - ux * L / 2, y1 = cy + oy - uy * L / 2, x2 = cx + ox + ux * L / 2, y2 = cy + oy + uy * L / 2, hs = w * 3.2;
@@ -562,7 +590,7 @@
   function compassWind(fromDeg, mph, size) {
     size = size || 52;
     var ring = '<circle cx="26" cy="26" r="20" fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.25)" stroke-width="1.2"/>' +
-      '<text x="26" y="10.5" text-anchor="middle" font-size="7" font-weight="700" fill="#8E97AD" font-family="Ubuntu,sans-serif">N</text>';
+      '<text x="26" y="10.5" text-anchor="middle" font-size="7" font-weight="700" fill="#A9B2C5" font-family="Ubuntu,sans-serif">N</text>';
     if (!isNum(fromDeg) || !isNum(mph) || mph < 1) return '<svg class="wd" viewBox="0 0 52 52" width="' + size + '" height="' + size + '" aria-hidden="true">' + ring + "</svg>";
     var to = (fromDeg + 180) % 360;
     var a = (to - 90) * Math.PI / 180;
@@ -622,6 +650,22 @@
   }
 
   /* ---------------------------------------------------------------- dates */
+  /* "2026-12-24" and "20:15" or "8:15 PM ET", both Eastern -> ms since 1970 */
+  function etMs(day, clock) {
+    var t = /(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(clock || "");
+    if (!t || !window.RadarFresh) return null;
+    var h = t[3] ? +t[1] % 12 + (/p/i.test(t[3]) ? 12 : 0) : +t[1];
+    var d = window.RadarFresh.parseET(String(day || "").slice(0, 10) + " " + h + ":" + t[2]);
+    return d ? d.getTime() : null;
+  }
+  /* where an event stands: pre (or start unknown) · live · done. hours = how
+     long one usually runs. */
+  function phase(start, hours) {
+    var n = isNum(start) ? Date.now() - start : -1;
+    return n < 0 ? "pre" : n < (hours || 3.75) * 36e5 ? "live" : "done";
+  }
+  var PHASE = { live: "Underway", done: "Played" };
+  function phaseChip(ph) { return PHASE[ph] ? '<span class="chip chip--sm' + (ph === "live" ? " chip--cyan" : "") + '">' + PHASE[ph] + "</span>" : ""; }
   function etParts(d) {
     try {
       var o = {};
@@ -757,7 +801,7 @@
     get: get, IC: IC, wx: wx, emo: emo, sky: sky, SPORTS: SPORTS, sport: sport, season: season, shell: shell, gate: gate, lockbar: lockbar, fakeRows: fakeRows,
     fresh: fresh, banner: banner, sheet: { open: openSheet, close: closeSheet }, hashParam: hashParam, setHash: setHash,
     hourly: hourly, rainCls: rainCls, compass: compass, parkWind: parkWind, parkWindBig: parkWindBig, fieldWindBig: fieldWindBig, fieldWind: fieldWind, compassWind: compassWind,
-    impact: impact, tabs: tabs, longDate: longDate, todayET: todayET, etParts: etParts,
+    impact: impact, tabs: tabs, longDate: longDate, todayET: todayET, etParts: etParts, etMs: etMs, phase: phase, phaseChip: phaseChip, PHASE: PHASE, compassWord: compassWord,
     view3d: view3d, stage3d: stage3d, btn3d: btn3d, auto3d: auto3d, hasGL: hasGL, load3d: load3d
   };
 })();

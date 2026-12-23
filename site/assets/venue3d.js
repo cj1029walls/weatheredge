@@ -13,9 +13,9 @@
  *   Park3D.load / mount(canvas, g) / dispose   MLB alias kept for older callers
  *
  * Honest about what we know: MLB wind is drawn against the real park (the
- * feed's angle to center field), NFL wind at its real angle to the field
- * axis, college wind by compass (no stadium bearings on file, so the field is
- * drawn north-south and says so). NASCAR and golf feeds carry no wind
+ * feed's angle to center field), football wind against the field's measured
+ * compass direction, with north marked. A football field whose direction is
+ * not on file is drawn north-south and says so. NASCAR and golf feeds carry no wind
  * direction, so there the wind shows only as flags moving with its speed.
  */
 (function () {
@@ -266,7 +266,7 @@ function makeStage(T, K, canvas, env) {
 
   /* soft studio light: a strong sky dome and a high key, so every side of a
      venue reads while the camera turns and shadows stay light */
-  const overcast = /overcast|cloud|rain|fog|shower|storm/i.test(env.sky || "");
+  const overcast = /overcast|cloud|rain|snow|fog|shower|storm/i.test(env.sky || "");
   const amb = new T.AmbientLight(K.lin(env.night ? "#C9D5EA" : "#E3EAF5"), env.night ? 0.6 : 0.64);
   const hemi = new T.HemisphereLight(K.lin(env.night ? "#B7C6E0" : "#E6EEF8"), K.lin("#2A303D"), env.night ? 0.3 : (overcast ? 0.36 : 0.28));
   const key = new T.DirectionalLight(K.lin(env.night ? "#E4EEFF" : "#FFF6EA"), env.night ? 0.34 : (overcast ? 0.3 : 0.42));
@@ -403,6 +403,27 @@ function windLines(T, K, scene, o) {
   trace.renderOrder = 5; trace.frustumCulled = false; scene.add(trace);
   const speed = S * (0.08 + mph * 0.011) / dashLen;
   return function advance(dt) { tex.offset.x -= dt * speed; };
+}
+/* snow: slow, wide-drifting flakes; the wind pushes them much further than rain */
+function snowFall(T, K, scene, o) {
+  const N = Math.round(260 + clamp((o.pct - 40) / 50, 0, 1) * 380), bx = o.box, rnd = (p, q) => p + Math.random() * (q - p);
+  const push = o.dir ? clamp(o.mph / 18, 0.1, 1.2) : 0.05, fall = o.S * 0.13;
+  const pos = new Float32Array(N * 3), ph = new Float32Array(N), v = new Float32Array(N);
+  for (let i = 0; i < N; i++) { pos[i * 3] = rnd(bx.x0, bx.x1); pos[i * 3 + 1] = rnd(0, bx.y1 * 1.3); pos[i * 3 + 2] = rnd(bx.z0, bx.z1); ph[i] = rnd(0, 6.28); v[i] = rnd(0.7, 1.3); }
+  const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+  const dot = K.pattern(32, 32, (c, w) => { c.clearRect(0, 0, w, w); const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.5, "rgba(255,255,255,.8)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, w, w); });
+  const pts = new T.Points(geo, new T.PointsMaterial({ map: dot, color: K.lin(PAL.chalk), size: o.S * 0.02, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
+  pts.frustumCulled = false; scene.add(pts);
+  return function advance(dt, t) {
+    for (let i = 0; i < N; i++) {
+      const j = i * 3, sway = Math.sin((t || 0) * 0.9 + ph[i]) * o.S * 0.018;
+      pos[j] += ((o.dir ? o.dir.x : 0) * push * fall + sway) * v[i] * dt;
+      pos[j + 2] += ((o.dir ? o.dir.z : 0) * push * fall + sway * 0.6) * v[i] * dt;
+      pos[j + 1] -= fall * v[i] * dt;
+      if (pos[j + 1] < 0.5) { pos[j] = rnd(bx.x0, bx.x1); pos[j + 1] = bx.y1 * 1.3; pos[j + 2] = rnd(bx.z0, bx.z1); }
+    }
+    geo.attributes.position.needsUpdate = true;
+  };
 }
 function rainFall(T, K, scene, o) {
   const RN = Math.round(110 + clamp((o.pct - 40) / 50, 0, 1) * 220);
@@ -822,15 +843,18 @@ function buildFootball(T, K, st, spec, env, college) {
     lightTower(T, K, grp, p, 42, K.V3(0, 0, 0), env.night);
   });
   if (env.dome) domeOver(T, K, grp);
-  /* college: no stadium bearings on file, so north is marked on the scope */
-  if (college && !env.dome) {
-    const n = K.textSprite("N", 26, { px: 80, color: PAL.cyan2, bg: "rgba(37,42,53,.85)", border: "rgba(103,232,249,.5)" });
-    n.position.set(-420, 26, 0); grp.add(n);
+  /* compass: the far-left end of the drawing is the end the field points to
+     (its bearing); without one on file the field is drawn north-south */
+  const known = typeof g.bearing === "number", b = known ? g.bearing : 0;
+  const compass = deg => { const a = (deg - b) * Math.PI / 180; return { x: -Math.cos(a), z: -Math.sin(a) }; };
+  if (!env.dome && (known || (college && g.windDir != null))) {
+    const n = K.textSprite("N", 26, { px: 80, color: PAL.cyan2, bg: "rgba(37,42,53,.85)", border: "rgba(103,232,249,.5)" }), p = compass(0);
+    n.position.set(p.x * 424, 26, p.z * 345); grp.add(n);
   }
   let dir = null;
   if (!env.dome && g.wind > 1) {
-    if (college && g.windDir != null) { const toward = (g.windDir + 180) * Math.PI / 180; dir = { x: -Math.cos(toward), z: -Math.sin(toward) }; }
-    else if (!college && g.ax != null) { const a = g.ax * Math.PI / 180; dir = { x: Math.cos(a), z: -Math.sin(a) }; }
+    if (g.windDir != null && (known || college)) dir = compass(g.windDir + 180);
+    else if (g.ax != null) { const a = g.ax * Math.PI / 180; dir = { x: Math.cos(a), z: -Math.sin(a) }; }
   }
   const anims = [];
   if (dir) flags.forEach(p => {
@@ -1211,7 +1235,7 @@ function mount(canvas, spec) {
   if (v.dir && v.flow) anims.push(windLines(T, K, scene, Object.assign({ dir: v.dir, mph: g.wind || 0, S: env.S }, v.flow)));
   if (!env.dome && (g.rain || 0) >= 40) {
     const b = v.box || { x0: env.center.x - env.S, x1: env.center.x + env.S, y0: 0, y1: env.S * 0.3, z0: env.center.z - env.S, z1: env.center.z + env.S };
-    anims.push(rainFall(T, K, scene, { pct: g.rain, dir: v.dir, mph: g.wind || 0, box: b, S: env.S }));
+    anims.push((g.wet === "snow" ? snowFall : rainFall)(T, K, scene, { pct: g.rain, dir: v.dir, mph: g.wind || 0, box: b, S: env.S }));
   }
   if (st.sweep) anims.push(dt => { st.sweep.rotation.z -= dt * 0.35; });
   /* turn the opening view so the wind crosses the screen instead of running

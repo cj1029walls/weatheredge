@@ -12,7 +12,8 @@ Games at Power 4 venues get the full treatment (similar-weather O/U vs each
 matched game's own closing total). Other FBS games still show kickoff
 forecast, rain/delay outlook, and today's total — forecast-only, no history.
 
-Matching is wind-SPEED based (no field bearings curated for CFB yet).
+The similar games are matched on wind SPEED; the forecast's wind is also set
+against the field where the stadium's direction is on file (venues.BEARING).
 
 No third-party dependencies.
 """
@@ -23,7 +24,12 @@ from zoneinfo import ZoneInfo
 
 print = functools.partial(print, flush=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+for _d in ("..", os.path.join("..", "odds")):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), _d))
 import cfbd_cache as cfbd       # every CFBD call goes through the shared cache
+import venues                                        # noqa: E402
+import wx                                            # noqa: E402
+from prices import consensus_line                    # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 HISTORY = os.path.join(ROOT, "data", "cfb", "venues_history.json")
@@ -31,10 +37,11 @@ OUT = os.path.join(ROOT, "site", "cfb", "data.json")
 
 FC_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
           "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,"
+          "wind_gusts_10m,snowfall,"
           "cloud_cover,precipitation_probability,relative_humidity_2m,surface_pressure"
           "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=UTC&forecast_days=16")
 
-P4 = {"SEC", "Big Ten", "Big 12", "ACC"}
+P4 = venues.P4
 # Real Eastern zone — a fixed -4 offset mislabels every kickoff after DST ends.
 ET = ZoneInfo("America/New_York")
 
@@ -134,9 +141,34 @@ def fetch_totals(yr, season_types):
             ous = [gv(l, "overUnder", "over_under") for l in rec.get("lines", [])]
             ous = [float(x) for x in ous if x is not None]
             if gid and ous:
-                out[gid] = statistics.median(ous)
+                out[gid] = consensus_line(ous)     # the line most books hang, never a blend
     print(f"cfbd lines: totals for {len(out)} games")
     return out
+
+
+ESPN_DAY = ("https://site.api.espn.com/apis/site/v2/sports/football/college-football/"
+            "scoreboard?groups=80&dates={day}")
+
+
+def name_bowls(games):
+    """Fill in each postseason game's bowl name where CFBD has none. ESPN lists
+    them under the same game ids. A bowl without a name is simply unnamed."""
+    days = sorted({g["_utc"].astimezone(ET).strftime("%Y%m%d") for g in games
+                   if g["_season_type"] == "postseason" and not gv(g, "notes")})
+    names = {}
+    for d in days:
+        try:
+            for e in get_json(ESPN_DAY.format(day=d), tries=2, timeout=20).get("events") or []:
+                note = (e["competitions"][0].get("notes") or [{}])[0].get("headline")
+                if note:
+                    names[str(e["id"])] = note
+        except Exception as e:
+            print(f"  bowl names for {d} unavailable ({type(e).__name__})")
+    for g in games:
+        if not gv(g, "notes") and str(g["id"]) in names:
+            g["notes"] = names[str(g["id"])]
+    if days:
+        print(f"bowl names: {len(names)} from ESPN for {len(days)} day(s)")
 
 
 _TEAM_INFO = None
@@ -192,7 +224,7 @@ _FC = {}
 def forecast(lat, lon):
     k = (round(lat, 3), round(lon, 3))
     if k not in _FC:
-        _FC[k] = get_json(FC_URL.format(lat=lat, lon=lon))
+        _FC[k] = get_json(wx.om(FC_URL.format(lat=lat, lon=lon)))
         time.sleep(0.8)
     return _FC[k]
 
@@ -216,7 +248,7 @@ def prefetch_forecasts(points, size=40):
         url = FC_URL.format(lat=",".join(str(p[1]) for p in chunk),
                             lon=",".join(str(p[2]) for p in chunk))
         try:
-            res = get_json(url)
+            res = get_json(wx.om(url))
         except Exception as e:
             print(f"    forecast batch of {len(chunk)} failed ({e}) — fetching those one by one")
             continue
@@ -231,30 +263,6 @@ def prefetch_forecasts(points, size=40):
         got += len(chunk)
         time.sleep(0.8)
     print(f"  forecasts: {got} of {len(todo)} venues in {-(-len(todo) // size)} request(s)")
-
-
-def sky_of(cloud, pp, hour):
-    night = hour >= 20 or hour < 6
-    if pp is not None and pp >= 55: return ("🌧️", "Rain risk")
-    if cloud is None: return ("🌤️", "—")
-    if cloud >= 85: return ("☁️", "Overcast")
-    if cloud >= 45: return ("🌙", "Partly cloudy") if night else ("⛅", "Partly cloudy")
-    return ("🌙", "Clear") if night else ("☀️", "Sunny")
-
-
-def wind_receptivity(games):
-    if len(games) < 40:
-        return None
-    xs = [g["w"] for g in games]; ys = [g["pts"] for g in games]
-    n = len(xs); mx, my = sum(xs)/n, sum(ys)/n
-    sxx = sum((x-mx)**2 for x in xs)
-    if not sxx or not my:
-        return None
-    slope = sum((x-mx)*(y-my) for x, y in zip(xs, ys)) / sxx
-    pct10 = round(slope * 10 / my * 100)
-    a = abs(pct10)
-    rating = "LOW" if a < 4 else "MEDIUM" if a < 8 else "HIGH" if a < 13 else "EXTREME"
-    return dict(rating=rating, pct10=pct10)
 
 
 def feels_like(temp, rh, wind):
@@ -426,6 +434,7 @@ def main():
 
     upcoming, yr = ([], season_year(datetime.now(ET))) if args.offline else load_upcoming()
     sts = sorted({g["_season_type"] for g in upcoming}) or ["regular"]
+    name_bowls(upcoming)
     totals = {} if (args.offline or not upcoming) else fetch_totals(yr, sts)
 
     pts = []
@@ -451,7 +460,9 @@ def main():
         lat, lon = meta["latitude"], meta["longitude"]
         tz = gv(meta, "timezone") or "America/New_York"
         dome = bool(gv(meta, "dome"))
-        vname = gv(meta, "name") or "?"
+        vname = venues.NAME.get(vid) or gv(meta, "name") or "?"
+        bearing = venues.BEARING.get(vid)
+        bowl = g["_season_type"] == "postseason"
         hconf = gv(g, "homeConference", "home_conference")
         aconf = gv(g, "awayConference", "away_conference")
         conf = hconf if hconf in P4 else (aconf if aconf in P4 else "Other")
@@ -472,7 +483,10 @@ def main():
         wdir = h.get("wind_direction_10m", [None] * len(h["time"]))[idx]
         cloud = h["cloud_cover"][idx]; pp = h["precipitation_probability"][idx]
         rh = h["relative_humidity_2m"][idx]; pres = h["surface_pressure"][idx]
-        icon, sky = ("🏟️", "Indoor") if dome else sky_of(cloud, pp, local.hour)
+        snow_h = h.get("snowfall") or [None] * len(h["time"])
+        gust_h = h.get("wind_gusts_10m") or [None] * len(h["time"])
+        icon, sky = ("🏟️", "Indoor") if dome else wx.sky_word(cloud, pp, local.hour, temp, snow_h[idx])
+        ax = None if dome or bearing is None or wdir is None else round(wx.axis_angle(wdir, bearing))
 
         hourly = []
         if not dome:
@@ -482,15 +496,21 @@ def main():
                     continue
                 hh = datetime.fromisoformat(h["time"][j] + ":00+00:00" if len(h["time"][j]) == 13 else h["time"][j]).replace(tzinfo=timezone.utc)
                 loc_h = hh.astimezone(ZoneInfo(tz))
-                ic, _ = sky_of(h["cloud_cover"][j], h["precipitation_probability"][j], loc_h.hour)
+                ic, _ = wx.sky_word(h["cloud_cover"][j], h["precipitation_probability"][j], loc_h.hour,
+                                    h["temperature_2m"][j], snow_h[j])
+                wd_j = (h.get("wind_direction_10m") or [None] * len(h["time"]))[j]
                 hourly.append(dict(
-                    lab=loc_h.strftime("%-I %p"), fp=(off == 0), c=ic,
+                    lab=hh.astimezone(ET).strftime("%-I %p"), fp=(off == 0), c=ic,
                     t=round(h["temperature_2m"][j]), w=round(h["wind_speed_10m"][j]),
+                    g=None if gust_h[j] is None else max(round(gust_h[j]), round(h["wind_speed_10m"][j])),
+                    ax=None if bearing is None or wd_j is None else round(wx.axis_angle(wd_j, bearing)),
                     rain=None if h["precipitation_probability"][j] is None else round(h["precipitation_probability"][j]),
                     rh=None if h["relative_humidity_2m"][j] is None else round(h["relative_humidity_2m"][j])))
         delay = None
         if not dome and hourly:
-            worst = max((x["rain"] or 0) for x in hourly)
+            # kickoff onward: the hour before is shown, but it isn't the game
+            game_h = hourly[next((i for i, x in enumerate(hourly) if x["fp"]), 0):]
+            worst = max((x["rain"] or 0) for x in game_h)
             delay = dict(level=("clear" if worst < 20 else "watch" if worst < 45
                                 else "likely" if worst < 70 else "severe"), pct=worst)
 
@@ -510,7 +530,10 @@ def main():
             badges.append(dict(k="ALTITUDE", txt=f"{round(ef):,} ft — thin air, tired legs"))
         base = dict(
             id=str(g["id"]), away=away, home=home, week=gv(g, "week"), conf=conf,
-            p4=bool(hist), stadium=vname,
+            p4=venues.power((home, hconf), (away, aconf)), stadium=vname,
+            neutral=bool(gv(g, "neutralSite", "neutral_site")),
+            stage="Bowl season" if bowl else None,       # CFBD calls every bowl "week 1"
+            bowl=(gv(g, "notes") or None) if bowl else None,
             day=et_dt.strftime("%a %b %-d"),
             time="TBD" if tbd else et_dt.strftime("%-I:%M %p ET"),
             sortTime=utc.isoformat(),
@@ -526,6 +549,10 @@ def main():
             hourly=hourly or None, delay=delay, total=today_line,
             badges=badges or None,
             windDir=None if (dome or wdir is None) else round(wdir),
+            gust=None if dome or gust_h[idx] is None else max(round(gust_h[idx]), wind),
+            wet=None if dome else wx.wet(temp, snow_h[idx]),
+            bearing=None if dome else bearing, ax=ax,
+            windClass=None if ax is None else wx.wind_class(ax),
             kickHour=local.hour,
             awayLogo=(team_info(yr).get(away) or {}).get("logo"),
             homeLogo=(team_info(yr).get(home) or {}).get("logo"),
@@ -557,14 +584,16 @@ def main():
                         under=round(unders / len(lined) * 100) if lined else 0,
                         push=round((len(lined) - overs - unders) / len(lined) * 100) if lined else 0,
                         n=len(lined)),
-                note=note, windFx=None if dome else wind_receptivity(hist["games"]),
+                # no per-stadium wind factor: the spread between stadiums is what
+                # chance alone produces (see venue_test in scripts/pro/cfb_wx.py)
+                note=note,
                 matches=[dict(d=x["d"], t=x["t"], w=x["w"], pts=x["pts"],
                               line=x["line"], res=x["res"])
                          for x in sorted(rows, key=lambda x: x["d"], reverse=True)[:12]])
         else:
             base.update(sample=0, pts=None, ptsGm=0, ptsStad=0, metrics=[], venueN=0,
                         ou=dict(over=0, under=0, push=0, n=0),
-                        note="forecast only — no venue history", windFx=None, matches=[])
+                        note="forecast only — no venue history", matches=[])
         games.append(base)
 
     if skipped:
@@ -572,20 +601,22 @@ def main():
 
     parts = []
     live = [g for g in games if not g["dome"]]
-    p4live = [g for g in live if g["p4"]] or live
+    bowls = any(g["stage"] for g in games)
+    p4live = live if bowls else ([g for g in live if g["p4"]] or live)
+    vs = lambda g: f"{g['away']} {'vs' if g['neutral'] else '@'} {g['home']}"
     if live:
         cold = min(live, key=lambda g: g["temp"])
         windy = max(p4live, key=lambda g: g["wind"])
-        parts.append(f"Coldest kickoff: {cold['temp']}° for {cold['away']} @ {cold['home']}.")
+        parts.append(f"Coldest kickoff: {cold['temp']}° for {vs(cold)}.")
         if windy["wind"] >= 12:
-            parts.append(f"Wind watch: {windy['wind']} mph for {windy['away']} @ "
-                         f"{windy['home']} at {windy['stadium']}.")
-        rain = sorted([g for g in p4live if (g.get('rain') or 0) >= 45], key=lambda x: -x['rain'])[:4]
-        if rain:
-            parts.append("Rain risk: " + ", ".join(f"{g['away']} @ {g['home']} ({g['rain']}%)"
-                                                   for g in rain) + ".")
-        else:
-            parts.append("No serious rain threats on the Power 4 slate.")
+            parts.append(f"Wind watch: {windy['wind']} mph for {vs(windy)} at {windy['stadium']}.")
+        wet = sorted([g for g in p4live if (g.get('rain') or 0) >= 45], key=lambda x: -x['rain'])[:4]
+        for word, kinds in (("Snow risk", ("snow",)), ("Rain or snow", ("mix",)), ("Rain risk", ("rain", None))):
+            hit = [g for g in wet if g.get("wet") in kinds]
+            if hit:
+                parts.append(f"{word}: " + ", ".join(f"{vs(g)} ({g['rain']}%)" for g in hit) + ".")
+        if not wet:
+            parts.append("No serious rain or snow " + ("in the bowls ahead." if bowls else "on the Power 4 slate."))
     domes = sum(1 for g in games if g["dome"])
     if domes:
         parts.append(f"{domes} game{'s' if domes > 1 else ''} indoors — weather-neutral.")
@@ -599,7 +630,8 @@ def main():
     payload = dict(generated=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),
                    league=league, seasons=hist_all.get("_seasons"),
                    era=hist_all.get("_era") and True or False,
-                   counts=counts,
+                   counts=counts, tz="ET",
+                   label=games and min(games, key=lambda x: x["sortTime"])["stage"] or None,
                    brief=" ".join(parts),
                    games=sorted(games, key=lambda x: x["sortTime"]))
     st = cfbd.status()

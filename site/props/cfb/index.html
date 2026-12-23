@@ -85,9 +85,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var picks = FC.picks(S.pro), m = S.member;
     document.getElementById("ct-leans").textContent = picks.length;
     P.board(document.getElementById("b-leans"), { cols: COLS, rows: picks, key: function (p) { return p.player + p.game; }, member: m, free: 1, sort: { k: "cd", dir: "desc" },
-      lock: { what: "rushing lean" }, emptyTitle: S.pro && S.pro.paused ? "The trench board is paused this week" : "No rushing leans this week",
-      empty: S.pro && S.pro.paused ? esc((S.pro.status && S.pro.status.reason) || "") + " — it resumes as soon as the data source answers." : "Leans post once the week's matchups are graded." });
+      lock: { what: "rushing lean" }, emptyTitle: S.pro && S.pro.over ? "That's a wrap on the regular season" : S.pro && S.pro.paused ? "The trench board is paused this week" : "No rushing leans this week",
+      empty: S.pro && S.pro.over ? "The trench board covers the regular season. It's back in Week 1, and every call from this season is in the record below." : S.pro && S.pro.paused ? esc((S.pro.status && S.pro.status.reason) || "") + " — it resumes as soon as the data source answers." : "Leans post once the week's matchups are graded." });
     var top = document.getElementById("top-cards");
+    if (!picks.length && S.pro && S.pro.over) { document.getElementById("top-sec").hidden = true; return; }
     if (!picks.length) {
       top.innerHTML = '<div class="pc" style="grid-column:1/-1"><div class="pc__top"><span class="pc__sport">CFB · this week</span></div><div class="pc__who">No free pick this week' +
         "<small>" + (S.pro && S.pro.paused ? "The trench board needs our college data source, and it's been refusing calls (monthly quota). The record below is unaffected." : "No matchup cleared the bar this week.") + "</small></div></div>";
@@ -107,7 +108,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var mets = w.metrics || [];
     var head = "<tr><th>Wind at kickoff</th><th class=\"num\">Games</th>" + mets.map(function (m) { return '<th class="num">' + esc(F.cap(String(m.label).toLowerCase())) + "</th>"; }).join("") + "</tr>";
     var body = w.bands.map(function (b) {
-      return '<tr><td class="who">' + esc(b.name) + "<small>" + esc(b.lo + "–" + b.hi + " mph") + " · " + esc(b.note || "") + '</small></td><td class="num">' + b.n.toLocaleString() + "</td>" +
+      return '<tr><td class="who">' + esc(b.name) + "<small>" + esc(b.lo + (b.hi == null ? "+ mph" : "–" + b.hi + " mph")) + " · " + esc(b.note || "") + '</small></td><td class="num">' + b.n.toLocaleString() + "</td>" +
         mets.map(function (m) {
           var x = b.m && b.m[m.k]; if (!x) return '<td class="num">—</td>';
           return '<td class="num"><span class="' + (x.sig ? (x.pct > 0 ? "good" : "cool") : "dim") + '">' + D.signed(x.pct, 1, "%") + "</span>" + (x.sig ? " ●" : "") + "</td>";
@@ -119,8 +120,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!S.member) { el.innerHTML = '<div class="tbl-wrap">' + D.lockbar({ title: "The college wind study — unlock with PRO", sub: "What each band of wind has done to scoring, passing, rushing and completion rate across " + (w.nGames || 0).toLocaleString() + " games — and this week's games sorted into those bands." }) + "</div>"; document.getElementById("b-wind-games").innerHTML = ""; return; }
     el.innerHTML = content;
     var gs = (w.games || []).slice().sort(function (a, b) { return (b.wind || 0) - (a.wind || 0); }).slice(0, 30);
-    document.getElementById("b-wind-games").innerHTML = '<div class="label" style="margin-bottom:12px">This week by wind band</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Game</th><th class="num">Wind</th><th class="num">Band</th><th class="num">Kickoff</th></tr></thead><tbody>' +
-      gs.map(function (g) { return '<tr><td class="who">' + esc(g.away) + " @ " + esc(g.home) + "<small>" + esc(g.stadium || "") + '</small></td><td class="num"><b>' + g.wind + '</b> mph</td><td class="num">' + esc(g.band || "") + '</td><td class="num">' + esc(g.day + " " + g.time) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    document.getElementById("b-wind-games").innerHTML = '<div class="label" style="margin-bottom:12px">' + (w.label ? esc(w.label) : "This week") + ' by wind band</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Game</th><th class="num">Wind</th><th class="num">Band</th><th class="num">Kickoff</th></tr></thead><tbody>' +
+      gs.map(function (g) { return '<tr><td class="who">' + esc(F.pairing(g)) + "<small>" + esc((g.bowl ? g.bowl + " · " : "") + (g.stadium || "")) + '</small></td><td class="num"><b>' + g.wind + '</b> mph</td><td class="num">' + esc(g.band || "") + '</td><td class="num">' + esc(g.day + " " + g.time) + "</td></tr>"; }).join("") + "</tbody></table></div>";
   }
 
   function renderBt() {
@@ -148,7 +149,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var list = [];
     (S.rec.recent || []).slice(0, 2).forEach(function (w) { (w.leans || []).forEach(function (l) {
       list.push({ res: l.hit ? "w" : "l", title: esc(l.who) + " · " + esc(String(l.side).toLowerCase()) + ' <span class="dim">' + D.signed(l.cd, 1) + "</span>",
-        sub: esc(String(w.week).replace(/^(\d{4})-w(\d+)$/, "$1 · week $2")) + " · " + esc(l.game) + (l.act ? " · " + l.act.att + " carries, " + l.act.yds + " yds (" + l.act.ypc + " ypc vs " + w.medYpc + " median)" : "") });
+        sub: esc(F.weekKey(w.week)) + " · " + esc(l.game) + (l.act ? " · " + l.act.att + " carries, " + l.act.yds + " yds (" + l.act.ypc + " ypc vs " + w.medYpc + " median)" : "") });
     }); });
     document.getElementById("rec-recent").innerHTML = list.length ? '<div class="label" style="margin:22px 0 12px">Recent weeks</div>' + P.results(list.slice(0, 14)) : "";
   }
@@ -156,13 +157,14 @@ document.addEventListener("DOMContentLoaded", function () {
   Promise.all([D.get(FC.proUrl), D.get(FC.wxUrl), D.get(FC.recUrl)]).then(function (r) {
     S.pro = r[0]; S.wx = r[1]; S.rec = r[2];
     var pro = S.pro || {};
-    document.getElementById("wk").textContent = pro.week ? "Week " + pro.week : "This week";
+    document.getElementById("wk").textContent = pro.over ? (S.wx && S.wx.label || "Off-season") : pro.week ? "Week " + pro.week : "This week";
     var f = D.fresh(document.getElementById("fresh"), { built: pro.updated, stale: pro.stale, status: pro.status, maxAgeH: 40 });
     if (pro.paused || (f && f.level === "warn")) {
       var st = document.getElementById("stale"); st.hidden = false;
       D.banner(st, "The trench board is paused.", ((pro.status && pro.status.reason) || "Our college data source isn't answering") + ". Last good board: " + ((pro.status && pro.status.lastGood) || pro.updated || "—") + ". The wind study and the record below are unaffected.");
     }
-    document.getElementById("meta-chips").innerHTML = '<span class="chip">' + D.plural((pro.leans || []).length, "lean") + "</span>";
+    document.getElementById("meta-chips").innerHTML = pro.over ? '<span class="chip">Regular season complete</span>' : '<span class="chip">' + D.plural((pro.leans || []).length, "lean") + "</span>";
+    if (pro.over) document.querySelector('[data-tab="bt"]').setAttribute("aria-selected", "true");      // open on a tab with something in it
     renderRecord(); renderBt();
     D.tabs(document.getElementById("tabs"), null, "cfb-props-tab");
     D.gate.on(function (st) { S.member = st === "member"; renderLeans(); renderWind(); });

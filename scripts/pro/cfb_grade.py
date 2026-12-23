@@ -9,7 +9,9 @@ Grading is exactly the claim the board makes — rushing output, nothing else:
     that week's FBS median YPC
   * a RUSH FADE hits when the flagged team's YPC lands below the median
 The weekly-median benchmark is self-normalizing: a league-wide sloppy week
-can't fake wins or losses. Actual att/yds/ypc are stored with every lean.
+can't fake wins or losses. A week with fewer than ten games (Army-Navy week)
+has no meaningful median of its own, so it is graded against the median of the
+season's weekly medians. Actual att/yds/ypc are stored with every lean.
 
 Outputs:
   data/pro/cfb_results.json     (committed — full graded history)
@@ -88,9 +90,10 @@ def week_rushing(season, week, final=None):
     return out
 
 
-def grade_week(pred, rush):
+def grade_week(pred, rush, med=None):
     """Pure grading of one archived board against a week's rushing actuals."""
-    med = statistics.median(v["ypc"] for v in rush.values())
+    if med is None:
+        med = statistics.median(v["ypc"] for v in rush.values())
     graded = []
     for l in pred.get("leans", []):
         act = rush.get(l["who"])
@@ -133,11 +136,19 @@ def main():
             continue                       # CFBD down: retry next run
         played = [l for l in pred["leans"] if l["who"] in rush]
         # grade only when most of the week's flagged teams have final boxes
-        if len(rush) < 20 or len(played) < max(3, len(pred["leans"]) * 0.7):
+        # a finished week that was simply small (Army-Navy) is graded against
+        # the season's median; it used to be retried forever
+        small = bool(final) and len(rush) < 20 and len(played) == len(pred["leans"])
+        season_med = [w["medYpc"] for k, w in results["weeks"].items() if k.startswith(f"{season}-")]
+        if small and not season_med:
+            continue
+        if not small and (len(rush) < 20 or len(played) < max(3, len(pred["leans"]) * 0.7)):
             print(f"  {key}: week not complete ({len(played)}/{len(pred['leans'])} "
                   f"flagged teams final) — will retry")
             continue
-        results["weeks"][key] = grade_week(pred, rush)
+        results["weeks"][key] = grade_week(pred, rush, round(statistics.median(season_med), 2) if small else None)
+        if small:
+            results["weeks"][key]["bench"] = "season"
         results["weeks"][key]["model"] = pred.get("model") or "weight"
         g = results["weeks"][key]["leans"]
         w = sum(1 for x in g if x["hit"])

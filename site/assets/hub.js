@@ -3,6 +3,7 @@
  *   H.status(k, s)         -> {k, name, head, sub, watch:[…], fresh:{…}, href, idle}
  *                             idle: nothing to forecast right now (off day, between weeks, off-season)
  *   H.pickCard(k, s, opt)  -> the sport's free #1 as a card (or a note why there isn't one)
+ *   H.pickRow(el, all)     fills el with every live free pick
  *   H.recordLine(k, s)     -> one-line record summary
  */
 (function () {
@@ -45,14 +46,16 @@
       r.fresh = { built: w.generated, stale: w.stale, status: w.status, maxAgeH: 9, forDate: w.date };
     } else if (k === "nfl") {
       var g = w.games || [];
-      r.head = g.length ? "Week " + (g[0].week || "") + " · " + D.plural(g.length, "game") : "Between weeks";
-      var d0 = g.length ? g[0].day.split(" ")[0] : "", d1 = g.length ? g[g.length - 1].day.split(" ")[0] : "";
-      r.sub = g.length ? roofs(g.filter(function (x) { return x.dome; }).length) + (d0 === d1 ? " · kickoff " + d0 + " " + (g[0].time || "") : " · kickoffs " + d0 + "–" + d1) : "Next slate appears as its forecasts come into range.";
+      r.head = g.length ? (F.nfl.week(g[0]) || "This week") + " · " + D.plural(g.length, "game") : "Between weeks";
+      var up = g.filter(function (x) { return F.nfl.phase(x) === "pre"; }), n = up.length;
+      var d0 = n ? up[0].day.split(" ")[0] : "", d1 = n ? up[n - 1].day.split(" ")[0] : "";
+      r.sub = n ? roofs(up.filter(function (x) { return x.dome; }).length) + (n < g.length ? " · " + n + " still to play, " : " · ") + (d0 === d1 ? "kickoff " + d0 + " " + (up[0].time || "") : "kickoffs " + d0 + "–" + d1)
+        : g.length ? "Every game has kicked off" : "Next slate appears as its forecasts come into range.";
       r.idle = !g.length;
       r.fresh = { built: w.generated, stale: w.stale, status: w.status, maxAgeH: 30 };
     } else if (k === "cfb") {
       var c = w.games || [];
-      r.head = c.length ? "Week " + (c[0].week || "") + " · " + D.plural(c.length, "game") : "Between weeks";
+      r.head = c.length ? (F.cfb.week(w) || "This week") + " · " + D.plural(c.length, "game") : "Between weeks";
       r.sub = (w.counts && (w.counts.severe || w.counts.elevated) ? (w.counts.severe || 0) + " severe · " + (w.counts.elevated || 0) + " elevated" : "Inside the forecast window");
       r.idle = !c.length;
       r.fresh = { built: w.generated, stale: w.stale, status: w.status, maxAgeH: 30 };
@@ -91,13 +94,14 @@
       var L = F.nfl.picks(pro).filter(function (x) { return x.side !== "WATCH" && x.k !== "SPOT" && x.k !== "REF TOTAL"; });
       if (!L.length) return none("No weather lean has cleared the bar this week.");
       var n = L[0];
-      return window.P.topCard({ sportLabel: "NFL · " + n.market.toLowerCase() + " · " + n.game.replace("@", " @ "), player: n.player, side: n.side, sub: (n.team ? n.team + " · " : "") + n.factor + " split",
+      if (n.phase !== "pre") return none("This week's calls have all kicked off.");
+      return window.P.topCard({ sportLabel: "NFL · " + n.market.toLowerCase() + " · " + n.gameTxt, player: n.player, side: n.side, sub: (n.team ? n.team + " · " : "") + n.factor + " split",
         nums: [{ v: isNum(n.line) ? String(n.line) : "—", l: "Books' line" }, { v: D.validOdds(n.price) ? D.odds(n.price) : "—", l: "Books' price" }, { v: isNum(n.delta) ? D.signed(n.delta, 0, "%") : "—", l: "In this weather" }],
         href: href, hrefLabel: "All NFL leans" });
     }
     if (k === "cfb") {
       var C = F.cfb.picks(pro);
-      if (!C.length) return none(pro.paused ? "Trench board paused — our college data source is down." : "No trench lean this week.");
+      if (!C.length) return none(pro.paused ? "Trench board paused — our college data source is down." : pro.over ? "The trench board covers the regular season. It's back in Week 1." : "No trench lean this week.");
       return window.P.topCard({ sportLabel: "CFB · team rushing · " + C[0].game, player: C[0].player, side: C[0].side, sub: "Trench edge " + D.signed(C[0].cd, 1), href: href, hrefLabel: "The trench board" });
     }
     if (k === "pga") {
@@ -112,6 +116,22 @@
       return window.P.topCard({ sportLabel: "NASCAR · " + R[0].market.toLowerCase() + " · " + (pro.race ? pro.race.track : ""), player: R[0].player, side: "TARGET", sub: R[0].why, href: href, hrefLabel: "All race targets" });
     }
     return "";
+  }
+
+  /* the free picks as a row that is always full: every sport with one, or -- when
+     only one desk is live -- its pick beside what the rest of that board holds */
+  function pickRow(el, all, opt) {
+    var ks = D.SPORTS.map(function (s) { return s.k; }), max = (opt && opt.max) || 3;
+    var live = ks.filter(function (k) { return pickCard(k, all[k]).indexOf("pc--free") >= 0; }).slice(0, max);
+    var html = live.map(function (k) { return pickCard(k, all[k]); });
+    if (live.length === 1) {
+      var k = live[0], n = F[k].picks(all[k].pro).filter(function (p) { return !p.phase || p.phase === "pre"; }).length - 1, r = recordLine(k, all[k]);
+      html.push(window.P.lockedCard(D.sport(k).name + (n > 0 ? " · " + D.plural(n, "more call") : " · the full board"), Math.max(n, 0),
+        r.v !== "—" ? "The rest of the board, with the reasoning behind every call. " + D.sport(k).name + " this season: " + r.v + "." : "The rest of the board, with the reasoning behind every call."));
+    }
+    if (!live.length) html = ks.filter(function (k) { return D.sport(k).season.on; }).slice(0, max).map(function (k) { return pickCard(k, all[k]); });
+    el.className = "grid " + (html.length > 2 ? "g3" : "g2");
+    el.innerHTML = html.join("") || '<div class="empty card" style="grid-column:1/-1"><h3>No free picks today</h3><p>The next boards post as each slate comes into range.</p></div>';
   }
 
   function recordLine(k, s) {
@@ -159,7 +179,7 @@
     };
     var windChip = function (txt, calm) { return '<span class="chip' + (calm ? "" : " chip--cyan") + '">' + D.wx("wind") + esc(txt) + "</span>"; };
     var tempChip = function (t, lab) { return isNum(t) ? '<span class="chip">' + D.wx("temp") + t + "° " + lab + "</span>" : ""; };
-    var rainChip = function (r) { return isNum(r) && r >= 40 ? '<span class="chip chip--warn">' + D.wx("drop") + r + "% rain</span>" : ""; };
+    var rainChip = function (r, g) { return isNum(r) && r >= 40 ? '<span class="chip chip--warn">' + D.wx("drop") + r + "% " + F.wetWord(g).toLowerCase() + "</span>" : ""; };
     var best = function (list, score) { var b = null, bs = -1e9; list.forEach(function (g) { var s = score(g); if (s > bs) { bs = s; b = g; } }); return b ? { g: b, s: bs } : null; };
 
     var M = all.mlb && all.mlb.wx;
@@ -182,9 +202,9 @@
         var dAway = Math.max(0, (mins(nKey(g)) - nowM) / 1440); return (g.wind || 0) * 1.1 + (g.rain >= 40 ? 6 : 0) + (nKey(g).slice(0, 10) === today ? 4 : 0) - dAway * 2; });
       if (b2) {
         var n = b2.g, calm = !isNum(n.wind) || n.wind < 4;
-        out.push({ k: "nfl", s: b2.s, spec: { sport: "nfl", g: n }, venue: FN.venue(n), match: FN.name(n.away) + " at " + FN.name(n.home) + " · " + (n.day || "") + " " + n.time,
-          chips: [windChip(calm ? "Light wind" : n.wind + " mph · " + FN.axis(n), calm), tempChip(n.temp, "at kickoff"), rainChip(n.rain)].filter(Boolean),
-          cap: "Wind drawn at its forecast angle to the field. The forecast gives the angle, not which end it blows toward.", href: D.u("/nfl/") + "#g=" + encodeURIComponent(n.id),
+        out.push({ k: "nfl", s: b2.s, spec: { sport: "nfl", g: n }, venue: FN.venue(n), match: FN.name(n.away) + " " + F.vs(n, 1) + " " + FN.name(n.home) + " · " + (n.day || "") + " " + n.time,
+          chips: [windChip(calm ? "Light wind" : n.wind + " mph · " + FN.axis(n), calm), tempChip(n.temp, "at kickoff"), rainChip(n.rain, n)].filter(Boolean),
+          cap: F.windCap(n), href: D.u("/nfl/") + "#g=" + encodeURIComponent(n.id),
           label: "3D view of " + FN.venue(n) });
       }
     }
@@ -195,9 +215,9 @@
         var dAway = Math.max(0, (mins(cKey(g)) - nowM) / 1440); return (g.wind || 0) + (g.rain >= 40 ? 6 : 0) + (cKey(g).slice(0, 10) === today ? 4 : 0) - dAway * 2 - (g.fcs ? 3 : 0); });
       if (b3) {
         var c = b3.g, cc = !isNum(c.wind) || c.wind < 3, stad = String(c.stadium || "").split("·")[0].trim();
-        out.push({ k: "cfb", s: b3.s, spec: { sport: "cfb", g: c }, venue: stad, match: c.away + " at " + c.home + " · " + (c.day || "") + " " + (c.time || ""),
-          chips: [windChip(cc ? "Light wind" : c.wind + " mph" + (c.windDir != null ? " from the " + D.compass(c.windDir) : ""), cc), tempChip(c.temp, "at kickoff"), rainChip(c.rain)].filter(Boolean),
-          cap: "Field drawn north–south with the wind by compass: we don't have each stadium's orientation.", href: D.u("/cfb/") + "#g=" + encodeURIComponent(c.id),
+        out.push({ k: "cfb", s: b3.s, spec: { sport: "cfb", g: c }, venue: stad, match: (c.bowl ? c.bowl + " · " : "") + c.away + " " + F.vs(c, 1) + " " + c.home + " · " + (c.day || "") + " " + (c.time || ""),
+          chips: [windChip(cc ? "Light wind" : c.wind + " mph " + (c.windClass ? "· " + F.cfb.axis(c) : F.windFrom(c)), cc), tempChip(c.temp, "at kickoff"), rainChip(c.rain, c)].filter(Boolean),
+          cap: F.windCap(c), href: D.u("/cfb/") + "#g=" + encodeURIComponent(c.id),
           label: "3D view of " + stad });
       }
     }
@@ -226,5 +246,5 @@
     return out.sort(function (a, b) { return b.s - a.s; });
   }
 
-  window.H = { load: load, status: status, pickCard: pickCard, recordLine: recordLine, watchOf: watchOf, watchItem: watchItem, featured: featured };
+  window.H = { load: load, status: status, pickCard: pickCard, pickRow: pickRow, recordLine: recordLine, watchOf: watchOf, watchItem: watchItem, featured: featured };
 })();

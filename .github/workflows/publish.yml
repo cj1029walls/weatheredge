@@ -93,6 +93,9 @@ jobs:
           ref: main          # the newest main when this (possibly queued) run starts
       - name: Carry forward the live MLB files (built by daily.yml, never committed)
         run: python3 scripts/ci/carry_forward.py
+      - name: Prepare the pages (versions, dates)
+        continue-on-error: true
+        run: python3 scripts/ci/prepare_site.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -108,6 +111,7 @@ jobs:
         run: |
           sleep 120
           python3 scripts/ci/carry_forward.py
+          python3 scripts/ci/prepare_site.py || true
       - if: steps.deployment.outcome == 'failure'
         uses: actions/upload-pages-artifact@v3
         with:

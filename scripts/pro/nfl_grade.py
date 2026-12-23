@@ -40,6 +40,15 @@ KICK_URL = ("https://github.com/nflverse/nflverse-data/releases/download/"
 GAMES_URL = "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv"
 
 
+# Changes made to the published record, newest first. Shown on the site.
+CORRECTIONS = [
+    dict(date="2026-12-23", was="31–19", now="40–30",
+         why=("Calls that went up before the books posted a line never had that line filled in, "
+              "so 20 of them were left ungraded. They went 9–11 (−3.09 units) and are now counted. "
+              "None of the 50 earlier grades changed.")),
+]
+
+
 def fetch(url, timeout=180):
     req = urllib.request.Request(url, headers={"User-Agent": "dfsradar-grade/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -256,6 +265,13 @@ def stats_cover(stats, leans):
     return True
 
 
+def units(x):
+    """Profit on one unit at the posted price: +0.91 for a -110 hit, -1 for a miss."""
+    if not x["hit"]:
+        return -1.0
+    return x["price"] / 100 if x["price"] > 0 else 100 / -x["price"]
+
+
 def week_order(key):
     """Sort archive keys by real week number: '2026-w10' must outrank '2026-w9'."""
     m = re.match(r"(\d+)\D+(\d+)$", key or "")
@@ -285,9 +301,16 @@ def main():
                      if x.get("hit") is None and x.get("line") is not None]
             last = max((g.get("date") or "" for g in pred.get("games", [])), default="")
             fresh = bool(last) and date.today() <= date.fromisoformat(last) + timedelta(days=14)
-            if not open_ or not fresh:
+            # ... and, whatever its age, a week whose archive holds a posted
+            # line that its result was graded without (see CORRECTIONS).
+            had = {(x["k"], x.get("who"), x["game"]): x.get("line")
+                   for x in results["weeks"][key].get("leans", [])}
+            missed = [ln for ln in pred["leans"] if ln.get("line") is not None
+                      and PLAYER_PROPS.get(ln.get("prop") or "")
+                      and had.get((ln["k"], ln.get("who"), ln["game"])) is None]
+            if not missed and not (open_ and fresh):
                 continue
-            print(f"  {key}: {len(open_)} priced lean(s) still ungraded — re-grading")
+            print(f"  {key}: {len(missed) or len(open_)} priced lean(s) still ungraded — re-grading")
         scores = week_scores(season, week)
         need = {f"{g['away']}@{g['home']}" for g in pred.get("games", [])}
         # A week is sealed exactly once, so every game that carries a lean must
@@ -321,9 +344,11 @@ def main():
     def rec(rows):
         return dict(n=len(rows), w=sum(1 for r in rows if r["hit"]))
     kinds = sorted({x["k"] for x in allg})
+    priced = [x for x in allg if isinstance(x.get("price"), (int, float)) and abs(x["price"]) >= 100]
     results["summary"] = dict(
         weeks=len(results["weeks"]), overall=rec(allg),
         props=rec([x for x in allg if x.get("prop") in PLAYER_PROPS]),
+        units=dict(n=len(priced), u=round(sum(units(x) for x in priced), 2)),
         byKind={k: rec([x for x in allg if x["k"] == k]) for k in kinds})
     os.makedirs(os.path.dirname(RESULTS), exist_ok=True)
     json.dump(results, open(RESULTS, "w"), separators=(",", ":"))
@@ -333,7 +358,7 @@ def main():
         recent.append(dict(week=key,
                            leans=[x for x in results["weeks"][key]["leans"]
                                   if x["hit"] is not None]))
-    json.dump(dict(summary=results["summary"], recent=recent),
+    json.dump(dict(summary=results["summary"], corrections=CORRECTIONS, recent=recent),
               open(RECORD, "w"), separators=(",", ":"))
     print(f"graded {new} new week(s) · record: {results['summary']}")
 

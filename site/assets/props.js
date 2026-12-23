@@ -5,9 +5,10 @@
  *   P.topCard(pick, opt)   the featured free pick
  *   P.recordStrip(items)   the record tiles every desk opens with
  *
- * spec = { cols:[{k,label,num,cls,html(row,i),sort(row)}], rows:[], key(row), expand(row) -> html,
+ * spec = { cols:[{k,label,num,cls,sm,html(row,i),sort(row)}],   (sm: false hides the column on phones)
+ *          rows:[], key(row), expand(row) -> html,
  *          free: 1 (rows shown to non-members), member: bool, lock:{what, title, sub},
- *          sort:{k, dir}, empty:"…", foot:"…" }
+ *          sort:{k, dir}, last(row) -> true to keep a row at the bottom, empty:"…", foot:"…" }
  * Rows beyond `free` are never written into the page for non-members — only a
  * count and blurred placeholder shapes.
  */
@@ -55,7 +56,7 @@
   }
 
   function sorted(sp) {
-    var rows = sp.rows.slice();
+    var rows = sp.rows.slice(), last = sp.last;
     var col = sp.cols.filter(function (c) { return c.k === sp.state.k; })[0];
     if (col && col.sort) {
       var dir = sp.state.dir === "asc" ? 1 : -1;
@@ -66,15 +67,17 @@
         return x < y ? -dir : x > y ? dir : 0;
       });
     }
-    return rows;
+    // rows whose game has started stay on the board, under everything still to play
+    return last ? rows.filter(function (r) { return !last(r); }).concat(rows.filter(last)) : rows;
   }
 
   function render(el) {
     var sp = specs.get(el);
     var cols = sp.cols, member = !!sp.member;
     var head = "<tr>" + cols.map(function (c) {
-      var s = c.sort && member ? ' class="sortable' + (c.num ? " num" : "") + '" data-sort="' + c.k + '" tabindex="0"' + (sp.state.k === c.k ? ' aria-sort="' + (sp.state.dir === "asc" ? "ascending" : "descending") + '"' : "")
-        : (c.num ? ' class="num"' : "");
+      var sm = c.sm === false ? " hide-sm" : "";                          // a column phones can do without
+      var s = c.sort && member ? ' class="sortable' + (c.num ? " num" : "") + sm + '" data-sort="' + c.k + '" tabindex="0"' + (sp.state.k === c.k ? ' aria-sort="' + (sp.state.dir === "asc" ? "ascending" : "descending") + '"' : "")
+        : (c.num || sm ? ' class="' + ((c.num ? "num" : "") + sm).trim() + '"' : "");
       return "<th" + s + (c.w ? ' style="width:' + c.w + '"' : "") + ">" + c.label + "</th>";
     }).join("") + "</tr>";
     if (!sp.rows.length) {
@@ -88,7 +91,7 @@
       var id = sp.key ? sp.key(r) : String(i), open = !!sp.state.open[id];
       var isFree = !member;
       var tr = '<tr data-row="' + esc(id) + '"' + (sp.expand ? ' tabindex="0" style="cursor:pointer" aria-expanded="' + open + '"' : "") + (open ? ' class="is-open"' : "") + ">" +
-        cols.map(function (c) { return "<td" + (c.num ? ' class="num"' : c.cls ? ' class="' + c.cls + '"' : "") + ">" + c.html(r, i, isFree) + "</td>"; }).join("") + "</tr>";
+        cols.map(function (c) { var k = ((c.num ? "num" : c.cls || "") + (c.sm === false ? " hide-sm" : "")).trim(); return "<td" + (k ? ' class="' + k + '"' : "") + ">" + c.html(r, i, isFree) + "</td>"; }).join("") + "</tr>";
       if (open && sp.expand) tr += '<tr class="x"><td colspan="' + cols.length + '">' + sp.expand(r) + "</td></tr>";
       return tr;
     }).join("");
@@ -152,6 +155,13 @@
     }).join("") + "</div>";
   }
 
+  /* what changed in a published record, and why: said on the page, never slipped in */
+  function corrections(list) {
+    return (list || []).map(function (c) {
+      return '<div class="note mt16">' + D.IC.info + "<div><b>Corrected " + esc(D.longDate(c.date).replace(/^\w+, /, "")) + ":</b> this record read " + esc(c.was) + " and now reads " + esc(c.now) + ". " + esc(c.why) + "</div></div>";
+    }).join("");
+  }
+
   /* graded list rows: [{res:'w'|'l'|'p', title, sub, right}] */
   function results(list) {
     if (!list.length) return '<div class="empty"><p>Nothing graded yet.</p></div>';
@@ -175,5 +185,5 @@
   }
 
   window.P = { board: board, refresh: refresh, sideTag: sideTag, edgeHtml: edgeHtml, priceHtml: priceHtml, bookTag: bookTag, topCard: topCard,
-    lockedCard: lockedCard, recordStrip: recordStrip, results: results, units: units };
+    lockedCard: lockedCard, recordStrip: recordStrip, corrections: corrections, results: results, units: units };
 })();

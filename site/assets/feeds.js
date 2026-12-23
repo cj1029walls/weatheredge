@@ -40,6 +40,60 @@
     return s.toLowerCase();
   }
   function cap(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  /* ------------------------------------------------ football, both leagues */
+  function vs(g, long) { return g && g.neutral ? "vs" : long ? "at" : "@"; }          // bowls and overseas games have no home team
+  function pairing(g) { return g.away + " " + vs(g) + " " + g.home; }
+  var WET = { rain: "Rain", mix: "Rain or snow", snow: "Snow" };
+  function wetWord(g) { return WET[g && g.wet] || "Rain"; }                            // what falls at this temperature
+  function wetPct(g) { return Math.max(g.rain || 0, (g.delay && g.delay.pct) || 0); }
+  var WETNESS = { watch: ["watch", "warn"], likely: ["likely", "bad"], severe: ["very likely", "bad"] };
+  function delayOf(g) {                        // the game window's rain or snow: [words, tone]
+    var d = g.delay && WETNESS[g.delay.level];
+    return d ? [wetWord(g) + " " + d[0], d[1]] : null;
+  }
+  function gusty(g) { return isNum(g.gust) && isNum(g.wind) && g.gust >= g.wind + 8 && g.gust >= 20; }
+  function fieldAxis(g) {                      // plain words for the wind vs the field
+    if (g.dome) return "roof closed";
+    if (!isNum(g.wind) || g.wind < 4) return "light wind";
+    if (g.ax == null || !g.windClass) return "direction vs field not on file";
+    return g.windClass === "cross" ? "crosswind" : g.windClass === "along" ? "down the field" : "quartering";
+  }
+  function windFrom(g) { return isNum(g.windDir) && isNum(g.wind) && g.wind >= 4 ? "from the " + D.compassWord(g.windDir) : ""; }
+  function windEnd(g) {                        // the end a down-the-field wind blows toward: "south"
+    if (g.windClass !== "along" || !isNum(g.windDir) || !isNum(g.bearing)) return "";
+    var off = Math.abs((g.windDir + 180 - g.bearing + 720) % 360 - 180);              // 180 = straight at the end the field points to
+    return D.compassWord(off > 90 ? g.bearing : g.bearing + 180);
+  }
+  /* what the 3D view of a football field shows, in one line */
+  function windCap(g) {
+    if (isNum(g.bearing)) return "Field and wind at their real compass directions: N marks north.";
+    return isNum(g.windDir) ? "Field drawn north–south with the wind by compass: we don't have this field's direction on file."
+      : "Wind drawn at its forecast angle to the field. The forecast gives the angle, not which end it blows toward.";
+  }
+  /* Reasons a game is worth watching for weather (both leagues). What cold and
+     heat have done was measured on Dec 23, 2026 against mild, calm games at the
+     same stadiums: freezing without wind -1% NFL / -4% college (inside the
+     noise), freezing with 12+ mph -10% / -21%, 88 and hotter +2% / 0%. */
+  function footballReasons(g, windAt, coldWindy) {
+    var R = [];
+    if (delayOf(g) && g.delay.level !== "watch" || wetPct(g) >= 40) {
+      var p = wetPct(g), snow = g.wet === "snow";
+      R.push({ sev: p >= 70 ? 4 : 3, icon: D.wx(snow || g.wet === "mix" ? "snow" : "rain"), tone: p >= 70 ? "bad" : "warn", title: wetWord(g) + ": " + p + "% during the game",
+        sub: snow ? "Snow makes footing, kicks and the deep ball harder." : "A wet ball means more fumbles and fewer completions downfield.", short: p + "% " + wetWord(g).toLowerCase() });
+    }
+    if (isNum(g.wind) && g.wind >= windAt) {
+      var ax = g.ax == null || !g.windClass ? windFrom(g) : fieldAxis(g);
+      R.push({ sev: g.wind >= 20 ? 4 : 3, icon: D.wx("wind"), tone: "cool", title: g.wind + " mph wind" + (ax ? ", " + ax : ""),
+        sub: (gusty(g) ? "Gusts to " + g.gust + ". " : "") + "Deep passing and long kicks are what wind takes away first.", short: g.wind + " mph" + (ax ? " " + ax : "") });
+    } else if (gusty(g) && g.gust >= 30) {
+      R.push({ sev: 2, icon: D.wx("wind"), tone: "cool", title: "Gusts to " + g.gust + " mph", sub: "Steady wind is only " + g.wind + " mph, but gusts move kicks and deep throws.", short: "gusts to " + g.gust + " mph" });
+    }
+    if (isNum(g.temp) && g.temp <= 32 && g.wind >= 12) R.push({ sev: 3, icon: D.wx("cold"), tone: "cool", title: "Freezing and windy: " + g.temp + "°, " + g.wind + " mph", sub: "Games like that have scored about " + coldWindy + " less than mild, calm ones.", short: g.temp + "°" });
+    else if (isNum(g.temp) && g.temp <= 20) R.push({ sev: 1, icon: D.wx("cold"), tone: "cool", title: "Bitter cold: " + g.temp + "°", sub: "Without wind, cold alone has barely moved scoring.", short: g.temp + "°" });
+    if (isNum(g.temp) && g.temp >= 90) R.push({ sev: 1, icon: D.wx("hot"), tone: "warn", title: "Heat: " + g.temp + "°", sub: "On its own, heat hasn't moved scoring.", short: g.temp + "° heat" });
+    return R;
+  }
   function windKind(g) {                       // out · in · cross · calm · roof
     if (g.dome) return "roof";
     if (!isNum(g.wind) || g.wind < 5) return "calm";
@@ -152,32 +206,20 @@
   function nflName(a) { return (NFL[a] || [a])[0]; }
   function nflCity(g) { return g.neutral ? "" : (NFL[g.home] || ["", ""])[1]; }
   function nflVenue(g) { return String(g.stadium || "").split("·")[0].trim(); }
-  function nflAxis(g) {                        // plain words for the wind vs the field
-    if (g.dome) return "roof closed";
-    if (!isNum(g.wind) || g.wind < 4) return "light wind";
-    if (g.ax == null || !g.windClass) return "direction vs field not on file";
-    return g.windClass === "cross" ? "crosswind" : g.windClass === "along" ? "down the field" : "quartering";
+  function nflStart(g) { var s = String(g.sortTime || ""); return s ? D.etMs(s.slice(0, 10), s.slice(10)) : D.etMs(g.date, g.time); }
+  function nflPhase(g) { return D.phase(nflStart(g)); }
+  var ROUND = { 19: "Wild Card weekend", 20: "Divisional round", 21: "Conference championships", 22: "Super Bowl" };
+  function weekKey(k, nfl) {                   // "2026-w12" -> "2026 · week 12"; "2026-w19" -> "2026 · Wild Card weekend"
+    var m = /^(\d{4})-w(\d+)$/.exec(k || "");
+    return m ? m[1] + " · " + (nfl && ROUND[m[2]] || "week " + m[2]) : String(k || "");
   }
-  var NDELAY = { watch: ["Rain watch", "warn"], likely: ["Heavy rain likely", "bad"], severe: ["Heavy rain", "bad"] };
+  function nflWeek(x) { return x && (x.stage || x.label) || (x && x.week ? "Week " + x.week : ""); }   // playoff rounds have names, not numbers
   function nflWatch(d) {
     var out = [];
     if (!d || !d.games) return out;
     d.games.forEach(function (g) {
-      if (g.dome) return;
-      var R = [], venue = nflVenue(g);
-      var dl = g.delay && NDELAY[g.delay.level];
-      if (dl || (g.rain || 0) >= 40) {
-        var pctv = Math.max(g.rain || 0, (g.delay && g.delay.pct) || 0);
-        R.push({ sev: pctv >= 70 ? 4 : 3, icon: D.wx("rain"), tone: pctv >= 70 ? "bad" : "warn", title: "Rain: " + pctv + "% around kickoff",
-          sub: "A wet ball means more fumbles and fewer completions downfield.", short: pctv + "% rain" });
-      }
-      if (isNum(g.wind) && g.wind >= 15) {
-        var fx = g.windFx && /HIGH|EXTREME/.test(g.windFx.rating) ? " " + venue + " is a " + g.windFx.rating.toLowerCase() + "-wind stadium." : "";
-        R.push({ sev: g.wind >= 20 ? 4 : 3, icon: D.wx("wind"), tone: "cool", title: g.wind + " mph wind, " + nflAxis(g),
-          sub: "Deep passing and long kicks are what wind takes away first." + fx, short: g.wind + " mph " + nflAxis(g) });
-      }
-      if (isNum(g.temp) && g.temp <= 32) R.push({ sev: 3, icon: D.wx("cold"), tone: "cool", title: "Freezing: " + g.temp + "°", sub: "Cold games have run lower-scoring at most stadiums.", short: g.temp + "°" });
-      if (isNum(g.temp) && g.temp >= 88) R.push({ sev: 2, icon: D.wx("hot"), tone: "warn", title: "Heat: " + g.temp + "°", sub: "Heat wears down defenses late — and tempo teams notice.", short: g.temp + "° heat" });
+      if (g.dome || nflPhase(g) !== "pre") return;           // once it kicks off there is nothing left to watch for
+      var R = footballReasons(g, 15, "10%"), venue = nflVenue(g);
       if (isNum(g.pts) && (g.sample || 0) >= 10 && Math.abs(g.pts) >= 8) {
         R.push({ sev: 1, icon: D.wx(g.pts > 0 ? "up" : "down"), tone: g.pts > 0 ? "good" : "cool", title: "Scoring " + D.signed(g.pts, 0, "%") + " in weather like this",
           sub: "Across " + g.sample + " games at " + venue + " in similar conditions.", short: "points " + D.signed(g.pts, 0, "%") });
@@ -185,7 +227,7 @@
       if (!R.length) return;
       R.sort(function (a, b) { return b.sev - a.sev; });
       var top = R[0];
-      out.push({ sport: "nfl", id: g.id, game: g.away + " @ " + g.home, when: (g.day ? g.day.split(" ")[0] + " " : "") + g.time, sev: top.sev + R.length * 0.1,
+      out.push({ sport: "nfl", id: g.id, game: pairing(g), when: (g.day ? g.day.split(" ")[0] + " " : "") + g.time, sev: top.sev + R.length * 0.1,
         icon: top.icon, tone: top.tone, title: top.title, sub: top.sub, also: R.slice(1).map(function (r) { return r.short; }) });
     });
     out.sort(function (a, b) { return b.sev - a.sev; });
@@ -204,7 +246,7 @@
     if (k) return { delta: +k[1] - +k[4], n: +k[3] };
     return { delta: m ? +m[1].replace("−", "-") : null, n: g ? +g[1] : null };
   }
-  function nflPick(l) {
+  function nflPick(l, game) {
     var kind = NKIND[l.k] || [l.prop || l.k, ""];
     var sp = nflSplit(l);
     var priced = D.validOdds(l.price) && isNum(l.line);
@@ -212,32 +254,35 @@
     var who = String(l.who || ""), team = (/\(([A-Z]{2,3})\)/.exec(who) || [])[1] || "";
     return {
       sport: "nfl", k: l.k, market: kind[0], factor: kind[1], side: l.side, player: who.replace(/\s*\([A-Z]{2,3}\)\s*$/, ""), team: team, game: l.game,
+      gameTxt: game ? pairing(game) : String(l.game || "").replace("@", " @ "), phase: game ? nflPhase(game) : "pre",
       line: l.line, price: l.price, books: l.books, atd: l.atd, delta: sp.delta, n: sp.n, priced: priced, score: score, why: l.why, raw: l
     };
   }
+  /* best first; calls in games already under way drop below everything still to play */
   function nflPicks(pro) {
     if (!pro || !pro.leans) return [];
-    return pro.leans.map(nflPick).sort(function (a, b) { return b.score - a.score; });
+    var by = {};
+    (pro.games || []).forEach(function (g) { by[g.away + "@" + g.home] = g; });
+    return pro.leans.map(function (l) { return nflPick(l, by[l.game]); }).sort(function (a, b) { return (a.phase !== "pre") - (b.phase !== "pre") || b.score - a.score; });
   }
 
   /* ============================================================ CFB */
+  function cfbStart(g) { var t = Date.parse(g.sortTime || g.kick || ""); return isNaN(t) ? null : t; }
+  function cfbPhase(g) { return D.phase(cfbStart(g), 4); }
+  function cfbWeek(d) { var g = d && d.games && d.games[0]; return d && d.label || (g && (g.stage || (g.week ? "Week " + g.week : ""))) || (d && d.week ? "Week " + d.week : ""); }
   var CLEVEL = { severe: ["Severe weather", "bad", 4], elevated: ["Weather matters", "warn", 3], watch: ["Worth a look", "", 1] };
   function cfbWatch(d) {
     var out = [];
     if (!d || !d.games) return out;
     d.games.forEach(function (g) {
-      if (g.dome) return;
+      if (g.dome || cfbPhase(g) !== "pre") return;
       var lv = g.edge && CLEVEL[g.edge.level];
-      var R = [];
-      if ((g.rain || 0) >= 50) R.push({ sev: 3, icon: D.wx("rain"), tone: "warn", title: "Rain: " + g.rain + "% around kickoff", sub: "Wet ball, shorter passing game.", short: g.rain + "% rain" });
-      if (isNum(g.wind) && g.wind >= 16) R.push({ sev: g.wind >= 22 ? 4 : 3, icon: D.wx("wind"), tone: "cool", title: g.wind + " mph wind", sub: "Deep balls and long field goals suffer first.", short: g.wind + " mph wind" });
-      if (isNum(g.temp) && g.temp <= 35) R.push({ sev: 2, icon: D.wx("cold"), tone: "cool", title: "Cold: " + g.temp + "°", sub: "Cold, dense air — kicks and deep throws come up short.", short: g.temp + "°" });
-      if (isNum(g.temp) && g.temp >= 90) R.push({ sev: 2, icon: D.wx("hot"), tone: "warn", title: "Heat: " + g.temp + "°", sub: "Depth gets tested in the second half.", short: g.temp + "° heat" });
+      var R = footballReasons(g, 16, "21%");
       if (!R.length && lv && lv[2] >= 3) R.push({ sev: lv[2], icon: D.wx("warn"), tone: lv[1], title: lv[0], sub: "The forecast here is strong enough to move this game's numbers.", short: lv[0].toLowerCase() });
       if (!R.length) return;
       R.sort(function (a, b) { return b.sev - a.sev; });
       var top = R[0];
-      out.push({ sport: "cfb", id: g.id, game: g.away + " @ " + g.home, when: String(g.day || "").split(" ")[0] + " " + g.time, sev: top.sev + (g.p4 ? 0.5 : 0) + R.length * 0.1,
+      out.push({ sport: "cfb", id: g.id, game: pairing(g), when: String(g.day || "").split(" ")[0] + " " + g.time, sev: top.sev + (g.p4 ? 0.5 : 0) + R.length * 0.1,
         icon: top.icon, tone: top.tone, title: top.title, sub: top.sub, also: R.slice(1).map(function (r) { return r.short; }), p4: g.p4 });
     });
     out.sort(function (a, b) { return b.sev - a.sev; });
@@ -303,11 +348,13 @@
     },
     nfl: {
       url: "/nfl/data.json", proUrl: "/pro/nfl.json", recUrl: "/pro/nfl_record.json",
-      name: nflName, city: nflCity, venue: nflVenue, axis: nflAxis, delay: NDELAY, watch: nflWatch, picks: nflPicks, pick: nflPick, split: nflSplit, kinds: NKIND
+      name: nflName, city: nflCity, venue: nflVenue, axis: fieldAxis, delayOf: delayOf, watch: nflWatch, picks: nflPicks, pick: nflPick, split: nflSplit, kinds: NKIND,
+      phase: nflPhase, week: nflWeek
     },
-    cfb: { url: "/cfb/data.json", proUrl: "/pro/cfb.json", wxUrl: "/pro/cfb_wx.json", recUrl: "/pro/cfb_record.json", levels: CLEVEL, watch: cfbWatch, picks: cfbPicks },
+    cfb: { url: "/cfb/data.json", proUrl: "/pro/cfb.json", wxUrl: "/pro/cfb_wx.json", recUrl: "/pro/cfb_record.json", levels: CLEVEL, watch: cfbWatch, picks: cfbPicks,
+      axis: fieldAxis, delayOf: delayOf, phase: cfbPhase, week: cfbWeek },
     pga: { url: "/pga/data.json", proUrl: "/pro/pga.json", recUrl: "/pro/pga_record.json", watch: pgaWatch, picks: pgaPicks },
     nascar: { url: "/nascar/data.json", proUrl: "/pro/nascar.json", recUrl: "/pro/nascar_record.json", watch: nascarWatch, picks: nascarPicks },
-    cap: cap, etHHMM: etHHMM
+    cap: cap, etHHMM: etHHMM, vs: vs, pairing: pairing, wetWord: wetWord, wetPct: wetPct, gusty: gusty, windFrom: windFrom, windEnd: windEnd, windCap: windCap, weekKey: weekKey
   };
 })();
