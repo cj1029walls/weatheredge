@@ -222,7 +222,8 @@ def words():
         s = read(p)
         if "<!--words-->" not in s or not items:
             continue
-        s = s.replace("<!--words-->", f'<section class="sec"><details class="more"><summary>{html.escape(title)}</summary><div class="in words"><p>{day}, all times Eastern.</p><ul>'
+        cls = "sec" if '<main class="wrap"' in s else "wrap sec"      # the home page sets its margins section by section
+        s = s.replace("<!--words-->", f'<section class="{cls}"><details class="more"><summary>{html.escape(title)}</summary><div class="in words"><p>{day}, all times Eastern.</p><ul>'
                       + "".join(f"<li>{html.escape(x, quote=False)}</li>" for x in items) + "</ul></div></details></section>")
         k = name.split("/")[0]
         if k in L and L[k][0]:                       # what the page says until its script has drawn it

@@ -400,7 +400,7 @@ body.no-scroll{overflow:hidden}
 /* said against did, one band per row */
 .cal__r{display:grid;grid-template-columns:72px 1fr 150px 56px;gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--line2);font-size:13.5px}
 .cal__r:first-child{border-top:0}
-.words ul{list-style:none;margin:0;padding:0}
+.words ul{list-style:none;margin:10px 0 0;padding:0}
 .words li{padding:9px 0;border-top:1px solid var(--line2);font-size:14.5px;line-height:1.55}
 .calrow{display:grid;grid-template-columns:110px 1fr 160px;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line2)}
 .calrow:first-of-type{border-top:0}

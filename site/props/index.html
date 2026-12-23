@@ -97,9 +97,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   H.load(["pro", "rec"]).then(function (all) {
     H.pickRow(document.getElementById("picks"), all, { max: 5 });
-    // in-season desks fill the first rows, the rest sit below them, and no row is left half empty
-    var FIT = { 1: [6], 2: [3, 3], 3: [2, 2, 2], 4: [3, 3, 3, 3], 5: [3, 3, 2, 2, 2] };
-    var on = ORDER.filter(function (k) { return D.sport(k).season.on; }).length, fit = (FIT[on] || []).concat(FIT[ORDER.length - on] || []);
+    var fit = H.fit();
     document.getElementById("desks").innerHTML = ORDER.map(function (k, i) {
       var sp = D.sport(k), rl = H.recordLine(k, all[k]);
       return '<a class="card card--pad" href="' + D.u(sp.props) + '" style="--w:' + fit[i] + ';display:flex;flex-direction:column;gap:12px">' +

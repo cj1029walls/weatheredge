@@ -47,7 +47,7 @@
 
   <section class="sec">
     <div class="sec__h"><div><h2 class="sec__title">By sport</h2></div></div>
-    <div class="grid g2" id="sports"></div>
+    <div class="grid g6" id="sports"></div>
   </section>
 
   <section class="band">
@@ -68,12 +68,12 @@ document.addEventListener("DOMContentLoaded", function () {
   D.shell({ section: "weather" });
   document.getElementById("today").textContent = D.longDate(D.todayET());
   H.load(["wx"]).then(function (all) {
-    var watch = [], cards = [];
-    D.SPORTS.forEach(function (sp) {
+    var watch = [], cards = [], fit = H.fit();
+    D.SPORTS.forEach(function (sp, i) {
       var st = H.status(sp.k, all[sp.k]);
       watch = watch.concat(st.watch);
-      cards.push('<a class="card card--pad" href="' + st.href + '" style="display:flex;flex-direction:column;gap:14px' + (st.off ? ";background:none;box-shadow:none" : "") + '">' +
-        '<div class="row between"><span class="label" style="color:var(--cyan2)">' + sp.name + ' weather</span><span class="fresh-slot" data-fresh="' + sp.k + '"></span></div>' +
+      cards.push('<a class="card card--pad" href="' + st.href + '" style="--w:' + fit[i] + ';display:flex;flex-direction:column;gap:14px' + (st.off ? ";background:none;box-shadow:none" : "") + '">' +
+        '<div class="row between" style="flex-wrap:wrap;gap:8px"><span class="label" style="color:var(--cyan2);white-space:nowrap">' + sp.name + ' weather</span><span class="fresh-slot" style="min-width:0;max-width:100%" data-fresh="' + sp.k + '"></span></div>' +
         '<div><div style="font:700 21px/1.25 var(--display)">' + esc(st.head) + '</div><div class="small dim mt8">' + esc(st.sub) + "</div></div>" +
         (st.watch.length ? '<div class="stack">' + st.watch.slice(0, 3).map(function (x) { return '<div class="row small" style="gap:10px;align-items:flex-start"><span aria-hidden="true">' + x.icon + '</span><span><b>' + esc(x.title) + '</b> <span class="dim">· ' + esc(x.game || "") + "</span></span></div>"; }).join("") + "</div>"
           : (st.idle ? "" : '<div class="small muted">Nothing on the watch list, so the weather shouldn\'t be a factor.</div>')) +

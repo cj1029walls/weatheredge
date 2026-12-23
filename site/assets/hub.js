@@ -6,6 +6,7 @@
  *   H.pickRow(el, all)     fills el with every live free pick
  *   H.deskNow(k, s)        -> {n, head, sub, off}: what is on its board at this moment
  *   H.recordLine(k, s)     -> one-line record summary
+ *   H.fit()                -> the width of each sport's card in a .g6 grid
  */
 (function () {
   "use strict";
@@ -101,7 +102,7 @@
     if (k === "cfb") {
       var C = F.cfb.picks(pro).filter(function (p) { return p.phase === "pre"; }), T = F.cfb.totals(pro, true);
       if (T.length) return window.P.cfbTotalCard(T[0], { href: href });
-      if (!C.length) return none(pro.paused ? "Trench board paused: our college data source is down." : pro.over ? (D.sport("cfb").season.on ? "The next bowl board posts when its matchups are set." : "That's a wrap on the college season.") : pro.stage ? "No bowl call on the board right now." : "No trench lean this week.");
+      if (!C.length) return none(pro.paused ? "Trench board paused: our college data source is down." : pro.over ? (D.sport("cfb").season.on ? "The next bowl board posts when its matchups are set." : "That's a wrap on the college season.") : pro.stage ? "No bowl call on the board right now." : "No rushing call this week.");
       return window.P.topCard({ sportLabel: "CFB · team rushing · " + C[0].game, player: C[0].player, side: C[0].side, sub: C[0].when, nums: [{ v: D.signed(C[0].cd, 1), l: "Trench edge", cls: "cyan" }], href: href, hrefLabel: "The trench board" });
     }
     if (k === "pga") {
@@ -272,5 +273,13 @@
     return out.sort(function (a, b) { return b.s - a.s; });
   }
 
-  window.H = { load: load, status: status, pickCard: pickCard, pickRow: pickRow, deskNow: deskNow, recordLine: recordLine, watchOf: watchOf, watchItem: watchItem, featured: featured };
+  /* how many sixths of a row each sport's card takes: in-season sports fill the
+     first rows, the rest sit below them, and no row is left half empty */
+  function fit() {
+    var F6 = { 1: [6], 2: [3, 3], 3: [2, 2, 2], 4: [3, 3, 3, 3], 5: [3, 3, 2, 2, 2] };
+    var on = D.SPORTS.filter(function (s) { return s.season.on; }).length;
+    return (F6[on] || []).concat(F6[D.SPORTS.length - on] || []);
+  }
+
+  window.H = { load: load, status: status, fit: fit, pickCard: pickCard, pickRow: pickRow, deskNow: deskNow, recordLine: recordLine, watchOf: watchOf, watchItem: watchItem, featured: featured };
 })();

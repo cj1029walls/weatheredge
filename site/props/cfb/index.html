@@ -117,7 +117,7 @@ document.addEventListener("DOMContentLoaded", function () {
       empty: S.pro && S.pro.over ? (D.sport("cfb").season.on ? "The next bowl board posts when its matchups are set." : "The trench board is back in Week 1, and every call from this season is in the record below.") : S.pro && S.pro.stage ? "None of the bowls ahead has an edge big enough to call." : S.pro && S.pro.paused ? "Our college data source isn't answering right now. The board is back as soon as it does." : "Calls post once the week's matchups are rated." });
   }
   function rushCard(p, o) {
-    return P.topCard({ sportLabel: "CFB · team rushing · " + p.game, player: p.player, side: p.side, sub: F.cap(String(p.k).toLowerCase()) + (p.when ? " · " + p.when : ""), nums: [{ v: isNum(p.cd) ? D.signed(p.cd, 1) : "—", l: "Trench edge", cls: "cyan" }], why: o ? "" : esc(p.why) }, o || {});
+    return P.topCard({ sportLabel: "CFB · team rushing · " + p.game, player: p.player, side: p.side, sub: F.cap(String(p.k).toLowerCase()) + (p.when ? " · " + p.when : ""), nums: [{ v: isNum(p.cd) ? D.signed(p.cd, 1) : "—", l: "Trench edge", cls: "cyan" }], why: esc(p.why) }, o || {});
   }
   function renderTop() {
     var tc = FC.totals(S.pro, true), lc = FC.picks(S.pro).filter(function (p) { return p.phase === "pre"; });
