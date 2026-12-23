@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sports Weather Today — Every Game, Race and Round | DFSRADAR</title>
-<meta name="description" content="Where the weather matters today across MLB, NFL, college football, golf and NASCAR: the watch list first, then every sport&#x27;s forecast.">
+<meta name="description" content="Where the weather matters today across the NFL, college football, golf, NASCAR and MLB: the watch list first, then every sport&#x27;s forecast.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://dfsradar.com/weather/">
 <meta name="theme-color" content="#2E3240">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DFSRADAR">
 <meta property="og:title" content="Sports Weather Today — Every Game, Race and Round | DFSRADAR">
-<meta property="og:description" content="Where the weather matters today across MLB, NFL, college football, golf and NASCAR: the watch list first, then every sport&#x27;s forecast.">
+<meta property="og:description" content="Where the weather matters today across the NFL, college football, golf, NASCAR and MLB: the watch list first, then every sport&#x27;s forecast.">
 <meta property="og:url" content="https://dfsradar.com/weather/">
 <meta property="og:image" content="https://dfsradar.com/og-card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -57,6 +57,7 @@
         <a class="btn btn--cyan" href="../props/">Open the props</a></div>
     </div>
   </section>
+  <!--words-->
 </main>
 <footer id="dr-foot" class="dr-foot"></footer>
 
@@ -71,7 +72,7 @@ document.addEventListener("DOMContentLoaded", function () {
     D.SPORTS.forEach(function (sp) {
       var st = H.status(sp.k, all[sp.k]);
       watch = watch.concat(st.watch);
-      cards.push('<a class="card card--pad" href="' + st.href + '" style="display:flex;flex-direction:column;gap:14px' + (st.off ? ";opacity:.72" : "") + '">' +
+      cards.push('<a class="card card--pad" href="' + st.href + '" style="display:flex;flex-direction:column;gap:14px' + (st.off ? ";background:none;box-shadow:none" : "") + '">' +
         '<div class="row between"><span class="label" style="color:var(--cyan2)">' + sp.name + ' weather</span><span class="fresh-slot" data-fresh="' + sp.k + '"></span></div>' +
         '<div><div style="font:700 21px/1.25 var(--display)">' + esc(st.head) + '</div><div class="small dim mt8">' + esc(st.sub) + "</div></div>" +
         (st.watch.length ? '<div class="stack">' + st.watch.slice(0, 3).map(function (x) { return '<div class="row small" style="gap:10px;align-items:flex-start"><span aria-hidden="true">' + x.icon + '</span><span><b>' + esc(x.title) + '</b> <span class="dim">· ' + esc(x.game || "") + "</span></span></div>"; }).join("") + "</div>"

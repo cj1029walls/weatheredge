@@ -12,8 +12,11 @@ with everything else.
            the record changed today; the rest keep the date in the file
   log      every graded call of every sport in one file, for the record page's
            "show every call" (the pages' own feeds carry only the latest few)
+  words    the forecasts and the record as plain text inside the pages, at the
+           <!--words--> mark. The cards are drawn by script, so a search engine
+           or an assistant that doesn't run scripts used to see an empty page
 """
-import glob, hashlib, json, os, re, sys
+import glob, hashlib, html, json, os, re, sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -120,7 +123,116 @@ def log():
     return ", ".join(f"{k} {len(v)}" for k, v in out.items())
 
 
-JOBS = [stamp, sitemap, log]
+# ------------------------------------------------------------------ the same page in words
+def feed(name):
+    try:
+        with open(os.path.join(SITE, name), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def full_names():
+    """{code: full name} for the NFL and MLB clubs, from the odds feed's own list."""
+    sys.path[:0] = [os.path.join(ROOT, "scripts", "nfl"), os.path.join(ROOT, "scripts")]
+    import daily_build
+    import weekly_build
+    return ({v: k for k, v in weekly_build.ODDS_TEAM_NAMES.items()},
+            {v: k for k, v in reversed(list(daily_build.ODDS_TEAM_NAMES.items()))})
+
+
+def sky(g):
+    """'57°, 10 mph wind (gusts 21), 100% chance of rain'"""
+    if g.get("dome"):
+        return "indoors, so the weather stays out"
+    bits = [f"{g['temp']}°", f"{g['wind']} mph wind" + (f" (gusts {g['gust']})" if (g.get("gust") or 0) >= g["wind"] + 8 else "")]
+    wet = max(g.get("rain") or 0, (g.get("delay") or {}).get("pct") or 0)
+    if wet >= 20:
+        bits.append(f"{wet}% chance of {dict(snow='snow', mix='rain or snow').get(g.get('wet'), 'rain')}")
+    return ", ".join(bits)
+
+
+def football_worth(g):
+    f = g.get("fx") or {}
+    yards, pts = f.get("pass", f.get("pa")) or 0, f.get("pts") or 0
+    bits = ([f"{-yards}% fewer passing yards"] if yards <= -3 else []) + ([f"{-pts}% fewer points"] if pts <= -3 else [])
+    return f" Weather like this has meant about {' and '.join(bits)}." if bits else ""
+
+
+def lines():
+    """{sport: (one paragraph, [a line for each game, round or race])}"""
+    nfl_name, mlb_name = full_names()
+    out = {}
+    d = feed("nfl/data.json")
+    g = d.get("games") or []
+    rows = [(f"{nfl_name.get(x['away'], x['away'])} {'vs' if x.get('neutral') else 'at'} {nfl_name.get(x['home'], x['home'])}, {x['day']}, {x['time']}, "
+             f"{x['stadium'].split(' ·')[0]}: {sky(x)}.{football_worth(x)}" + (f" Books' total {x['total']:g}." if x.get("total") else ""), -((x.get("fx") or {}).get("pts") or 0)) for x in g]
+    out["nfl"] = (f"{len(g)} NFL games this week, {sum(1 for x in g if x.get('dome'))} of them indoors.", rows)
+    d = feed("cfb/data.json")
+    g = d.get("games") or []
+    rows = [(f"{x['away']} {'vs' if x.get('neutral') else 'at'} {x['home']}" + (f", {x['bowl']}" if x.get("bowl") else "") + f", {x['day']}, {x['time']}, {x['stadium'].split(' ·')[0]}: {sky(x)}.{football_worth(x)}"
+             + (f" Books' total {x['total']:g}." if x.get("total") else ""), -((x.get("fx") or {}).get("pts") or 0)) for x in g if not x.get("fcs")]
+    out["cfb"] = (f"{len(rows)} college football games in the forecast window.", rows)
+    d = feed("data.json")
+    g = d.get("games") or []
+    worth = lambda x: "" if x.get("dome") or abs(x.get("hr") or 0) < 3 else f" That is worth {x['hr']:+d}% home runs against the park's usual weather."     # noqa: E731
+    rows = [(f"{mlb_name.get(x['away'], x['away'])} at {mlb_name.get(x['home'], x['home'])}, {x['time']}, {x['park'].split(' ·')[0]}: {sky(x)}.{worth(x)}", abs(x.get("hr") or 0)) for x in g]
+    out["mlb"] = (f"{len(g)} MLB games today." if g else d.get("note") or "", rows)
+    d = feed("pga/data.json")
+    ev = d.get("event") or {}
+    out["pga"] = (d.get("brief") or "", [(f"{ev.get('name')}, {r['name'].replace(' · ', ', ')}, {ev.get('course')}: {sky(dict(r, delay=None))}.", 0) for r in d.get("rounds") or [] if r.get("temp") is not None])
+    d = feed("nascar/data.json")
+    r = d.get("race") or {}
+    out["nascar"] = (d.get("brief") or "", [(f"{r['name']}, {r['day']}, {r['time']}, {r['track']}: {sky(r)}.", 0)] if r.get("temp") is not None else [])
+    return out
+
+
+def record_lines():
+    wl = lambda x: f"{x['w']}–{x['n'] - x['w']}"                                     # noqa: E731
+    out = []
+    s = feed("pro/nfl_record.json").get("summary")
+    if s:
+        out.append(f"NFL weather calls: {wl(s['overall'])}, {s['units']['u']:+.2f} units at the posted prices.")
+    r = feed("pro/cfb_record.json")
+    if r.get("summary"):
+        out.append(f"College football trench calls: {wl(r['summary']['overall'])}." + (f" Weather totals: {wl(r['totals'])}." if (r.get("totals") or {}).get("n") else ""))
+    for k, lab in (("pga", "Golf targets for a top-20 finish"), ("nascar", "NASCAR targets for a top-10 or top-5 finish")):
+        s = feed(f"pro/{k}_record.json").get("summary")
+        if s:
+            out.append(f"{lab}: {wl(s['overall'])}.")
+    s = feed("pro/record.json").get("summary")
+    if s:
+        out.append(f"MLB free home run pick: {wl(s['top1'])} at long prices. Value flags: {s['value']['w']} of {s['value']['n']}, {s['value']['units']:+.2f} units.")
+    return out
+
+
+def words():
+    L, rec = lines(), record_lines()
+    day = datetime.now(ZoneInfo("America/New_York")).strftime("%A, %B %-d, %Y")
+    every = [r for v in L.values() for r in v[1]]
+    big = [r[0] for r in sorted(every, key=lambda r: -r[1]) if r[1] >= 3][:12]
+    blocks = {
+        "index.html": ("Today in plain text", ["The strongest weather on the board:"] + big + ["Our record:"] + rec),
+        "weather/index.html": ("Every sport's forecast in plain text", [r[0] for r in every] or [v[0] for v in L.values() if v[0]]),
+        "record/index.html": ("The record in plain text", rec)}
+    blocks.update({f"{k}/index.html": ("Every forecast in plain text", [r[0] for r in v[1]] or [v[0]]) for k, v in L.items() if v[0]})
+    done = 0
+    for name, (title, items) in blocks.items():
+        p, items = os.path.join(SITE, name), [x for x in items if x]
+        s = read(p)
+        if "<!--words-->" not in s or not items:
+            continue
+        s = s.replace("<!--words-->", f'<section class="sec"><details class="more"><summary>{html.escape(title)}</summary><div class="in words"><p>{day}, all times Eastern.</p><ul>'
+                      + "".join(f"<li>{html.escape(x, quote=False)}</li>" for x in items) + "</ul></div></details></section>")
+        k = name.split("/")[0]
+        if k in L and L[k][0]:                       # what the page says until its script has drawn it
+            s = re.sub(r'(id="lede">)Loading[^<]*(</p>)', lambda m: m[1] + html.escape(L[k][0], quote=False) + m[2], s)
+        write(p, s)
+        done += 1
+    return f"{len(every)} forecasts and {len(rec)} records written into {done} pages"
+
+
+JOBS = [stamp, sitemap, log, words]
 
 
 def main():

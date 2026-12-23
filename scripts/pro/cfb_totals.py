@@ -102,7 +102,7 @@ def attach(path, value):
 
 
 def why(g, test):
-    bits = [f"{g['wind']} mph wind" + (f" (gusts {g['gust']})" if (g.get("gust") or 0) >= g["wind"] + 8 else ""), f"{g['temp']}°"]
+    bits = [f"{g['wind']} mph wind" + (f" gusting to {g['gust']}" if (g.get("gust") or 0) >= g["wind"] + 8 else ""), f"{g['temp']}°"]
     return (f"{', '.join(bits)} at kickoff. Weather like this has taken about {-g['fx']['pts']}% off college scoring. "
             f"Since {test['since']}, forecasts this strong have finished under the closing total {test['w']} times in "
             f"{test['n']} ({100 * test['w'] / test['n']:.0f}%), {-test['miss']:.1f} points under on average.")

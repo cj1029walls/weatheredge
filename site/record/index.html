@@ -36,19 +36,19 @@
   <section class="ph">
     <div class="ph__eyebrow">The record</div>
     <h1 class="ph__title">Every call, graded in public</h1>
-    <p class="ph__lede">Wins and losses both stay on the page. Props are graded at the line and price that was posted before the game — never a better one — and the free radar's calls against the total or the park's own average.</p>
+    <p class="ph__lede">Wins and losses both stay on the page. Props are graded at the line and price that was posted before the game, never a better one.</p>
   </section>
 
   <section class="sec">
     <div class="grid g5" id="summary"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
     <div class="seg-scroll mt24"><div class="seg" id="jump" role="navigation" aria-label="Jump to a sport">
-      <a href="#mlb">MLB</a><a href="#nfl">NFL</a><a href="#cfb">CFB</a><a href="#pga">Golf</a><a href="#nascar">NASCAR</a><a href="#free">Free radar</a>
+      <a href="#mlb">MLB</a><a href="#nfl">NFL</a><a href="#cfb">CFB</a><a href="#pga">Golf</a><a href="#nascar">NASCAR</a><a href="#free">MLB weather</a>
     </div></div>
   </section>
 
   <section class="sec" id="mlb">
     <div class="sec__h"><div><h2 class="sec__title">MLB · home runs against the odds we stated</h2>
-      <p class="sec__sub">The HR board's own numbers, graded each morning — including whether a 22% said out loud actually homers about 22% of the time.</p></div>
+      <p class="sec__sub">Graded each morning: the free pick, the value flags, and whether the hitters we give 22% homer about 22% of the time.</p></div>
       <a class="sec__more" href="../props/mlb/">MLB props →</a></div>
     <div id="mlb-body"><div class="skel"></div></div>
   </section>
@@ -60,7 +60,7 @@
   </section>
 
   <section class="sec" id="cfb">
-    <div class="sec__h"><div><h2 class="sec__title">College football · trench leans against the week's median</h2><p class="sec__sub">Each team's yards per carry against the median of every team that week.</p></div>
+    <div class="sec__h"><div><h2 class="sec__title">College football · trench calls and weather totals</h2><p class="sec__sub">Trench calls against the week's median yards per carry, totals against the number posted with the call.</p></div>
       <a class="sec__more" href="../props/cfb/">CFB props →</a></div>
     <div id="cfb-body"><div class="skel"></div></div>
   </section>
@@ -76,11 +76,12 @@
   </section>
 
   <section class="sec" id="free">
-    <div class="sec__h"><div><h2 class="sec__title">The free MLB radar's own calls</h2>
-      <p class="sec__sub">An O/U lean when similar-weather games at the park landed a full run off the day's total; an HR or K call when they moved home runs or strikeouts well off the park's average.</p></div>
+    <div class="sec__h"><div><h2 class="sec__title">The free page's MLB weather number</h2>
+      <p class="sec__sub">What the page said the weather would do to home runs, against what the box scores show.</p></div>
       <a class="sec__more" href="../mlb/">MLB weather →</a></div>
     <div id="free-body"><div class="skel"></div></div>
   </section>
+  <!--words-->
 </main>
 <footer id="dr-foot" class="dr-foot"></footer>
 
@@ -100,14 +101,14 @@ document.addEventListener("DOMContentLoaded", function () {
     var s = rec && rec.summary;
     if (!s) return none("mlb-body", "The MLB record loads after the first graded night.");
     var tiles = [];
-    if (s.top1) tiles.push({ v: wl(s.top1.w, s.top1.n), l: "Free pick · top of board", s: rate(s.top1.w, s.top1.n) + " homered over " + s.top1.n + " nights" });
+    if (s.top1) tiles.push({ v: wl(s.top1.w, s.top1.n), l: "Free pick", s: rate(s.top1.w, s.top1.n) + " homered over " + s.top1.n + " nights" });
     if (s.value) tiles.push({ v: D.signed(s.value.units, 2, "u"), cls: s.value.units >= 0 ? "good" : "bad", l: "Value flags", s: s.value.w + " of " + s.value.n + " hit, at the posted price" });
-    if (s.gameProj && s.gameProj.n) tiles.push({ v: "±" + s.gameProj.avgErr, l: "Expected-HR error", s: s.gameProj.w1 + "% within 1 HR · " + s.gameProj.n + " games" });
-    if (s.umpSignal && s.umpSignal.n) tiles.push({ v: s.umpSignal.pct + "%", l: "Umpire signal held", s: s.umpSignal.w + " of " + s.umpSignal.n + " games" });
-    if (s.kleans && s.kleans.n) tiles.push({ v: wl(s.kleans.w, s.kleans.n), l: "Strikeout calls (retired)", s: "Stopped Aug 25" });
-    var cal = (s.cal || []).map(function (c) {
+    var M = s.model && s.model.nights ? s.model : null;
+    tiles.push(M ? { v: wl(M.top1.w, M.top1.n), l: "Free pick since the rebuild", s: M.value.n ? "value flags " + D.signed(M.value.units, 2, "u") : "2027 on" } : { v: "0–0", l: "Since the rebuild", s: "Starts Opening Day 2027" });
+    if (s.kleans && s.kleans.n) tiles.push({ v: wl(s.kleans.w, s.kleans.n), l: "Strikeout calls (retired)", s: "Stopped in August 2026" });
+    var cal = ((M || s).cal || []).map(function (c) {
       var mx = 35;
-      return '<div style="display:grid;grid-template-columns:110px 1fr 150px;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line2)">' +
+      return '<div class="calrow">' +
         '<span class="small"><b>' + esc(band(c.range)) + "</b> said</span>" +
         '<span style="display:grid;gap:5px"><span class="meter"><i style="width:' + (c.exp / mx * 100).toFixed(1) + '%;background:#8E97AD"></i></span><span class="meter"><i style="width:' + (c.act / mx * 100).toFixed(1) + '%"></i></span></span>' +
         '<span class="small num">' + D.pct(c.exp) + ' <span class="dim">said</span> · <b class="cyan">' + D.pct(c.act) + '</b> <span class="dim">hit · ' + c.n + "</span></span></div>";
@@ -118,8 +119,8 @@ document.addEventListener("DOMContentLoaded", function () {
         sub: esc(dayLab(iso)) + " · " + n.hits + " of " + n.n + " board targets homered" + (n.valueHits && n.valueHits.length ? " · value: " + n.valueHits.map(function (v) { return esc(v.player) + " " + D.odds(v.price) + (v.hit ? " ✓" : " ✗"); }).join(", ") : "") };
     });
     document.getElementById("mlb-body").innerHTML = P.recordStrip(tiles) +
-      '<div class="grid g2 mt16" style="align-items:start"><div class="card card--pad card--flat"><div class="label" style="margin-bottom:6px">Calibration · what we said vs what happened</div>' +
-      '<p class="small dim" style="margin-bottom:6px">Grey = the average chance we posted in that band · cyan = how often those hitters actually homered.</p>' + cal + "</div>" +
+      '<div class="grid g2 mt16" style="align-items:start"><div class="card card--pad card--flat"><div class="label" style="margin-bottom:6px">What we said, and what happened' + (M ? "" : " · 2026") + "</div>" +
+      '<p class="small dim" style="margin-bottom:6px">Grey is the average chance we posted in that band, cyan how often those hitters homered.' + (M ? "" : " The model behind these was replaced for 2027.") + "</p>" + cal + "</div>" +
       "<div>" + '<div class="label" style="margin-bottom:12px">Recent nights</div><div data-list>' + P.results(nights) + "</div>" + every("mlb") + "</div></div>";
   }
 
@@ -150,26 +151,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function free(a) {
     var c = a && a.cumulative;
-    if (!c || !c.n) return none("free-body", "The free radar's record loads after the first graded day.");
-    var days = Object.keys(a.days || {}).sort();
-    var book = { w: 0, n: 0 }, est = { w: 0, n: 0 };
-    days.forEach(function (d) { ((a.days[d] || {}).games || []).forEach(function (g) { if (g.leanOk === true || g.leanOk === false) { var b = g.src === "book" ? book : est; b.n++; if (g.leanOk) b.w++; } }); });
-    var ou = { w: c.leanW, n: c.leanW + c.leanL }, hr = { w: c.hrW, n: c.hrW + c.hrL }, k = { w: c.kW, n: c.kW + c.kL }, ed = { w: c.edgeW, n: c.edgeW + c.edgeL };
-    var tiles = [
-      { v: wl(ou.w, ou.n), l: "O/U leans", s: rate(ou.w, ou.n) + (book.n ? " · vs book totals " + wl(book.w, book.n) : "") },
-      { v: wl(hr.w, hr.n), l: "HR calls", s: rate(hr.w, hr.n) + " · against the park average" },
-      { v: wl(ed.w, ed.n), l: "Edge of the day", s: rate(ed.w, ed.n) + " · the day's biggest HR mover" },
-      { v: wl(k.w, k.n), l: "K calls", s: rate(k.w, k.n) + " · against the park average" }];
-    var rows = days.slice(-10).reverse().map(function (d) {
-      var s = (a.days[d] || {}).summary || {};
-      var tot = (s.leanW || 0) + (s.leanL || 0) + (s.hrW || 0) + (s.hrL || 0);
-      var w = (s.leanW || 0) + (s.hrW || 0);
-      return { res: !tot ? "p" : w * 2 >= tot ? "w" : "l", title: esc(dayLab(d)) + ' <span class="dim">· ' + D.plural(s.n || 0, "game") + "</span>",
-        sub: "O/U " + wl(s.leanW || 0, (s.leanW || 0) + (s.leanL || 0)) + " · HR " + wl(s.hrW || 0, (s.hrW || 0) + (s.hrL || 0)) + " · K " + wl(s.kW || 0, (s.kW || 0) + (s.kL || 0)) };
-    });
-    document.getElementById("free-body").innerHTML = P.recordStrip(tiles) +
-      (est.n ? '<p class="small dim mt12">When no book total was pinned for a game, the lean was graded against the radar\'s own estimated total (' + wl(est.w, est.n) + ").</p>" : "") +
-      '<div class="label" style="margin:22px 0 12px">Recent days</div>' + P.results(rows);
+    if (!c) return none("free-body", "The record loads after the first graded day.");
+    var LAB = { up: ["Said 10% high or more", "good"], down: ["Said 10% low or more", "cool"] };
+    var rows = function (bins) { return (bins || []).filter(function (b) { return LAB[b.k]; }).map(function (b) {
+      return { v: D.signed(b.got, 0, "%"), cls: LAB[b.k][1], l: LAB[b.k][0], s: "We said " + D.signed(b.said, 0, "%") + " on average, over " + D.plural(b.n, "game") }; }); };
+    var now = a.now || { n: 0 }, old = [["Over/under leans", c.leanW, c.leanL], ["Home run calls", c.hrW, c.hrL], ["Strikeout calls", c.kW, c.kL], ["Edge of the day", c.edgeW, c.edgeL]];
+    document.getElementById("free-body").innerHTML =
+      '<div class="label" style="margin-bottom:12px">The number we use now</div>' + (now.bins ? P.recordStrip(rows(now.bins)) : '<div class="note">' + D.IC.info + "<div>It starts on Opening Day 2027. Replayed over 2019–2026, on the days it said home runs would run 11% high they ran 12% high, and on the days it said 19% low, 20% low.</div></div>") +
+      '<div class="label" style="margin:26px 0 12px">The one it replaced · 2026</div>' + P.recordStrip(rows(a.before)) +
+      '<p class="small dim mt12">That was the average of a dozen or so similar games at the park, and it overshot. The calls made from it are retired and stay here: ' + old.map(function (x) { return x[0].toLowerCase() + " " + wl(x[1], x[1] + x[2]); }).join(", ") + ".</p>";
   }
 
   Promise.all([H.load(["rec"]), D.get("/accuracy.json")]).then(function (r) {

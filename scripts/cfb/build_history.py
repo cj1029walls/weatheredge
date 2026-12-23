@@ -44,7 +44,7 @@ its points, so a CFBD gap can never shrink the dataset.
 
 No third-party dependencies.
 """
-import functools, json, os, statistics, sys, time, urllib.request
+import functools, json, os, statistics, time, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 

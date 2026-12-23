@@ -102,6 +102,22 @@
   }
   function ms() { return window.$memberstackDom || null; }
 
+  /* Site analytics (Plausible, no cookies, nothing about who the visitor is): which page
+     asked for PRO, whether checkout opened, and whether they came back a member. */
+  function track(name) {
+    try {
+      window.plausible = window.plausible || function () { (window.plausible.q = window.plausible.q || []).push(arguments); };
+      window.plausible(name, { props: { page: location.pathname } });
+    } catch (e) { /* never in the way of the page */ }
+  }
+  function buying(on) {            // remembered across the trip to checkout and back
+    try {
+      if (on === undefined) return sessionStorage.getItem("dr-buying") === "1";
+      if (on) sessionStorage.setItem("dr-buying", "1"); else sessionStorage.removeItem("dr-buying");
+    } catch (e) { /* storage blocked */ }
+    return false;
+  }
+
   function msReady(timeout) {
     return new Promise(function (res) {
       var t0 = Date.now();
@@ -212,6 +228,7 @@
     else if ("member" in res) { S.member = res.member; S.plan = res.plan || null; }
     S.why = res.why || "";
     render();
+    if (S.state === "member" && buying()) { buying(false); track("Joined PRO"); }
     if (S.state === "member" && !S.loaded) {
       S.loaded = true;
       try { if (typeof S.opts.load === "function") S.opts.load(); }
@@ -339,11 +356,14 @@
           return ask(2000).then(function (res) {
             if (definite(res.state)) setState(res);
             if (S.state === "member" || S.state === "billing") return;   // All-Access / PRO already — or billing: fix, don't re-buy
+            track("Checkout");
+            buying(true);
             return Promise.resolve().then(function () {
               return mm.purchasePlansWithCheckout({ priceId: PRO_PRICE,
                 successUrl: location.origin + location.pathname,
                 cancelUrl: location.origin + location.pathname });
             }).catch(function (e) {
+              buying(false);
               if (window.console) console.error("checkout", e);
               var box = $("gate-status");
               if (box) {
@@ -396,7 +416,7 @@
       var t = e.target && e.target.closest ? e.target : null;
       if (!t) return;
       var hit;
-      if ((hit = t.closest(".pay-cta"))) { e.preventDefault(); buy(); return; }
+      if ((hit = t.closest(".pay-cta"))) { e.preventDefault(); track("Get PRO"); buy(); return; }
       if ((hit = t.closest(".pay-login, .ms-login"))) { e.preventDefault(); openLogin(); return; }
       if ((hit = t.closest(".ms-logout"))) { e.preventDefault(); logout(); return; }
       if ((hit = t.closest(".ms-account"))) { e.preventDefault(); account(); return; }

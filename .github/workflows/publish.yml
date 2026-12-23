@@ -2,8 +2,8 @@ name: Publish site
 
 # Redeploys main to GitHub Pages after a sport/odds workflow has committed new
 # JSON, WITHOUT re-running the MLB build and without spending any API credits.
-# The six MLB files daily.yml builds but never commits (site/data.json,
-# accuracy.json, teaser.json, pro/data.json, pro/record.json, pro/umps.json) are
+# The four MLB files daily.yml builds but never commits (site/data.json,
+# accuracy.json, pro/data.json, pro/record.json) are
 # carried forward from the live site; if any of them can't be fetched and
 # validated, nothing is deployed -- we never publish a site missing MLB data.
 #
@@ -88,7 +88,7 @@ jobs:
             sleep 20
           done
           echo "::warning title=Daily build still running::publishing anyway after 50 minutes"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main          # the newest main when this (possibly queued) run starts
       - name: Carry forward the live MLB files (built by daily.yml, never committed)
@@ -96,11 +96,11 @@ jobs:
       - name: Prepare the pages (versions, dates)
         continue-on-error: true
         run: python3 scripts/ci/prepare_site.py
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
       # Pages refuses a deployment while another one is still finishing (Nov 9,
       # 2026: refused 78 s after a daily deploy had reported success). The one
@@ -113,12 +113,12 @@ jobs:
           python3 scripts/ci/carry_forward.py
           python3 scripts/ci/prepare_site.py || true
       - if: steps.deployment.outcome == 'failure'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           name: github-pages-retry
           path: site
       - id: retry
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-retry

@@ -1,0 +1,34 @@
+name: Share cards
+
+# Redraws the pictures shown when a dfsradar.com link is shared. By hand only:
+# run it after changing scripts/ci/share_cards.py, the colors or the 3D venues.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Draw site/og-card.png and site/og-pro.png
+        run: |
+          pip install --quiet playwright
+          python scripts/ci/share_cards.py
+      - name: Commit the cards
+        run: bash scripts/ci/commit_push.sh "Redraw the share cards" site/og-card.png site/og-pro.png
+      - name: Ask for a publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish.yml -R "$GITHUB_REPOSITORY" --ref main

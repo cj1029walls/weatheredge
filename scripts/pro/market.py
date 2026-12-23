@@ -43,7 +43,7 @@ def attach_outright_prices(leans, sport_hint, log=print):
     key = (os.environ.get("ODDS_API_KEY") or "").strip()
     named = [l for l in leans if l.get("who")]
     if not key or not named:
-        log(f"outrights: skipped (no key or no named leans)")
+        log("outrights: skipped (no key or no named leans)")
         return 0
     try:
         sports = _get(SPORTS_URL.format(key=key))

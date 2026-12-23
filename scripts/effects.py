@@ -181,9 +181,10 @@ class Baseball:
         return round(100 * max(-0.6, min(0.75, e)))
 
     def park(self, code):
-        """How much 10 mph straight out, and 10 degrees, are worth here (percent)."""
+        """How much 10 mph straight out, and 10 degrees, are worth here (percent), and
+        the usual temperature at first pitch."""
         f = self.fit.get("hr")
         if not f or code not in f["park"]:
             return None
         return dict(wind=round(100 * f["park"][code]), heat=round(100 * f["heat"]),
-                    windLg=round(100 * f["wind"]))
+                    windLg=round(100 * f["wind"]), temp=round(self.mean[code][0]))

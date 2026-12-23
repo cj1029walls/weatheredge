@@ -41,7 +41,6 @@ BACKTEST = os.path.join(ROOT, "data", "cfb", "line_backtest.json")
 LINE_CSV = os.path.join(ROOT, "data", "cfb", "line_games.csv.gz")
 LINE_MODEL = os.path.join(ROOT, "data", "cfb", "line_model.json")
 ARCH = os.path.join(ROOT, "data", "pro", "cfb_predictions")
-TEASER = os.path.join(ROOT, "site", "cfb", "teaser.json")
 PASS_FIRST = 0.44   # run rate below this = pass-first; no rushing-prop TARGET
 
 ODDS_EVENTS = ("https://api.the-odds-api.com/v4/sports/americanfootball_ncaaf/"
@@ -508,17 +507,6 @@ def main():
     json.dump(out, open(OUT, "w"), separators=(",", ":"))
     print(f"wrote {OUT}: {len(out_games)} games · {len(leans)} leans")
 
-    # public teaser for the free CFB page (counts only — the board stays gated)
-    try:
-        json.dump(dict(updated=out["updated"], week=week,
-                       targets=sum(1 for l in leans if l["side"] == "TARGET"),
-                       fades=sum(1 for l in leans if l["side"] == "FADE"),
-                       stacked=sum(1 for l in leans if l["k"] == "STACKED RUSH")),
-                  open(TEASER, "w"), separators=(",", ":"))
-        print("wrote free-page teaser")
-    except Exception as e:
-        print(f"teaser skipped ({e})")
-
     # A lean is final once its game kicks off (or leaves the board after it is
     # played): keep the version archived before kickoff. Rewriting the whole
     # file meant Saturday's post-kickoff refresh replaced graded leans, and
@@ -582,16 +570,10 @@ def pause_finished_board(why):
     last = (board.get("status") or {}).get("lastGood") or board.get("updated")
     wk = board.get("week")
     board.update(games=[], leans=[], stale=True, paused=True,
-                 note=(f"Board paused — our college data source stopped answering after the "
+                 note=(f"Board paused: our college data source stopped answering after the "
                        f"{last} build. Week {wk} is final and grades on the Record tab; the next "
                        f"Trench Edge board posts as soon as the source is back."))
     json.dump(board, open(OUT, "w"), separators=(",", ":"))
-    try:
-        json.dump(dict(updated=board.get("updated"), week=None, targets=0, fades=0,
-                       stacked=0, stale=True, paused=True), open(TEASER, "w"),
-                  separators=(",", ":"))
-    except Exception:
-        pass
     print(f"::warning title=CFB PRO board paused::Week {wk} board is final and the source is down — leans cleared")
 
 
@@ -603,7 +585,6 @@ def run():
         # so on the page (the desk renders `note`) instead of passing it off
         # as this week's — and clear it entirely once its games are final.
         cfbd.mark_stale(OUT, f"{e.why}. This is the last board that could be built", field="note")
-        cfbd.mark_stale(TEASER, e.why, field="note")
         pause_finished_board(e.why)
         print(f"::warning title=CFB PRO board not refreshed::{e}")
     finally:

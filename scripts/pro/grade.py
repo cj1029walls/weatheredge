@@ -2,10 +2,13 @@
 """DFSRADAR PRO — nightly results grading.
 
 Grades every archived PRO card (data/pro/predictions/<YYYYMMDD>.json) against
-real MLB boxscores: did each HR target actually homer, did each K lean beat
-the line. Maintains a cumulative record with a calibration table (our stated
-probability vs the actual hit rate, bucketed) — the public receipts that both
-sell the product and tune the model.
+real MLB boxscores: did each home run target homer, how far off was each
+strikeout projection. Keeps a cumulative record with a calibration table: the
+chance we stated against how often it happened.
+
+Cards since the 2027 rebuild (m = 2) name the game and the player's id, so a
+doubleheader is graded game by game; the 2026 cards went by name and day. The
+rebuilt model's results are counted in the record and also on their own.
 
 Outputs:
   data/pro/results.json   (committed — full graded history)
@@ -13,8 +16,8 @@ Outputs:
 
 Runs in the daily workflow before the PRO build. No third-party dependencies.
 """
-import functools, json, os, sys, time, unicodedata, urllib.request
-from datetime import datetime, timedelta, timezone
+import functools, json, os, time, unicodedata, urllib.request
+from datetime import datetime
 
 print = functools.partial(print, flush=True)
 
@@ -49,7 +52,8 @@ def norm_name(s):
 
 
 def day_stats(dstr):
-    """(name -> {hr, k, ab} actuals, gamePk -> total game HRs) for that date."""
+    """(name -> {hr, k, ab} for the day, gamePk -> total game HRs) for that date.
+    The first also carries (gamePk, player id) -> {hr, k, pa} for one game."""
     d = f"{dstr[4:6]}/{dstr[6:8]}/{dstr[:4]}"
     sched = get_json(SCHED.format(d=d))
     stats, game_hr = {}, {}
@@ -76,6 +80,8 @@ def day_stats(dstr):
                     e["hr"] += bat.get("homeRuns") or 0
                     e["ab"] += bat.get("atBats") or 0
                     e["k"] += pit.get("strikeOuts") or 0
+                    one = dict(hr=bat.get("homeRuns") or 0, k=pit.get("strikeOuts") if pit else None, pa=bat.get("plateAppearances") or 0)
+                    stats[(g["gamePk"], (pl.get("person") or {}).get("id"))] = stats[(g["gamePk"], nm)] = one
             game_hr[g["gamePk"]] = tot
             time.sleep(0.25)
     return stats, game_hr
@@ -83,85 +89,79 @@ def day_stats(dstr):
 
 def grade_day(pred, stats, game_hr):
     """Pure grading of one archived card against actual stats."""
-    tg = []
+    tg, new = [], pred.get("m") == 2
     for t in pred.get("targets", []):
-        s = stats.get(norm_name(t["player"]))
-        hit = None if s is None or s.get("ab", 0) == 0 else (s.get("hr", 0) >= 1)
+        if new:                                  # this game, this man; no plate appearance = no bet
+            s = stats.get((t.get("pk"), t.get("id")))
+            hit = None if not s or not s["pa"] else s["hr"] >= 1
+        else:
+            s = stats.get(norm_name(t["player"]))
+            hit = None if s is None or s.get("ab", 0) == 0 else (s.get("hr", 0) >= 1)
         tg.append(dict(player=t["player"], team=t.get("team"), game=t.get("game"),
                        prob=t.get("prob"), price=t.get("price"),
-                       value=bool(t.get("value")), hit=hit))
+                       value=bool(t.get("value")), hit=hit, **(dict(m=2) if new else {})))
     kk = []
     for k in pred.get("kprops", []):
         if k.get("line") is None:
             continue
-        s = stats.get(norm_name(k["pitcher"]))
+        s = stats.get((k.get("pk"), norm_name(k["pitcher"]))) if new else stats.get(norm_name(k["pitcher"]))
         act = s.get("k") if s else None
         res = None if act is None else ("over" if act > k["line"] else "under")
         win = None
         if res is not None and k.get("lean"):
             win = (k["lean"] == "OVER") == (res == "over")
         kk.append(dict(pitcher=k["pitcher"], game=k.get("game"), proj=k.get("proj"),
-                       line=k["line"], lean=k.get("lean"), actual=act, res=res, win=win))
+                       line=k["line"], actual=act, **(dict(m=2) if new else dict(lean=k.get("lean"), res=res, win=win))))
     gg = []
     for g in pred.get("games", []):
         act = game_hr.get(g.get("pk"))
         if act is None or not g.get("expHr"):
             continue
         gg.append(dict(pk=g.get("pk"), m=g.get("m"), exp=g["expHr"], act=act,
-                       delta=round(act - g["expHr"], 2),
-                       ump=g.get("ump"), umpVslg=g.get("umpVslg")))
+                       delta=round(act - g["expHr"], 2)))
     return dict(targets=tg, k=kk, games=gg)
 
 
+def bands(rows, edges):
+    out = []
+    for lo, hi in zip(edges, edges[1:]):
+        r = [t for t in rows if lo <= (t["prob"] or 0) < hi]
+        if r:
+            out.append(dict(range=f"{lo}–{hi if hi < 101 else '+'}", n=len(r), exp=round(sum(t["prob"] for t in r) / len(r), 1),
+                            act=round(100 * sum(1 for t in r if t["hit"]) / len(r), 1)))
+    return out
+
+
+def profit(rows):
+    """Units at the posted price, one a call."""
+    return round(sum(((t["price"] / 100 if t["price"] > 0 else 100 / -t["price"]) if t["hit"] else -1)
+                     for t in rows if isinstance(t.get("price"), (int, float)) and abs(t["price"]) >= 100), 2)
+
+
+def board(days, new):
+    """Free pick, value flags and calibration, for every card or the rebuilt model's."""
+    def ok(t):
+        return t["hit"] is not None and (not new or t.get("m") == 2)
+    rows = [t for d in days.values() for t in d["targets"] if ok(t)]
+    top = [next((t for t in days[d]["targets"] if ok(t)), None) for d in sorted(days)]
+    top, vals = [t for t in top if t], [t for t in rows if t["value"]]
+    px = [t for t in top if isinstance(t.get("price"), (int, float)) and abs(t["price"]) >= 100]
+    return dict(nights=len(top), graded=len(rows), cal=bands(rows, (0, 10, 14, 18, 22, 26, 101) if new else (0, 15, 20, 25, 101)),
+                value=dict(n=len(vals), w=sum(1 for t in vals if t["hit"]), units=profit(vals)),
+                top1=dict(n=len(top), w=sum(1 for t in top if t["hit"]), priced=len(px), units=profit(px)))
+
+
 def summarize(days):
-    all_t = [t for d in days.values() for t in d["targets"] if t["hit"] is not None]
-    cal = []
-    for lo, hi in ((0, 15), (15, 20), (20, 25), (25, 101)):
-        rows = [t for t in all_t if lo <= (t["prob"] or 0) < hi]
-        if rows:
-            cal.append(dict(range=f"{lo}–{hi if hi<101 else '+'}", n=len(rows),
-                            exp=round(sum(r["prob"] for r in rows) / len(rows), 1),
-                            act=round(100 * sum(1 for r in rows if r["hit"]) / len(rows), 1)))
-    vals = [t for t in all_t if t["value"]]
-    v_w = sum(1 for t in vals if t["hit"])
-    units = round(sum((t["price"] / 100 if t["hit"] else -1)
-                      for t in vals if t.get("price")), 2)
-    top1, top1_px = [], []
-    for dstr in sorted(days):
-        graded = [t for t in days[dstr]["targets"] if t["hit"] is not None]
-        if graded:
-            top1.append(graded[0]["hit"])
-            px = graded[0].get("price")
-            if isinstance(px, (int, float)) and (px >= 100 or px <= -100):
-                top1_px.append((px, graded[0]["hit"]))
-    # the free pick at the price posted with it, 1 unit a night
-    top1_units = round(sum(((p / 100 if p > 0 else 100 / -p) if h else -1) for p, h in top1_px), 2)
+    out = board(days, False)
     kleans = [k for d in days.values() for k in d["k"] if k.get("win") is not None]
-    k_w = sum(1 for k in kleans if k["win"])
-    # game-level projection accuracy (his "Within 1 / Within 2" module, ours)
-    gg = [g for d in days.values() for g in d.get("games", [])]
-    game_proj = None
-    if gg:
-        errs = [abs(g["delta"]) for g in gg]
-        game_proj = dict(n=len(gg),
-                         avgErr=round(sum(errs) / len(errs), 2),
-                         w1=round(100 * sum(1 for e in errs if e <= 1) / len(errs)),
-                         w2=round(100 * sum(1 for e in errs if e <= 2) / len(errs)))
-    # umpire reliability: in non-neutral ump games (career |vslg| >= 5%), did
-    # the game land on the same side of league average as the ump's tendency?
-    LG_HRPG = 2.4
-    sig = [g for g in gg if g.get("umpVslg") is not None and abs(g["umpVslg"]) >= 5
-           and g["act"] != LG_HRPG]
-    ump_signal = None
-    if sig:
-        w = sum(1 for g in sig if (g["act"] > LG_HRPG) == (g["umpVslg"] > 0))
-        ump_signal = dict(n=len(sig), w=w, pct=round(100 * w / len(sig)))
-    return dict(nights=len(days), graded=len(all_t), cal=cal,
-                value=dict(n=len(vals), w=v_w, units=units),
-                top1=dict(n=len(top1), w=sum(1 for h in top1 if h),
-                          priced=len(top1_px), units=top1_units),
-                kleans=dict(n=len(kleans), w=k_w),
-                gameProj=game_proj, umpSignal=ump_signal)
+    out["kleans"] = dict(n=len(kleans), w=sum(1 for k in kleans if k["win"]))
+    new = board(days, True)
+    ks = [k for d in days.values() for k in d["k"] if k.get("m") == 2 and k.get("actual") is not None]
+    if ks:                                       # how far off we were, and how far off the line was
+        new["k"] = dict(n=len(ks), ours=round(sum(abs(k["proj"] - k["actual"]) for k in ks) / len(ks), 2),
+                        line=round(sum(abs(k["line"] - k["actual"]) for k in ks) / len(ks), 2))
+    out["model"] = new
+    return out
 
 
 def main():
@@ -205,9 +205,7 @@ def main():
             top=(dict(player=graded[0]["player"], prob=graded[0]["prob"],
                       hit=graded[0]["hit"], price=graded[0].get("price")) if graded else None),
             valueHits=[dict(player=t["player"], price=t.get("price"), hit=t["hit"])
-                       for t in d["targets"] if t["value"]],
-            kW=sum(1 for k in d["k"] if k.get("win")),
-            kN=sum(1 for k in d["k"] if k.get("win") is not None)))
+                       for t in d["targets"] if t["value"]]))
     with open(RECORD, "w") as fo:
         json.dump(dict(summary=results["summary"], updated=results["updated"],
                        recent=recent), fo, separators=(",", ":"))

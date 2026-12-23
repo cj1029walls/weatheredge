@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", function () {
     { k: "driver", label: "Driver", html: function (r) { return '<div class="who">' + esc(r.driver) + "</div>"; } },
     { k: "p10", label: "Top 10", num: true, sort: function (r) { return r.p10; }, html: function (r) { return chance(r.p10); } },
     { k: "p5", label: "Top 5", num: true, sort: function (r) { return r.p5; }, html: function (r) { return D.pct(r.p5, 0); } },
-    { k: "last", label: "Last five", num: true, html: function (r) { return fins(r.last); } },
+    { k: "last", label: "Last five", num: true, sm: false, html: function (r) { return fins(r.last); } },
     { k: "kind", label: "Tracks like it", num: true, sm: false, lo: true, sort: function (r) { return r.kind ? -r.kind.avg : null; }, html: function (r) { return r.kind ? D.fixed(r.kind.avg, 1) + ' <span class="dim">(' + r.kind.n + ")</span>" : '<span class="dim">—</span>'; } },
     { k: "here", label: "Here", num: true, sm: false, lo: true, sort: function (r) { return r.here ? -r.here.avg : null; }, html: function (r) { return r.here ? D.fixed(r.here.avg, 1) + ' <span class="dim">(' + r.here.n + ")</span>" : '<span class="dim">—</span>'; } }
   ];

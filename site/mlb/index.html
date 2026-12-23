@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MLB Weather Today — Every Ballpark, Game by Game | DFSRADAR</title>
-<meta name="description" content="Today&#x27;s MLB weather at every ballpark: temperature, wind relative to the field, rain chance and the hours around first pitch — plus what weather like this has meant at each park.">
+<meta name="description" content="Today&#x27;s MLB weather at every ballpark: temperature, wind relative to the field, rain chance and the hours around first pitch, plus what that weather is worth in home runs.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://dfsradar.com/mlb/">
 <meta name="theme-color" content="#2E3240">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DFSRADAR">
 <meta property="og:title" content="MLB Weather Today — Every Ballpark, Game by Game | DFSRADAR">
-<meta property="og:description" content="Today&#x27;s MLB weather at every ballpark: temperature, wind relative to the field, rain chance and the hours around first pitch — plus what weather like this has meant at each park.">
+<meta property="og:description" content="Today&#x27;s MLB weather at every ballpark: temperature, wind relative to the field, rain chance and the hours around first pitch, plus what that weather is worth in home runs.">
 <meta property="og:url" content="https://dfsradar.com/mlb/">
 <meta property="og:image" content="https://dfsradar.com/og-card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -28,6 +28,7 @@
 <script src="../assets/dr.js?v=a7b89034" defer></script>
 <script src="../assets/feeds.js?v=a7b89034" defer></script>
 <script src="../assets/mlb.js?v=a7b89034" defer></script>
+<script src="../assets/props.js?v=a7b89034" defer></script>
 </head>
 <body>
 <header id="dr-top" class="dr-top"></header>
@@ -43,13 +44,13 @@
 
   <section class="sec" id="watch-sec" hidden>
     <div class="sec__h"><div><h2 class="sec__title">Weather watch</h2>
-      <p class="sec__sub">The games where the forecast actually matters today — tap one to jump to it.</p></div></div>
+      <p class="sec__sub">The games where the forecast matters today. Tap one to jump to it.</p></div></div>
     <div class="watch" id="watch"></div>
   </section>
 
   <section class="sec" id="slate-sec">
     <div class="sec__h"><div><h2 class="sec__title">Every game</h2>
-      <p class="sec__sub">Conditions at first pitch, the hours around it, and what weather like this has meant at that park.</p></div></div>
+      <p class="sec__sub">Conditions at first pitch, the hours around it, and what that weather is worth in home runs.</p></div></div>
     <div class="toolbar">
       <div class="seg-scroll"><div class="seg" id="filters" role="group" aria-label="Filter games"></div></div>
       <span class="grow"></span>
@@ -72,7 +73,7 @@
     <div class="wrap" style="padding:0">
       <div class="sec__h"><div><div class="ph__eyebrow" style="margin-bottom:8px">Weather → props</div>
         <h2 class="sec__title">Turn today's weather into props</h2>
-        <p class="sec__sub">Every home run and strikeout prop on the slate, our number against the books' number — with the weather, park, umpire and matchup already built in.</p></div>
+        <p class="sec__sub">Every hitter's home run chance beside the books' price, with the weather, the park and the pitcher he faces already in it.</p></div>
         <a class="btn btn--cyan" href="../props/mlb/">Open MLB props</a></div>
       <div class="grid g2" id="props-cards"></div>
     </div>
@@ -82,13 +83,14 @@
     <details class="more">
       <summary>How to read this page</summary>
       <div class="in">
-        <p><b>The four numbers</b> on each card are the forecast at first pitch: temperature, wind (with a diagram of the field — the arrow shows where the wind is blowing), rain chance, and how home runs have run at that park in games played in weather like today's, against the park's own normal.</p>
-        <p><b>Similar weather</b> means games at the same park within a few degrees and a few mph of today's forecast, since 2015. Every number shows how many games it's built on — small samples are shown, but treat them as small.</p>
-        <p><b>Wind-sensitive parks</b> are the ones where wind has measurably moved home runs over the years. At a wind-shielded park, the same breeze matters less.</p>
-        <p>Forecasts refresh through the day — morning, late morning, midday and before the night games. A roof-closed game is weather-neutral no matter what's happening outside.</p>
+        <p><b>The four numbers</b> on each card are the forecast at first pitch: temperature, wind (the arrow on the little field shows where it is blowing), rain chance, and what that weather is worth in home runs against the park's own usual weather.</p>
+        <p><b>Where the home run number comes from.</b> Every open-air game since 2015, fitted all at once. Heat is worth the same everywhere, about 8% more home runs for each 10 degrees. Wind blowing out is worth more at some parks than others: a lot at Wrigley Field, next to nothing at a few. Rain, humidity and pressure didn't add anything we could measure.</p>
+        <p><b>Why not the average of similar games?</b> We used to show that. Replayed season by season, a dozen or two similar games at one park said home runs would run 31% high and they ran 8% high. The fitted number said 11% and got 12%. The similar games are still listed in each game's full view, as history.</p>
+        <p>Forecasts refresh through the day: morning, late morning, midday and before the night games. All times are Eastern. With the roof closed the weather stays out, whatever is happening outside.</p>
       </div>
     </details>
   </section>
+  <!--words-->
 </main>
 <footer id="dr-foot" class="dr-foot"></footer>
 
@@ -107,12 +109,15 @@ document.addEventListener("DOMContentLoaded", function () {
     var g = d.games, open = g.filter(function (x) { return !x.dome; });
     var parts = [];
     parts.push(D.plural(g.length, "game") + " on the slate.");
-    var seen = {}, windy = open.filter(function (x) { var k = FM.windKind(x); return (k === "out" || k === "in") && x.wind >= 10; })
-      .sort(function (a, b) { return b.wind - a.wind; })
-      .filter(function (x) { var p = FM.park(x); if (seen[p]) return false; seen[p] = 1; return true; }).slice(0, 2);
-    if (windy.length) parts.push("Wind is the story at " + windy.map(function (x) { return FM.park(x) + " (" + x.wind + " mph " + FM.wind(x.windLabel) + ")"; }).join(" and ") + ".");
+    var by = open.filter(function (x) { return Math.abs(x.hr || 0) >= 10; }).sort(function (a, b) { return Math.abs(b.hr) - Math.abs(a.hr); }), seen = {};
+    by = by.filter(function (x) { var p = FM.park(x); if (seen[p]) return false; seen[p] = 1; return true; });
+    var say = function (l) { return l.slice(0, 2).map(function (x) { return FM.park(x) + " (" + D.signed(x.hr, 0, "%") + ")"; }).join(" and "); };
+    var up = by.filter(function (x) { return x.hr > 0; }), dn = by.filter(function (x) { return x.hr < 0; });
+    if (up.length) parts.push("The best home run weather is at " + say(up) + ".");
+    if (dn.length) parts.push((up.length ? "The worst is at " : "The weather holds the ball in at ") + say(dn) + ".");
+    if (!by.length && open.length) parts.push("Nothing in the forecast moves home runs by 10% either way.");
     var wet = open.filter(function (x) { return x.delay && FM.delay[x.delay.level]; });
-    parts.push(wet.length ? D.plural(wet.length, "game") + " with rain in the forecast around first pitch." : "No rain threats worth a delay.");
+    parts.push(wet.length ? D.plural(wet.length, "game") + " with rain in the forecast around first pitch." : "No rain worth a delay.");
     if (open.length > 1) {
       var t = open.filter(function (x) { return D.isNum(x.temp); }).sort(function (a, b) { return a.temp - b.temp; });
       if (t.length > 1) parts.push("Temperatures run from " + t[0].temp + "° at " + FM.park(t[0]) + " to " + t[t.length - 1].temp + "° at " + FM.park(t[t.length - 1]) + ".");
@@ -175,27 +180,9 @@ document.addEventListener("DOMContentLoaded", function () {
     var picks = FM.picks(pd);
     var top = picks[0];
     S.freeKey = top.player + "|" + top.game;
-    var cards = [pickCard(top, true)];
-    cards.push(S.member && picks[1] ? pickCard(picks[1], false) : lockedCard(picks.length - 1));
-    document.getElementById("props-cards").innerHTML = cards.join("");
-  }
-  function pickCard(p, free) {
-    return '<div class="pc' + (free ? " pc--free" : "") + '"><div class="pc__top"><span class="pc__sport">MLB · home run' + (free ? "" : " · #" + p.rank) + "</span>" +
-      (free ? '<span class="chip chip--free">FREE PICK</span>' : '<span class="chip chip--pro">PRO</span>') + "</div>" +
-      '<div class="pc__who">' + esc(p.player) + "<small>" + esc(p.team) + " · " + esc(p.game) + " · " + esc(p.why) + "</small></div>" +
-      '<div class="pc__nums"><div><div class="v cyan">' + p.oursTxt + '</div><div class="l">Our chance</div></div>' +
-      "<div><div class=\"v\">" + p.priceTxt + '</div><div class="l">Books\' price</div></div>' +
-      '<div><div class="v ' + (p.edge >= 2 ? "good" : p.edge <= -2 ? "bad" : "") + '">' + (D.isNum(p.edge) ? D.signed(p.edge, 1) : "—") + '</div><div class="l">Edge (pts)</div></div></div>' +
-      '<div class="chips">' + p.factors.map(function (f) { return '<span class="chip chip--sm">' + esc(f.label) + " " + esc(f.txt) + "</span>"; }).join("") + "</div>" +
-      '<div class="pc__cta"><span class="small dim">Books: ' + (D.isNum(p.implied) ? D.pct(p.implied) + " implied" : "no price yet") + "</span>" +
-      '<a href="../props/mlb/">Full board →</a></div></div>';
-  }
-  function lockedCard(n) {
-    return '<div class="pc pc--locked"><div class="pc__top"><span class="pc__sport">MLB · ' + D.plural(n, "more target") + '</span><span class="chip chip--pro">PRO</span></div>' +
-      '<div class="pc__who">Hidden Player<small>Team · Game · Batting 3rd vs someone</small></div>' +
-      '<div class="pc__nums"><div><div class="v">24.1%</div><div class="l">Our chance</div></div><div><div class="v">+320</div><div class="l">Books\' price</div></div><div><div class="v">+3.1</div><div class="l">Edge</div></div></div>' +
-      '<div class="pc__cta" style="filter:none;opacity:1"><span class="small muted">Every HR and K prop, ranked — $15/mo.</span>' +
-      '<a class="btn btn--sm btn--pro pay-cta" href="../pro/">Get PRO</a></div></div>';
+    document.getElementById("props-cards").innerHTML = P.mlbCard(top, { why: true, href: "../props/mlb/" }) +
+      (S.member && picks[1] ? P.mlbCard(picks[1], { why: true, pro: true, href: "../props/mlb/" })
+        : P.lockedCard("MLB · " + D.plural(picks.length - 1, "more target"), picks.length - 1, "Every hitter's home run chance and every starter's strikeout projection, beside the books' prices."));
   }
 
   function openGame(id, push) {

@@ -124,7 +124,7 @@
     "☀": "sun", "🌤": "partly", "⛅": "partly", "🌥": "cloud", "☁": "cloud", "🌦": "rain", "🌧": "rain", "⛈": "storm",
     "🌩": "storm", "🌨": "snow", "❄": "snow", "🌫": "fog", "🌙": "moon", "🏟": "roof", "🌬": "wind", "💧": "drop",
     "🔥": "up", "💣": "up", "🚀": "up", "💥": "up", "📈": "up", "📉": "down", "🧊": "down", "🥶": "cold",
-    "🎯": "target", "👀": "eye", "🛑": "stop", "📊": "chart", "⚠": "warn"
+    "🎯": "target", "👀": "eye", "⚖": "eye", "🛑": "stop", "📊": "chart", "⚠": "warn"
   };
   function wx(k, size) {
     var s = size || "1em";
@@ -278,7 +278,7 @@
         var off = !s.season.on;
         return (off && i && SPORTS[i - 1].season.on ? '<span class="sep" aria-hidden="true"></span>' : "") +
           '<a href="' + u(isW ? s.weather : s.props) + '"' + (o.sport === s.k ? ' aria-current="page"' : "") +
-          (off ? ' style="opacity:.6" title="Off-season — back ' + s.season.back + '"' : "") + ">" + s.name + "</a>";
+          (off ? ' style="opacity:.78" title="Off-season, back ' + s.season.back + '"' : "") + ">" + s.name + "</a>";
       }).join("");
     return '<nav class="wrap dr-sub__in" aria-label="' + (isW ? "Weather by sport" : "Props by sport") + '"><span class="lab">' + (isW ? "Weather" : "Props") + "</span>" + links + "</nav>";
   }
@@ -390,15 +390,13 @@
 
   /* Blurred stand-in rows: shape only, never the real names. */
   var FAKE = ["A. Placeholder", "J. Hidden", "M. Locked", "R. Private", "T. Members", "K. Subscriber", "D. Onlyfor", "S. Propro"];
-  function fakeRows(n, cols) {
-    var out = "";
+  function fakeRows(n, cols) {              // cols: the board's own columns, so the blurred rows line up under them
+    var name = cols.map(function (c) { return c.label; }).indexOf("#") === 0 ? 1 : 0, out = "";
     for (var i = 0; i < n; i++) {
-      out += '<tr class="lock-row" aria-hidden="true">';
-      for (var c = 0; c < cols; c++) {
-        out += "<td" + (c > 1 ? ' class="num"' : "") + '><span class="lock-fake">' +
-          (c === 0 ? (i + 2) : c === 1 ? FAKE[i % FAKE.length] : c === 2 ? "22.4%" : "+310") + "</span></td>";
-      }
-      out += "</tr>";
+      out += '<tr class="lock-row" aria-hidden="true">' + cols.map(function (c, k) {
+        var cls = ((c.num ? "num" : "") + (c.sm === false ? " hide-sm" : "")).trim();
+        return "<td" + (cls ? ' class="' + cls + '"' : "") + '><span class="lock-fake">' + (k === name ? FAKE[i % FAKE.length] : k < name ? i + 2 : k === name + 1 ? "22.4%" : "+310") + "</span></td>";
+      }).join("") + "</tr>";
     }
     return out;
   }

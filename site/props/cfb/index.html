@@ -133,22 +133,22 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!w || !w.bands) { el.innerHTML = '<div class="empty card"><p>The wind study isn\'t loaded.</p></div>'; return; }
     document.getElementById("ct-wind").textContent = (w.games || []).length;
     var mets = w.metrics || [];
-    var head = "<tr><th>Wind at kickoff</th><th class=\"num\">Games</th>" + mets.map(function (m) { return '<th class="num">' + esc(F.cap(String(m.label).toLowerCase())) + "</th>"; }).join("") + "</tr>";
+    var head = "<tr><th>Wind at kickoff</th><th class=\"num hide-sm\">Games</th>" + mets.map(function (m, i) { return '<th class="num' + (i > 2 ? " hide-sm" : "") + '">' + esc(F.cap(String(m.label).toLowerCase())) + "</th>"; }).join("") + "</tr>";
     var body = w.bands.map(function (b) {
-      return '<tr><td class="who">' + esc(b.name) + "<small>" + esc(b.lo + (b.hi == null ? "+ mph" : "–" + b.hi + " mph")) + " · " + esc(b.note || "") + '</small></td><td class="num">' + b.n.toLocaleString() + "</td>" +
-        mets.map(function (m) {
-          var x = b.m && b.m[m.k]; if (!x) return '<td class="num">—</td>';
-          return '<td class="num"><span class="' + (x.sig ? (x.pct > 0 ? "good" : "cool") : "dim") + '">' + D.signed(x.pct, 1, "%") + "</span>" + (x.sig ? " ●" : "") + "</td>";
+      return '<tr><td class="who">' + esc(b.name) + "<small>" + esc(b.lo + (b.hi == null ? "+ mph" : "–" + b.hi + " mph")) + " · " + esc(b.note || "") + '</small></td><td class="num hide-sm">' + b.n.toLocaleString() + "</td>" +
+        mets.map(function (m, i) {
+          var x = b.m && b.m[m.k], sm = i > 2 ? " hide-sm" : ""; if (!x) return '<td class="num' + sm + '">—</td>';
+          return '<td class="num' + sm + '"><span class="' + (x.sig ? (x.pct > 0 ? "good" : "cool") : "dim") + '">' + D.signed(x.pct, 1, "%") + "</span>" + (x.sig ? " ●" : "") + "</td>";
         }).join("") + "</tr>";
     }).join("");
-    var content = '<div class="tbl-wrap"><table class="tbl"><thead>' + head + "</thead><tbody>" + body + '</tbody></table><div class="tbl-foot">● = statistically significant (|z| ≥ ' + (w.sigZ || 2) + ") · " +
+    var content = '<div class="tbl-wrap"><table class="tbl"><thead>' + head + "</thead><tbody>" + body + '</tbody></table><div class="tbl-foot">● = more than chance would give · ' +
       (w.nGames || 0).toLocaleString() + " games at " + (w.nVenues || 0) + " stadiums, " + esc((w.seasons || []).join("–")) + ". Versus the all-games average.</div></div>" +
-      (w.venueTest && w.venueTest.indistinguishable ? '<p class="small dim mt12">We tested whether some stadiums are "windier" than others after the forecast: shuffled 400 times, the real stadium spread (' + w.venueTest.realSd + ") is indistinguishable from chance (" + w.venueTest.shuffledSd95 + " at the 95th percentile) — so the forecast wind is what matters, not the venue's reputation.</p>" : "");
-    if (!S.member) { el.innerHTML = '<div class="tbl-wrap">' + D.lockbar({ title: "The college wind study — unlock with PRO", sub: "What each band of wind has done to scoring, passing, rushing and completion rate across " + (w.nGames || 0).toLocaleString() + " games — and this week's games sorted into those bands." }) + "</div>"; document.getElementById("b-wind-games").innerHTML = ""; return; }
+      (w.venueTest && w.venueTest.indistinguishable ? '<p class="small dim mt12">We tested whether some stadiums are "windier" than others after the forecast: shuffled 400 times, the real stadium spread (' + w.venueTest.realSd + ") is indistinguishable from chance (" + w.venueTest.shuffledSd95 + " at the 95th percentile), so the forecast wind is what matters, not the venue's reputation.</p>" : "");
+    if (!S.member) { el.innerHTML = '<div class="tbl-wrap">' + D.lockbar({ title: "The college wind study, unlocked with PRO", sub: "What each band of wind has done to scoring, passing, rushing and completion rate across " + (w.nGames || 0).toLocaleString() + " games, and this week's games sorted into those bands." }) + "</div>"; document.getElementById("b-wind-games").innerHTML = ""; return; }
     el.innerHTML = content;
     var gs = (w.games || []).slice().sort(function (a, b) { return (b.wind || 0) - (a.wind || 0); }).slice(0, 30);
-    document.getElementById("b-wind-games").innerHTML = '<div class="label" style="margin-bottom:12px">' + (w.label ? esc(w.label) : "This week") + ' by wind band</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Game</th><th class="num">Wind</th><th class="num">Band</th><th class="num">Kickoff</th></tr></thead><tbody>' +
-      gs.map(function (g) { return '<tr><td class="who">' + esc(F.pairing(g)) + "<small>" + esc((g.bowl ? g.bowl + " · " : "") + (g.stadium || "")) + '</small></td><td class="num"><b>' + g.wind + '</b> mph</td><td class="num">' + esc(g.band || "") + '</td><td class="num">' + esc(g.day + " " + g.time) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    document.getElementById("b-wind-games").innerHTML = '<div class="label" style="margin-bottom:12px">' + (w.label ? esc(w.label) : "This week") + ' by wind band</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Game</th><th class="num">Wind</th><th class="num">Band</th><th class="num hide-sm">Kickoff</th></tr></thead><tbody>' +
+      gs.map(function (g) { return '<tr><td class="who">' + esc(F.pairing(g)) + "<small>" + esc((g.bowl ? g.bowl + " · " : "") + (g.stadium || "")) + '</small></td><td class="num"><b>' + g.wind + '</b> mph</td><td class="num">' + esc(g.band || "") + '</td><td class="num hide-sm">' + esc(g.day + " " + g.time) + "</td></tr>"; }).join("") + "</tbody></table></div>";
   }
 
   function renderBt() {

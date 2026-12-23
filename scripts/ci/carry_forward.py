@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Carry forward the live copies of the MLB files daily.yml builds but never commits.
 
-    python scripts/ci/carry_forward.py             # all six, overwrite  (publish.yml)
+    python scripts/ci/carry_forward.py             # all four, overwrite (publish.yml)
     python scripts/ci/carry_forward.py --missing   # only files this run lacks (daily.yml)
 
-daily.yml writes site/data.json, site/accuracy.json, site/teaser.json and
-site/pro/{data,record,umps}.json and deploys them without committing them (they
-are gitignored or untracked). Any deploy that did not build them -- publish.yml,
-or a daily run in which grading/umps/PRO failed -- would otherwise publish a
-site WITHOUT them: 404s on the MLB pages.
+daily.yml writes site/data.json, site/accuracy.json and site/pro/{data,record}.json
+and deploys them without committing them (they are gitignored or untracked). Any
+deploy that did not build them -- publish.yml, or a daily run in which grading or
+the PRO card failed -- would otherwise publish a site WITHOUT them: 404s on the
+MLB pages.
 
 Each file is fetched from <LIVE_SITE>/<path>?v=<unique> (the query string makes
 the Pages CDN go back to origin) and must be HTTP 200, parse as a JSON object
@@ -27,10 +27,8 @@ SITE = os.path.join(ROOT, "site")
 FILES = {                       # site-relative path -> top-level key it must have
     "data.json": "games",
     "accuracy.json": "days",
-    "teaser.json": "counts",
     "pro/data.json": "targets",
     "pro/record.json": "summary",
-    "pro/umps.json": "umps",
 }
 
 

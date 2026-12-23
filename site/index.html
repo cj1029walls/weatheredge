@@ -76,12 +76,13 @@
       <div class="grid g2" style="align-items:center">
         <div><div class="ph__eyebrow" style="margin-bottom:8px;color:var(--pro2)">DFSRADAR PRO</div>
           <h2 class="sec__title" style="font-size:clamp(24px,3vw,32px)">The whole board, every sport</h2>
-          <p class="muted mt12" style="max-width:52ch">Every priced prop with our number beside it, the research behind each board, and the full record — for MLB, NFL, college football, golf and NASCAR.</p>
+          <p class="muted mt12" style="max-width:52ch">Every call with our number beside the books', how each number tested, and the full record: NFL, college football, golf, NASCAR and MLB.</p>
           <div class="row row--wrap mt24"><a class="btn btn--pro pay-cta" href="pro/">Get PRO — $15/mo</a><a class="btn btn--ghost" href="record/">See the record first</a></div></div>
         <div class="stats" id="rec-stats" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
       </div>
     </div>
   </section>
+  <!--words-->
 </main>
 <footer id="dr-foot" class="dr-foot"></footer>
 
@@ -140,7 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var watch = [];
     document.getElementById("now").innerHTML = ORDER.map(function (k) {
       var st = H.status(k, all[k]); watch = watch.concat(st.watch);
-      return '<a class="card card--pad" href="' + st.href + '" style="display:flex;flex-direction:column;gap:8px;padding:18px' + (st.off ? ";opacity:.72" : "") + '"><span class="label" style="color:var(--cyan2)">' + D.sport(k).name + "</span>" +
+      return '<a class="card card--pad" href="' + st.href + '" style="display:flex;flex-direction:column;gap:8px;padding:18px' + (st.off ? ";background:none;box-shadow:none" : "") + '"><span class="label" style="color:var(--cyan2)">' + D.sport(k).name + "</span>" +
         '<span style="font:700 16.5px/1.3 var(--display)">' + esc(st.head) + '</span><span class="small dim">' + esc(st.sub) + "</span>" +
         (function () {
           var a = st.fresh && window.RadarFresh ? RadarFresh.assess(st.fresh) : null;

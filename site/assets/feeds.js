@@ -141,48 +141,34 @@
 
   function parkName(g) { return String(g.park || "").split("·")[0].trim(); }
 
-  /* One watch item per game: its most severe reason leads, the rest ride along. */
+  /* Worth watching: rain, and any game where the feed's own tested number
+     (scripts/effects.py) says the weather moves home runs. One item per game. */
+  function mlbSky(g) { return g.temp + "° at first pitch, " + (windKind(g) === "calm" ? "light wind" : g.wind + " mph " + mlbWind(g.windLabel)); }
   function mlbWatch(d) {
     var out = [];
-    if (!d || !d.games) return out;
-    d.games.forEach(function (g) {
+    (d && d.games || []).forEach(function (g) {
       if (g.dome) return;
-      var game = g.away + " @ " + g.home, pk = parkName(g), R = [];
-      var dl = g.delay && DELAY[g.delay.level];
+      var game = g.away + " @ " + g.home, R = [], dl = g.delay && DELAY[g.delay.level], v = isNum(g.hr) ? g.hr : 0, up = v > 0, k = windKind(g);
       if (dl) R.push({ sev: g.delay.level === "watch" ? 3 : 4, icon: D.wx("rain"), tone: dl[1], title: dl[0],
-        sub: "Rain chance peaks near " + (g.delay.pct != null ? g.delay.pct : g.rain) + "% during the game window at " + pk + ".", short: dl[0].toLowerCase() });
-      var k = windKind(g);
-      if ((k === "out" || k === "in") && g.wind >= 10) {
-        var fx = g.windFx && /HIGH|EXTREME/.test(g.windFx.rating) ? " " + pk + " is one of the parks where wind matters most." : "";
-        R.push({ sev: g.wind >= 15 ? 3 : 2, icon: D.wx("wind"), tone: k === "out" ? "good" : "cool", title: g.wind + " mph, " + mlbWind(g.windLabel),
-          sub: (k === "out" ? "Carries fly balls toward the seats." : "Knocks fly balls down.") + fx, short: g.wind + " mph " + mlbWind(g.windLabel) });
-      } else if (k === "cross" && g.wind >= 18) {
-        R.push({ sev: 1, icon: D.wx("wind"), tone: "", title: g.wind + " mph crosswind", sub: "Blowing " + mlbWind(g.windLabel) + " at " + pk + ".", short: g.wind + " mph crosswind" });
-      }
-      if (isNum(g.temp) && g.temp >= 88) R.push({ sev: 2, icon: D.wx("hot"), tone: "good", title: "Hot one: " + g.temp + "°", sub: "Warm air lets the ball travel.", short: g.temp + "° heat" });
-      if (isNum(g.temp) && g.temp <= 50) R.push({ sev: 2, icon: D.wx("cold"), tone: "cool", title: "Cold one: " + g.temp + "°", sub: "Dense, cold air holds fly balls in.", short: g.temp + "° cold" });
-      if (isNum(g.hr) && (g.sample || 0) >= 10 && Math.abs(g.hr) >= 20) {
-        var up = g.hr > 0;
-        R.push({ sev: 1, icon: D.wx(up ? "up" : "down"), tone: up ? "good" : "cool", title: (up ? "Home-run weather: " : "Home-run drag: ") + D.signed(g.hr, 0, "%"),
-          sub: "Across " + g.sample + " past games at " + pk + " in weather like this, vs the park's normal.", short: "HR " + D.signed(g.hr, 0, "%") + " in similar weather" });
+        sub: "Rain chance peaks near " + (g.delay.pct != null ? g.delay.pct : g.rain) + "% during the game window at " + parkName(g) + ".", short: dl[0].toLowerCase() });
+      if (Math.abs(v) >= 10) {
+        var blow = (up ? k === "out" : k === "in") && g.wind >= 8, usual = (g.parkFx || {}).temp;
+        R.push({ sev: Math.abs(v) >= 25 ? 4 : Math.abs(v) >= 15 ? 3 : 2, icon: D.wx(blow ? "wind" : up ? "hot" : isNum(usual) && g.temp <= usual - 6 ? "cold" : "wind"), tone: up ? "good" : "cool",
+          title: "Home runs " + D.signed(v, 0, "%"), sub: mlbSky(g) + (isNum(g.runs) && Math.abs(g.runs) >= 2 ? ". Runs " + D.signed(g.runs, 0, "%") + " too" : "") + ", against this park's usual weather.", short: "home runs " + D.signed(v, 0, "%") });
       }
       if (!R.length) return;
       R.sort(function (a, b) { return b.sev - a.sev; });
-      var top = R[0];
-      out.push({ sport: "mlb", id: g.id, game: game, when: g.time, sev: top.sev + R.length * 0.1, icon: top.icon, tone: top.tone,
-        title: top.title, sub: top.sub, also: R.slice(1).map(function (r) { return r.short; }) });
+      out.push({ sport: "mlb", id: g.id, game: game, when: g.time, sev: R[0].sev + Math.abs(v) / 100, icon: R[0].icon, tone: R[0].tone, title: R[0].title, sub: R[0].sub, also: R.slice(1).map(function (r) { return r.short; }) });
     });
-    out.sort(function (a, b) { return b.sev - a.sev; });
-    return out;
+    return out.sort(function (a, b) { return b.sev - a.sev; });
   }
 
-  /* HR factor multipliers -> readable chips */
+  /* what moves a hitter's chance tonight -> readable chips */
+  var FACTORS = [["bat", "His power"], ["sp", "Matchup"], ["park", "Park"], ["wx", "Weather"]];
   function mlbFactors(f) {
-    if (!f) return [];
-    var L = { bat: "Hitter power", wx: "Weather", ump: "Umpire", sp: "Opposing SP", bvp: "Vs this SP" };
-    return ["bat", "wx", "sp", "ump"].filter(function (k) { return isNum(f[k]); }).map(function (k) {
-      var pctv = Math.round((f[k] - 1) * 100);
-      return { k: k, label: L[k], v: f[k], pct: pctv, txt: k === "bat" ? f[k].toFixed(2) + "× lg rate" : D.signed(pctv, 0, "%") };
+    return !f ? [] : FACTORS.filter(function (x) { return isNum(f[x[0]]); }).map(function (x) {
+      var v = f[x[0]], pctv = Math.round((v - 1) * 100);
+      return { k: x[0], label: x[1], v: v, pct: pctv, txt: x[0] === "bat" ? v.toFixed(1) + "× the league" : pctv ? D.signed(pctv, 0, "%") : "neutral" };
     });
   }
 
@@ -194,7 +180,7 @@
       price: t.price, books: t.books, implied: t.implied, fair: t.fair, edge: t.edge, value: !!t.value,
       priceTxt: D.odds(t.price), impliedTxt: isNum(t.implied) ? D.pct(t.implied) : "—",
       edgeTxt: isNum(t.edge) ? D.signed(t.edge, 1, " pts") : "—",
-      why: "Batting " + (t.order ? "#" + t.order : "TBD") + " vs " + (t.sp || "TBD") + " · " + (t.seasons || ""),
+      why: (t.order ? "Batting " + D.ordinal(t.order) + ", " : "") + "vs " + (t.sp || "a starter to be named"), line: t.hits || t.seasons || "",
       factors: mlbFactors(t.f), raw: t
     };
   }
@@ -204,11 +190,7 @@
   }
   function mlbRecord(rec) {
     var s = rec && rec.summary;
-    if (!s) return null;
-    return {
-      top1: s.top1, value: s.value, kleans: s.kleans, nights: s.nights, graded: s.graded, cal: s.cal, gameProj: s.gameProj,
-      headline: s.value && s.value.n ? D.signed(s.value.units, 2, "u") + " on value flags" : null
-    };
+    return !s ? null : { top1: s.top1, value: s.value, kleans: s.kleans, nights: s.nights, graded: s.graded, cal: s.cal, model: s.model && s.model.nights ? s.model : null };
   }
 
 
@@ -360,7 +342,7 @@
 
   window.F = {
     mlb: {
-      url: "/data.json", proUrl: "/pro/data.json", recUrl: "/pro/record.json", teaserUrl: "/teaser.json",
+      url: "/data.json", proUrl: "/pro/data.json", recUrl: "/pro/record.json",
       name: mlbName, city: mlbCity, park: parkName, wind: mlbWind, windKind: windKind, started: mlbStarted, delay: DELAY,
       watch: mlbWatch, picks: mlbPicks, hrPick: mlbHrPick, factors: mlbFactors, record: mlbRecord
     },

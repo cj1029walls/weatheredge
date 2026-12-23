@@ -15,7 +15,7 @@
   --line:#454E61; --line2:rgba(255,255,255,.075); --line3:#57627A;
   --text:#EFF1F7; --muted:#C7CEDC; --dim:#A9B2C5; --faint:#9EA7BB;
   --cyan:#22d3ee; --cyan2:#67e8f9; --cyan-bg:rgba(34,211,238,.11); --cyan-line:rgba(34,211,238,.42); --on-cyan:#06232a;
-  --pro:#F08A3C; --pro2:#FFA05A; --pro-bg:rgba(255,160,90,.13); --pro-line:rgba(240,138,60,.5); --on-pro:#1B1206;
+  --pro:#F08A3C; --pro2:#FFA868; --pro-bg:rgba(255,160,90,.13); --pro-line:rgba(240,138,60,.5); --on-pro:#1B1206;
   --good:#22c55e; --good2:#4ade80; --good-bg:rgba(34,197,94,.13);
   --bad:#f87171; --bad2:#fca5a5; --bad-bg:rgba(248,113,113,.13);
   --warn:#fbbf24; --warn2:#fcd34d; --warn-bg:rgba(251,191,36,.12);
@@ -224,9 +224,11 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 .tbl tr.is-open{background:rgba(34,211,238,.05)}
 .tbl .who{font-weight:600;color:var(--text);white-space:nowrap}
 .tbl .who small{display:block;font-weight:400;font-size:12.5px;color:var(--dim);margin-top:2px}
+@media (max-width:1000px){.tbl .who{min-width:170px}.tbl .who small{white-space:normal}}
 .tbl .rk{width:40px;color:var(--dim);font-variant-numeric:tabular-nums}
 .tbl .x td{background:var(--panel3);padding:18px 18px 20px;border-top:0}
 .tbl button.row-btn{background:none;border:0;padding:0;cursor:pointer;text-align:left;color:inherit;font:inherit}
+.tbl tr:has(.row-btn:focus-visible){outline:2px solid var(--cyan);outline-offset:-2px}
 .tbl .sortable{cursor:pointer;user-select:none}
 .tbl .sortable:hover{color:var(--text)}
 .tbl .sortable[aria-sort="descending"]::after{content:" ↓";color:var(--cyan2)}
@@ -391,6 +393,11 @@ body.no-scroll{overflow:hidden}
 /* said against did, one band per row */
 .cal__r{display:grid;grid-template-columns:72px 1fr 150px 56px;gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--line2);font-size:13.5px}
 .cal__r:first-child{border-top:0}
+.words ul{list-style:none;margin:0;padding:0}
+.words li{padding:9px 0;border-top:1px solid var(--line2);font-size:14.5px;line-height:1.55}
+.calrow{display:grid;grid-template-columns:110px 1fr 160px;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line2)}
+.calrow:first-of-type{border-top:0}
+@media (max-width:640px){.calrow{grid-template-columns:78px 1fr;gap:8px 12px}.calrow > :last-child{grid-column:2}}
 .cal .meter{position:relative;height:14px;border-radius:5px}
 .cal .meter i{position:absolute;left:0;bottom:0;height:6px;border-radius:5px}
 .cal .meter i.said{top:0;bottom:auto;background:var(--dim)}
@@ -474,7 +481,8 @@ details.more > .in p + p{margin-top:10px}
 }
 
 /* phone tables: let the name column wrap instead of pushing numbers off-screen */
-@media (max-width:640px){.tbl .who{white-space:normal;min-width:132px}.tbl td,.tbl th{padding-left:9px;padding-right:9px}}
+@media (max-width:640px){.tbl .who{white-space:normal;min-width:132px}.tbl td,.tbl th{padding-left:7px;padding-right:7px}.tbl td:first-child,.tbl th:first-child{padding-left:9px}.tbl td:last-child,.tbl th:last-child{padding-right:9px}}
+@media (max-width:350px){.tbl .who{min-width:104px}.tbl td,.tbl th{padding-left:6px;padding-right:6px}}
 
 main > .band:last-child{margin-bottom:-72px}
 /* inside the page column a band is a panel, not a stripe cut off at both ends */

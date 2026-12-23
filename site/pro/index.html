@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>DFSRADAR PRO — Every Prop, Every Board, Every Sport · $15/mo</title>
-<meta name="description" content="DFSRADAR PRO opens every prop on every board — MLB, NFL, college football, golf and NASCAR — with our number beside the books&#x27; and the research behind it. $15/mo, cancel anytime.">
+<meta name="description" content="DFSRADAR PRO opens every call on every board: NFL, college football, golf, NASCAR and MLB, with our number beside the books&#x27; and the test behind it. $15/mo, cancel anytime.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://dfsradar.com/pro/">
 <meta name="theme-color" content="#2E3240">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DFSRADAR">
 <meta property="og:title" content="DFSRADAR PRO — Every Prop, Every Board, Every Sport · $15/mo">
-<meta property="og:description" content="DFSRADAR PRO opens every prop on every board — MLB, NFL, college football, golf and NASCAR — with our number beside the books&#x27; and the research behind it. $15/mo, cancel anytime.">
+<meta property="og:description" content="DFSRADAR PRO opens every call on every board: NFL, college football, golf, NASCAR and MLB, with our number beside the books&#x27; and the test behind it. $15/mo, cancel anytime.">
 <meta property="og:url" content="https://dfsradar.com/pro/">
 <meta property="og:image" content="https://dfsradar.com/og-pro.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -35,8 +35,8 @@
 <main class="wrap">
   <section class="ph" id="member-view" hidden>
     <div class="ph__eyebrow" style="color:var(--pro2)">DFSRADAR PRO · active</div>
-    <h1 class="ph__title">Your desks</h1>
-    <p class="ph__lede" id="member-line">Every board is open. Here's where to start today.</p>
+    <h1 class="ph__title">On your boards right now</h1>
+    <p class="ph__lede">Every desk is open. In-season sports come first.</p>
     <div class="grid g5 mt24" id="member-desks"></div>
     <div class="row row--wrap mt24"><button class="btn btn--ghost ms-account" type="button">Manage account &amp; billing</button><button class="btn btn--ghost ms-logout" type="button">Log out</button></div>
   </section>
@@ -45,44 +45,49 @@
     <div class="grid g2" style="align-items:center;gap:40px;padding-top:56px">
       <div>
         <div class="ph__eyebrow" style="color:var(--pro2)">DFSRADAR PRO</div>
-        <h1 style="font-size:clamp(32px,4.6vw,52px);line-height:1.06;letter-spacing:-.03em">Every prop on every board, with our number beside the books'.</h1>
-        <p class="ph__lede">The free side shows you each desk's top pick. PRO opens everything underneath it — every priced prop, the research that built it, and the tools to find your own — across MLB, NFL, college football, golf and NASCAR.</p>
+        <h1 style="font-size:clamp(32px,4.6vw,52px);line-height:1.06;letter-spacing:-.03em">Every call on every board, with our number beside the books'.</h1>
+        <p class="ph__lede">The free side shows you the top of each board. PRO opens everything under it: every call, the number behind it, and how that number did on seasons it hadn't seen.</p>
         <div class="gate-line mt16" data-gate-show="checking"><span class="spin" aria-hidden="true"></span>Checking your membership…</div>
       </div>
       <div class="card card--pad" style="padding:28px;border-color:var(--pro-line);background:linear-gradient(180deg,rgba(240,138,60,.08),rgba(240,138,60,0) 55%),var(--panel)">
         <div class="label" style="color:var(--pro2)">Monthly</div>
         <div class="row mt12" style="align-items:baseline;gap:8px"><span style="font:700 52px/1 var(--display);letter-spacing:-.03em">$15</span><span class="muted">per month</span></div>
         <p class="small dim mt8">Cancel anytime from your account.</p>
-        <div class="stack mt24" style="font-size:14.5px">
-          <div class="row" style="gap:10px"><span class="good">✓</span>Every MLB home run and strikeout prop, ranked</div>
-          <div class="row" style="gap:10px"><span class="good">✓</span>NFL and college weather calls, with our number for every player the forecast touches</div>
-          <div class="row" style="gap:10px"><span class="good">✓</span>The college trench board, weather totals and wind study</div>
-          <div class="row" style="gap:10px"><span class="good">✓</span>Golf and NASCAR targets with the boards behind them</div>
-          <div class="row" style="gap:10px"><span class="good">✓</span>Umpires, game environments, intel and research tabs</div>
+        <div class="stack mt24" style="font-size:14.5px" id="gets">
+          <div class="row" data-k="nfl" style="gap:10px"><span class="good">✓</span><span><b>NFL.</b> Our number for every passer, receiver and kicker the weather touches, and wind totals</span></div>
+          <div class="row" data-k="cfb" style="gap:10px"><span class="good">✓</span><span><b>College football.</b> Weather totals, the trench board and the wind study</span></div>
+          <div class="row" data-k="pga" style="gap:10px"><span class="good">✓</span><span><b>Golf.</b> Every player's chance of a top-20 finish</span></div>
+          <div class="row" data-k="nascar" style="gap:10px"><span class="good">✓</span><span><b>NASCAR.</b> Every driver's top-10 and top-5 chance</span></div>
+          <div class="row" data-k="mlb" style="gap:10px"><span class="good">✓</span><span><b>MLB.</b> Every hitter's home run chance, every night</span></div>
         </div>
         <div id="buy-box" class="mt24"></div>
-        <p class="small dim mt16">Already on <b>DFS Kitchen All-Access</b> ($60/mo)? PRO is included — just <a href="#login" class="ms-login">log in</a>.</p>
+        <p class="small dim mt16">Already on <b>DFS Kitchen All-Access</b> ($60/mo)? PRO is included. Just <a href="#login" class="ms-login">log in</a>.</p>
       </div>
     </div>
   </section>
 
+  <section class="sec" id="live-sec">
+    <div class="sec__h"><div><h2 class="sec__title">On the boards right now</h2><p class="sec__sub">What a member has open today.</p></div></div>
+    <div class="grid g5" id="live"></div>
+  </section>
+
   <section class="sec">
-    <div class="sec__h"><div><h2 class="sec__title">Today's free picks — the top of each board</h2><p class="sec__sub">What the free side sees. PRO sees every row beneath.</p></div><a class="sec__more" href="../props/">All props →</a></div>
+    <div class="sec__h"><div><h2 class="sec__title">Today's free picks</h2><p class="sec__sub">The top of each board, open to everyone. PRO sees every row beneath.</p></div><a class="sec__more" href="../props/">All props →</a></div>
     <div class="grid g3" id="picks"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
   </section>
 
   <section class="sec">
     <div class="sec__h"><div><h2 class="sec__title">What's on each desk</h2></div></div>
     <div class="grid g2" id="desks">
-      <div class="card card--pad card--flat"><div class="label cyan">MLB · daily</div><h3 style="font-size:19px;margin-top:10px">Home runs, strikeouts, game environments</h3><p class="small muted mt8">Every hitter's HR chance against the books' price with the edge, weather, umpire and opposing starter broken out; strikeout projections against every line; expected home runs and our run total for every game; tonight's plate umpires; intel notes.</p></div>
-      <div class="card card--pad card--flat"><div class="label cyan">NFL · weekly</div><h3 style="font-size:19px;margin-top:10px">Our number for the weather</h3><p class="small muted mt8">What this week's wind, rain and snow leave each passer, receiver and kicker, beside the books' line and price. A call where the line still sits above our number, plus game totals in 12+ mph wind. Tested on nine past seasons, and the test is on the page.</p></div>
-      <div class="card card--pad card--flat"><div class="label cyan">College football · weekly</div><h3 style="font-size:19px;margin-top:10px">Weather totals and the trench board</h3><p class="small muted mt8">Game totals called under when the forecast takes 10% or more off scoring, bowls included. In the regular season, team rushing calls from each offensive line against the front it faces, and the wind study behind it all.</p></div>
-      <div class="card card--pad card--flat"><div class="label cyan">Golf &amp; NASCAR · weekly</div><h3 style="font-size:19px;margin-top:10px">A chance for everyone in the field</h3><p class="small muted mt8">Golf: every player's chance of a top-20 finish, with his form and course history. NASCAR: every driver's top-10 and top-5 chance, by track type and track. Both methods are tested on past seasons, and the test is on the page.</p></div>
+      <div class="card card--pad card--flat" data-k="nfl"><div class="label cyan">NFL · weekly</div><h3 style="font-size:19px;margin-top:10px">Our number for the weather</h3><p class="small muted mt8">What this week's wind, rain and snow leave each passer, receiver and kicker, beside the books' line and price. A call where the line still sits above our number, plus game totals in 12+ mph wind. Tested on nine past seasons, and the test is on the page.</p></div>
+      <div class="card card--pad card--flat" data-k="cfb"><div class="label cyan">College football · weekly</div><h3 style="font-size:19px;margin-top:10px">Weather totals and the trench board</h3><p class="small muted mt8">Game totals called under when the forecast takes 10% or more off scoring, bowls included. In the regular season, team rushing calls from each offensive line against the front it faces, and the wind study behind it all.</p></div>
+      <div class="card card--pad card--flat" data-k="pga"><div class="label cyan">Golf &amp; NASCAR · weekly</div><h3 style="font-size:19px;margin-top:10px">A chance for everyone in the field</h3><p class="small muted mt8">Golf: every player's chance of a top-20 finish, with his form and course history. NASCAR: every driver's top-10 and top-5 chance, by track type and track. Both methods are tested on past seasons, and the test is on the page.</p></div>
+      <div class="card card--pad card--flat" data-k="mlb"><div class="label cyan">MLB · daily</div><h3 style="font-size:19px;margin-top:10px">A home run chance for every hitter</h3><p class="small muted mt8">His power, the pitcher he faces, the park and tonight's weather, beside the books' price. Strikeout projections beside every line, expected home runs for every game, and which plate umpires change the zone. Tested on seven past seasons, and the test is on the page.</p></div>
     </div>
   </section>
 
   <section class="sec">
-    <div class="sec__h"><div><h2 class="sec__title">The record comes first</h2><p class="sec__sub">Every desk's calls are graded in public — look before you buy.</p></div><a class="sec__more" href="../record/">Full record →</a></div>
+    <div class="sec__h"><div><h2 class="sec__title">The record comes first</h2><p class="sec__sub">Every desk's calls are graded in public. Look before you buy.</p></div><a class="sec__more" href="../record/">Full record →</a></div>
     <div class="grid g5" id="recs"></div>
   </section>
 
@@ -90,14 +95,14 @@
     <div class="sec__h"><div><h2 class="sec__title">Questions</h2></div></div>
     <div class="grid g2" style="align-items:start">
       <div class="stack">
-        <details class="more"><summary>When do the boards update?</summary><div class="in"><p>MLB rebuilds four times a day — early morning, late morning, midday and before the night games — with fresh prices each time. NFL and college boards build daily through the week and sharpen as kickoff gets closer. Golf and NASCAR post for each event and refresh as the forecast comes into range.</p></div></details>
-        <details class="more"><summary>Whose prices are these?</summary><div class="in"><p>The sportsbooks'. We pull US books' lines and prices and show the median (or the best price, where noted). They're never our numbers, and they move — always check your book before you bet.</p></div></details>
+        <details class="more"><summary>When do the boards update?</summary><div class="in"><p>NFL and college boards build daily through the week and sharpen as kickoff gets closer. Golf and NASCAR post for each event and refresh as the forecast comes into range. In season, MLB rebuilds four times a day, from early morning to just before the night games, with fresh prices each time.</p></div></details>
+        <details class="more"><summary>Whose prices are these?</summary><div class="in"><p>The sportsbooks'. We pull US books' lines and prices and show the median (or the best price, where noted). They're never our numbers, and they move, so check your book before you bet.</p></div></details>
         <details class="more"><summary>Can I cancel?</summary><div class="in"><p>Anytime, from your account. Your desks stay open through the end of the period you paid for.</p></div></details>
       </div>
       <div class="stack">
-        <details class="more"><summary>What's All-Access?</summary><div class="in"><p>DFS Kitchen All-Access ($60/mo) bundles DFSRADAR PRO with DFSPREP, DFS Books and The Optimizer. If you have it, log in with the same account — PRO is already included.</p></div></details>
-        <details class="more"><summary>Is this betting advice?</summary><div class="in"><p>No. It's information: forecasts, history and our own numbers, with every sample size shown so you can judge them. Tendencies aren't guarantees — the record shows the misses too. 21+. If gambling is a problem for you, call 1-800-GAMBLER.</p></div></details>
-        <details class="more"><summary>Trouble logging in?</summary><div class="in"><p>Membership is checked by our login service. If it doesn't load, a content blocker is usually the cause — allow dfsradar.com and reload.</p></div></details>
+        <details class="more"><summary>What's All-Access?</summary><div class="in"><p>DFS Kitchen All-Access ($60/mo) bundles DFSRADAR PRO with DFSPREP, DFS Books and The Optimizer. If you have it, log in with the same account. PRO is already included.</p></div></details>
+        <details class="more"><summary>Is this betting advice?</summary><div class="in"><p>No. It's information: forecasts, history and our own numbers, with every sample size shown so you can judge them. Tendencies aren't guarantees, and the record shows the misses too. 21+. If gambling is a problem for you, call 1-800-GAMBLER.</p></div></details>
+        <details class="more"><summary>Trouble logging in?</summary><div class="in"><p>Membership is checked by our login service. If it doesn't load, a content blocker is usually the cause: allow dfsradar.com and reload.</p></div></details>
       </div>
     </div>
   </section>
@@ -115,18 +120,24 @@ document.addEventListener("DOMContentLoaded", function () {
     var m = st === "member";
     document.getElementById("member-view").hidden = !m;
     document.getElementById("sales-view").hidden = m;
+    document.getElementById("live-sec").hidden = m;            // a member has the same row at the top
     if (st === "billing") buy.innerHTML = '<div class="note note--warn">' + D.IC.warn + '<div><b>Your last payment didn\'t go through.</b> Update the card on file and every desk reopens right away.</div></div><button class="btn btn--pro btn--block mt12" type="button" data-gate-portal>Fix billing</button>';
     else if (st === "lapsed") buy.innerHTML = '<a class="btn btn--pro btn--block pay-cta" href="#">Get PRO — $15/mo</a><p class="small dim mt8">You\'re logged in, but this account doesn\'t have PRO yet. <button class="dr-link ms-logout" type="button" style="padding:0">Log out</button></p>';
     else if (st === "unreachable") buy.innerHTML = '<div class="note note--warn">' + D.IC.warn + '<div><b>Couldn\'t reach the login service.</b> That\'s usually a content blocker — allow dfsradar.com, then retry.</div></div><div class="row mt12"><button class="btn btn--ghost" type="button" data-gate-retry>Retry</button><a class="btn btn--pro pay-cta" href="#">Get PRO</a></div>';
     else buy.innerHTML = '<a class="btn btn--pro btn--block pay-cta" href="#" style="min-height:52px;font-size:16px">Get PRO — $15/mo</a><div class="row mt12" style="justify-content:center"><a class="dr-link ms-login" href="#login">Already a member? Log in</a></div>';
   });
-  document.getElementById("member-desks").innerHTML = ORDER.map(function (k) {
-    var sp = D.sport(k);
-    return '<a class="card card--pad" href="' + D.u(sp.props) + '" style="padding:18px"><div class="label" style="color:var(--cyan2)">' + sp.name + '</div><div style="font:700 17px/1.3 var(--display);margin-top:8px">' + sp.name + ' props</div><div class="small dim mt8">Open the desk →</div></a>';
-  }).join("");
+  ["gets", "desks"].forEach(function (id) {          // the same order in the checklist and the desk cards
+    var box = document.getElementById(id);
+    ORDER.forEach(function (k) { var el = box.querySelector('[data-k="' + k + '"]'); if (el) box.appendChild(el); });
+  });
   H.load(["pro", "rec"]).then(function (all) {
-    var withPick = ORDER.filter(function (k) { return H.pickCard(k, all[k]).indexOf("pc--free") >= 0; });
-    document.getElementById("picks").innerHTML = (withPick.length ? withPick : ORDER).slice(0, 3).map(function (k) { return H.pickCard(k, all[k]); }).join("");
+    var desks = ORDER.map(function (k) {
+      var x = H.deskNow(k, all[k]), sp = D.sport(k);
+      return '<a class="card card--pad' + (x.off ? " card--flat" : "") + '" href="' + D.u(sp.props) + '" style="padding:18px"><div class="label" style="color:' + (x.off ? "var(--dim)" : "var(--cyan2)") + '">' + sp.name + '</div><div style="font:700 19px/1.25 var(--display);margin-top:10px' + (x.off ? ";color:var(--muted)" : "") + '">' + esc(x.head) + '</div><div class="small dim mt8">' + esc(x.sub) + "</div></a>";
+    }).join("");
+    document.getElementById("member-desks").innerHTML = desks;
+    document.getElementById("live").innerHTML = desks;
+    H.pickRow(document.getElementById("picks"), all);
     document.getElementById("recs").innerHTML = ORDER.map(function (k) {
       var x = H.recordLine(k, all[k]);
       return '<a class="card card--pad" href="' + D.u("/record/") + "#" + k + '" style="padding:18px"><div class="label" style="color:var(--cyan2)">' + D.sport(k).name + '</div><div class="rec-big ' + (x.cls || "") + '" style="font-size:28px;margin-top:10px">' + x.v + '</div><div class="small dim mt8">' + esc(x.s) + "</div></a>";

@@ -39,13 +39,24 @@
         }
         var tr = e.target.closest && e.target.closest("tr[data-row]");
         if (tr && sp.expand && !e.target.closest("a,button:not(.row-btn)")) {
-          var id = tr.getAttribute("data-row");
+          var id = tr.getAttribute("data-row"), key = document.activeElement && document.activeElement.classList.contains("row-btn");
           sp.state.open[id] = !sp.state.open[id];
           render(el);
+          if (key) Array.prototype.some.call(el.querySelectorAll("tr[data-row]"), function (x) {       // redrawn: keep the keyboard where it was
+            if (x.getAttribute("data-row") !== id) return false;
+            x.querySelector(".row-btn").focus();
+            return true;
+          });
         }
       });
-      el.addEventListener("keydown", function (e) {
-        if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("tr[data-row]")) { e.preventDefault(); e.target.click(); }
+      el.addEventListener("keydown", function (e) {                 // column heads sort from the keyboard too
+        var th = e.target.closest && e.target.closest("th[data-sort]");
+        if (!th || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        var k = th.getAttribute("data-sort");
+        th.click();
+        var again = el.querySelector('th[data-sort="' + k + '"]');
+        if (again) again.focus();
       });
     }
   }
@@ -91,13 +102,13 @@
     var body = rows.map(function (r, i) {
       var id = sp.key ? sp.key(r) : String(i), open = !!sp.state.open[id];
       var isFree = !member;
-      var tr = '<tr data-row="' + esc(id) + '"' + (sp.expand ? ' tabindex="0" style="cursor:pointer" aria-expanded="' + open + '"' : "") + (open ? ' class="is-open"' : "") + ">" +
-        cols.map(function (c) { var k = ((c.num ? "num" : c.cls || "") + (c.sm === false ? " hide-sm" : "")).trim(); return "<td" + (k ? ' class="' + k + '"' : "") + ">" + c.html(r, i, isFree) + "</td>"; }).join("") + "</tr>";
+      var tr = '<tr data-row="' + esc(id) + '"' + (sp.expand ? ' style="cursor:pointer"' : "") + (open ? ' class="is-open"' : "") + ">" +
+        cols.map(function (c, ci) { var k = ((c.num ? "num" : c.cls || "") + (c.sm === false ? " hide-sm" : "")).trim(); return "<td" + (k ? ' class="' + k + '"' : "") + ">" + (ci || !sp.expand ? "" : '<button type="button" class="row-btn sr" aria-expanded="' + open + '">The reasoning behind this row</button>') + c.html(r, i, isFree) + "</td>"; }).join("") + "</tr>";
       if (open && sp.expand) tr += '<tr class="x"><td colspan="' + cols.length + '">' + sp.expand(r) + "</td></tr>";
       return tr;
     }).join("");
     var hidden = member ? 0 : Math.max(0, sp.rows.length - (sp.free == null ? 1 : sp.free));
-    if (hidden) body += D.fakeRows(Math.min(hidden, 4), cols.length);
+    if (hidden) body += D.fakeRows(Math.min(hidden, 4), cols);
     var foot = "";
     if (hidden) foot = D.lockbar({ count: hidden, what: (sp.lock && sp.lock.what) || "more prop", title: sp.lock && sp.lock.title, sub: sp.lock && sp.lock.sub });
     else if (lim && all.length > lim) foot = '<div class="tbl-foot row between"><span>Showing ' + lim + " of " + all.length + '</span><button class="btn btn--sm btn--ghost" type="button" data-all>Show all ' + all.length + "</button></div>";
@@ -142,6 +153,17 @@
       (p.href ? '<div class="pc__cta"><span class="small dim">' + esc(p.note || "") + '</span><a href="' + p.href + '">' + esc(p.hrefLabel || "See the board") + " →</a></div>" : "") +
       "</div>";
   }
+  /* a hitter's home run chance as a card, and in a sentence what makes tonight different */
+  function mlbWhy(p) {
+    var t = p.raw, bits = p.factors.filter(function (f) { return f.k !== "bat" && Math.abs(f.pct) >= 3; })
+      .map(function (f) { return "the " + f.label.toLowerCase() + " " + D.signed(f.pct, 0, "%"); });
+    return !isNum(t.plain) ? "" : D.pct(t.plain) + " on an ordinary night" + (bits.length ? "; tonight " + (bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " : "") + bits[bits.length - 1] + "." : ", and nothing about tonight changes that much.");
+  }
+  function mlbCard(p, o) {
+    return topCard({ sportLabel: "MLB · home run · " + p.game, player: p.player, side: "YES", sub: p.team + " · " + p.why,
+      nums: [{ v: p.oursTxt, l: "Our chance", cls: "cyan" }, { v: p.priceTxt, l: "Books' price" }, { v: isNum(p.edge) ? D.signed(p.edge, 1) : "—", l: "Edge (pts)", cls: p.edge >= 2 ? "good" : p.edge <= -2 ? "bad" : "" }],
+      why: o && o.why ? esc(mlbWhy(p) + (p.value ? " Clears our value bar." : "") + (p.line ? " " + p.line + "." : "")) : "", href: o && o.href, hrefLabel: "All MLB props" }, o && o.pro ? { tag: "PRO", pro: true, plain: true } : {});
+  }
   /* an NFL call as a card: our number for this weather beside the books' line */
   function nflCard(p, o) {
     var tot = p.k === "TOTAL";
@@ -157,8 +179,8 @@
   }
   function lockedCard(label, n, blurb) {
     return '<div class="pc pc--locked"><div class="pc__top"><span class="pc__sport">' + esc(label) + '</span><span class="chip chip--pro">PRO</span></div>' +
-      '<div class="pc__who">Hidden Player<small>Team · Game · Details</small></div>' +
-      '<div class="pc__nums"><div><div class="v">24.1%</div><div class="l">Ours</div></div><div><div class="v">+320</div><div class="l">Books</div></div><div><div class="v">+3.1</div><div class="l">Edge</div></div></div>' +
+      '<div class="pc__who" aria-hidden="true">Hidden Player<small>Team · Game · Details</small></div>' +
+      '<div class="pc__nums" aria-hidden="true"><div><div class="v">24.1%</div><div class="l">Ours</div></div><div><div class="v">+320</div><div class="l">Books</div></div><div><div class="v">+3.1</div><div class="l">Edge</div></div></div>' +
       '<div class="pc__cta"><span class="small muted">' + esc(blurb || (n ? D.plural(n, "more pick") + " on this board." : "The full board.")) + "</span>" +
       '<a class="btn btn--sm btn--pro pay-cta" href="' + D.u("/pro/") + '">Get PRO</a></div></div>';
   }
@@ -215,6 +237,6 @@
     return { n: n, w: w, units: Math.round(u * 100) / 100, roi: n ? u / n * 100 : null };
   }
 
-  window.P = { board: board, refresh: refresh, sideTag: sideTag, edgeHtml: edgeHtml, priceHtml: priceHtml, bookTag: bookTag, topCard: topCard, nflCard: nflCard, cfbTotalCard: cfbTotalCard,
+  window.P = { board: board, refresh: refresh, sideTag: sideTag, edgeHtml: edgeHtml, priceHtml: priceHtml, bookTag: bookTag, topCard: topCard, mlbCard: mlbCard, mlbWhy: mlbWhy, nflCard: nflCard, cfbTotalCard: cfbTotalCard,
     lockedCard: lockedCard, recordStrip: recordStrip, corrections: corrections, tested: tested, results: results, units: units };
 })();

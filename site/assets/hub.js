@@ -4,6 +4,7 @@
  *                             idle: nothing to forecast right now (off day, between weeks, off-season)
  *   H.pickCard(k, s, opt)  -> the sport's free #1 as a card (or a note why there isn't one)
  *   H.pickRow(el, all)     fills el with every live free pick
+ *   H.deskNow(k, s)        -> {n, head, sub, off}: what is on its board at this moment
  *   H.recordLine(k, s)     -> one-line record summary
  */
 (function () {
@@ -85,10 +86,7 @@
     if (!pro) return none("The board isn't posted yet.");
     if (k === "mlb") {
       if (!pro.targets || !pro.targets.length || pro.date !== D.todayET()) return none(pro.targets && pro.targets.length ? "Tomorrow's card posts in the morning." : "No MLB card today.");
-      var p = F.mlb.picks(pro)[0];
-      return window.P.topCard({ sportLabel: "MLB · home run · " + p.game, player: p.player, side: "YES", sub: p.team + " · vs " + (p.raw.sp || "TBD"),
-        nums: [{ v: p.oursTxt, l: "Our chance", cls: "cyan" }, { v: p.priceTxt, l: "Books' price" }, { v: isNum(p.edge) ? D.signed(p.edge, 1) : "—", l: "Edge (pts)" }],
-        href: href, hrefLabel: "All MLB props" });
+      return window.P.mlbCard(F.mlb.picks(pro)[0], { href: href });
     }
     if (k === "nfl") {
       var L = F.nfl.picks(pro);
@@ -131,6 +129,30 @@
     if (!live.length) html = ks.filter(function (k) { return D.sport(k).season.on; }).slice(0, max).map(function (k) { return pickCard(k, all[k]); });
     el.className = "grid " + (html.length > 2 ? "g3" : "g2");
     el.innerHTML = html.join("") || '<div class="empty card" style="grid-column:1/-1"><h3>No free picks today</h3><p>The next boards post as each slate comes into range.</p></div>';
+  }
+
+  /* "7 calls" / "14 numbers for Week 16", or when the sport is back */
+  function deskNow(k, s) {
+    var p = s.pro || {}, ss = D.sport(k).season, pre = function (x) { return !x.phase || x.phase === "pre"; }, n = 0, r = null;
+    if (k === "nfl" && (p.games || []).length) {
+      var all = F.nfl.numbers(p).filter(pre), wk = p.games[0].stage || "Week " + p.week;
+      n = F.nfl.picks(p).filter(pre).length;
+      r = { head: n ? D.plural(n, "call") : "No calls yet", sub: all.length ? D.plural(all.length, "number") + " for " + wk : "Quiet weather in " + wk };
+    } else if (k === "cfb" && (p.totals || (p.leans || []).length)) {
+      var t = F.cfb.totals(p, true).length, tr = F.cfb.picks(p).filter(pre).length, w = ((p.totals || {}).watch || []).length;
+      n = t + tr;
+      r = { head: n ? [t ? D.plural(t, "weather total") : "", tr ? D.plural(tr, "rushing call") : ""].filter(Boolean).join(", ") : "No calls yet", sub: w ? D.plural(w, "forecast") + " to watch" : p.over ? "Bowls and playoff" : "Posts through the week" };
+    } else if ((k === "pga" && p.event || k === "nascar" && p.race) && F[k].picks(p).length) {
+      n = F[k].picks(p).length;
+      r = { head: D.plural(n, "target"), sub: (p.event || p.race).name };
+    } else if (k === "mlb" && (p.targets || []).length && p.date === D.todayET()) {
+      var h = [], v = p.targets.filter(function (x) { return x.value; }).length;
+      p.games.forEach(function (g) { Object.keys(g.lineup || {}).forEach(function (c) { h = h.concat(g.lineup[c]); }); });
+      n = h.length;
+      r = { head: D.plural(n, "hitter"), sub: D.plural(p.games.length, "game") + (v ? " · " + D.plural(v, "value flag") : "") };
+    }
+    if (r) { r.n = n; return r; }
+    return ss.on ? { n: 0, head: "Between boards", sub: "The next one posts as its games come into range" } : { n: 0, off: true, head: "Back " + ss.back, sub: ss.what };
   }
 
   function recordLine(k, s) {
@@ -246,5 +268,5 @@
     return out.sort(function (a, b) { return b.s - a.s; });
   }
 
-  window.H = { load: load, status: status, pickCard: pickCard, pickRow: pickRow, recordLine: recordLine, watchOf: watchOf, watchItem: watchItem, featured: featured };
+  window.H = { load: load, status: status, pickCard: pickCard, pickRow: pickRow, deskNow: deskNow, recordLine: recordLine, watchOf: watchOf, watchItem: watchItem, featured: featured };
 })();

@@ -29,6 +29,7 @@ No third-party dependencies.
 """
 import functools, json, os, re, sys, unicodedata
 from archive import save_merged
+from nfl_grade import bet
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -156,7 +157,7 @@ def main_weather(wx):
 
 def weather_txt(wx):
     f = wx.get("fall") or {}
-    bits = [f"{wx['wind']} mph wind" + (f" (gusts {wx['gust']})" if (wx.get("gust") or 0) >= wx["wind"] + 8 else ""),
+    bits = [f"{wx['wind']} mph wind" + (f" gusting to {wx['gust']}" if (wx.get("gust") or 0) >= wx["wind"] + 8 else ""),
             f"{wx['temp']}°"]
     if (f.get("snow") or 0) >= 0.5:
         bits.append("snow")
@@ -317,8 +318,10 @@ def attach_prices(leans, props):
             ln["price"] = med
         ln["books"] = len(at)
         # the best number on the board for this side: the highest line for an
-        # under, the lowest for an over, then the best price at that line
-        cands = [r for r in pick if r.get("point") is not None and valid(r.get("price"))]
+        # under, the lowest for an over, then the best price at that line. A
+        # book's far-off alternate at a steep price is not a better number.
+        cands = [r for r in pick if r.get("point") is not None and valid(r.get("price"))
+                 and abs(r["point"] - line) <= max(1, 0.06 * line) and payout(r["price"]) >= 0.65]
         if len(cands) > 1:
             sgn = 1 if side == "Under" else -1
             b = max(cands, key=lambda r: (sgn * r["point"], payout(r["price"])))
@@ -397,8 +400,10 @@ def main():
     held = {(p["game"], p["k"], p["who"]) for p in posted.values()}
     watch = [w for w in watch if (w["game"], w["k"], w["who"]) not in held]
     board += [dict(p, held=True) for p in posted.values()]
+    # what went up this week under the old rules, unless it is also on the board now
+    now_up = {bet(c) for c in board}
     old = [{k: p.get(k) for k in ("game", "who", "side", "prop", "line", "price")}
-           for p in prior if p.get("m") != MODEL and p.get("side") in ("OVER", "UNDER")]
+           for p in prior if p.get("m") != MODEL and p.get("side") in ("OVER", "UNDER") and bet(p) not in now_up]
 
     out = dict(updated=now.strftime("%Y-%m-%d %H:%M ET"), season=season, week=week,
                games=games, leans=board, watch=watch, earlier=old,

@@ -262,17 +262,31 @@ def grade_week(pred, stats, scores):
     return graded
 
 
+def bet(x):
+    """What is being bet, however it was worded: one game, one player's prop or
+    the total, one side. "J.Love (GB)" and "Jordan Love (GB)" are one man."""
+    if x.get("prop") in PLAYER_PROPS:
+        m = re.search(r"\(([A-Za-z]{2,4})\)\s*$", (x.get("who") or "").strip())
+        name = (x.get("who") or "").split("(")[0].strip()
+        what = (m.group(1).upper() if m else "", name[:1].lower(), norm_name(name), x["prop"])
+    elif x.get("k") in ("TOTAL", "REF TOTAL", "SPOT"):
+        what = "total"
+    else:
+        what = (x.get("who"), x.get("prop"), x.get("k"))
+    return x.get("game"), what, x.get("side")
+
+
 def once(leans):
-    """Count one player, one prop, one game once. The later copies stay in the
-    file, marked, so nothing disappears from the history."""
+    """Count one bet once, however many rules named it: the version made under
+    the current rules, else the first one posted. The others stay in the file,
+    marked, so nothing disappears from the history."""
     seen = set()
-    for x in leans:
-        if x.get("prop") not in PLAYER_PROPS:
+    for x in sorted(leans, key=lambda x: -(x.get("m") or 0)):
+        if x.get("side") not in ("OVER", "UNDER"):
             continue
-        sig = (x.get("who"), x["prop"], x["game"], x["side"])
-        if sig in seen:
+        if bet(x) in seen:
             x.update(hit=None, dup=True)
-        seen.add(sig)
+        seen.add(bet(x))
     return leans
 
 

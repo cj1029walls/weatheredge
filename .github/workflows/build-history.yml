@@ -2,6 +2,11 @@ name: Build history dataset
 
 on:
   workflow_dispatch:
+    inputs:
+      refit_only:
+        description: "Only refit the MLB models (skip the hour-long weather rebuild)"
+        type: boolean
+        default: true
   schedule:
     - cron: "11 9 5 1 *"    # each January 5th, pick up the newly published Retrosheet season
     - cron: "11 9 5 2,3 *"  # retries: Retrosheet's release date varies; a miss on Jan 5
@@ -19,13 +24,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Build parks_history.json (Retrosheet + Open-Meteo archive)
+        if: ${{ !inputs.refit_only }}
         env:
           OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
         run: python scripts/build_history.py
+      - name: Refit and test the home run and strikeout models (data/mlb/model.json)
+        run: |
+          pip install --quiet numpy
+          python scripts/mlb/mlb_fit.py
       - name: Commit dataset
-        run: bash scripts/ci/commit_push.sh "Rebuild historical dataset" data/parks_history.json "?data/umps_history.json"
+        run: bash scripts/ci/commit_push.sh "Rebuild historical dataset" data/parks_history.json data/mlb/model.json

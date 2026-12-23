@@ -36,14 +36,14 @@
   <section class="ph">
     <div class="ph__eyebrow"><span>MLB props</span><span class="faint">·</span><span id="date">Today</span></div>
     <h1 class="ph__title">MLB props: our number vs the books'</h1>
-    <p class="ph__lede">Every home run and strikeout prop on the slate. Our number starts from a batter-by-batter model — weather, park, umpire, opposing pitcher — blends in the market, and shows you exactly where it disagrees with the books' price.</p>
+    <p class="ph__lede">A home run chance for every hitter in every lineup: his power, the pitcher he faces, the park and tonight's weather. The books' price sits beside it and never goes into it.</p>
     <div class="ph__meta"><span class="fresh-slot" id="fresh"></span><span class="chips" id="meta-chips"></span></div>
   </section>
   <div id="stale" class="mt24" hidden></div>
 
   <section class="sec" id="top-sec" hidden>
     <div class="sec__h"><div><h2 class="sec__title">Today's free pick</h2>
-      <p class="sec__sub">The top of our home run board — free every day, graded in public like everything else.</p></div>
+      <p class="sec__sub">The top of our home run board, free every day and graded in public like everything else.</p></div>
       <a class="sec__more" href="../../record/#mlb">See the record →</a></div>
     <div class="grid g2" id="top-cards"></div>
   </section>
@@ -56,7 +56,7 @@
       <button type="button" data-tab="k">Strikeouts <span class="ct" id="ct-k"></span></button>
       <button type="button" data-tab="env">Game environments <span class="ct" id="ct-env"></span></button>
       <button type="button" data-tab="ump">Umpires <span class="ct" id="ct-ump"></span></button>
-      <button type="button" data-tab="intel">Intel <span class="ct" id="ct-intel"></span></button>
+      <button type="button" data-tab="intel">Tonight's notes <span class="ct" id="ct-intel"></span></button>
     </div></div>
 
     <div data-panel="hr">
@@ -67,22 +67,27 @@
         <label class="check"><input type="checkbox" id="hr-value"> Value flags</label>
       </div>
       <div id="b-hr"></div>
-      <p class="small dim mt12">Our HR chance blends our model (60%) with the market's own price (40%). <b>Edge</b> = our chance minus the books' chance with their margin taken out — the number we grade value flags on.</p>
+      <p class="small dim mt12"><b>Edge</b> = our chance minus the books' chance with their margin taken out. A <b>value flag</b> goes to the best few prices, five at most, that would still pay if the truth were halfway between us and the books.</p>
     </div>
     <div data-panel="k" hidden>
-      <div class="note mb" style="margin-bottom:16px"><svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1" stroke-linecap="round"/></svg><div><b>Projections, not calls.</b> We stopped making strikeout over/under calls on Aug 25 after they went 27–30 — the projection and the books' line stay here for reference until the model is rebuilt. That record stays on the <a href="../../record/#mlb">Record</a> page.</div></div>
+      <div class="note mb" style="margin-bottom:16px"><svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1" stroke-linecap="round"/></svg><div><b>Projections, not calls.</b> We rebuilt these for 2027 and they're closer than they were, but on the 2026 lines we had on file the books were still a little closer. So we show our number and don't call a side. The calls we made in 2026 went 27–30 and stay on the <a href="../../record/#mlb">Record</a> page.</div></div>
       <div id="b-k"></div>
     </div>
     <div data-panel="env" hidden><div id="b-env"></div>
-      <p class="small dim mt12">Expected home runs come from our batter-by-batter model with tonight's weather, park and umpire. Our run total is each lineup's scoring rate against tonight's starter, adjusted for weather and umpire — a lean shows when it's a full run off the books' total.</p></div>
+      <p class="small dim mt12">Expected home runs add up every hitter in both lineups, plus the few that come off the bench. Weather is the free page's number, against that park's usual weather.</p></div>
     <div data-panel="ump" hidden><div id="b-ump"></div>
-      <p class="small dim mt12" id="ump-note"></p></div>
+      <p class="small dim mt12">Over his last six seasons of plate appearances, against the average umpire, with thin samples pulled in. Umpires move strikeouts and walks. Home runs behind one umpire or another are chance, so he isn't in the home run number.</p></div>
     <div data-panel="intel" hidden><div id="b-intel"></div></div>
+  </section>
+
+  <section class="sec" id="test-sec" hidden>
+    <div class="sec__h"><div><h2 class="sec__title">Does it hold up?</h2><p class="sec__sub" id="test-sub"></p></div></div>
+    <div id="test"></div>
   </section>
 
   <section class="sec" id="rec-sec">
     <div class="sec__h"><div><h2 class="sec__title">The MLB record</h2>
-      <p class="sec__sub">Graded every morning from the box scores — at the price that was posted, never a better one.</p></div>
+      <p class="sec__sub">Graded every morning from the box scores, at the price that was posted and never a better one.</p></div>
       <a class="sec__more" href="../../record/#mlb">Full record →</a></div>
     <div id="rec"></div>
     <div id="rec-recent" class="mt16"></div>
@@ -91,11 +96,12 @@
   <section class="sec">
     <div class="grid g2">
       <details class="more"><summary>How our HR number is built</summary><div class="in">
-        <p>Each hitter starts from his own home run rate over three seasons, then we adjust for tonight: the weather at that park (from every game there since 2015), the plate umpire's history, the opposing starter's HR/9 and the park itself.</p>
-        <p>That model number is blended 60/40 with the market's own price — the market knows about lineups and injuries we don't. Where we still disagree by 5+ points on a priced prop at +150 or longer, with at least three books posting, it earns a <b>value flag</b>.</p>
+        <p>It starts with the hitter: his home runs and extra-base hits per plate appearance, this season counting most and the three before it for less, and how much he plays. Then the pitcher he faces (home runs allowed, how much he gives up in the air, strikeouts), which side he hits from against that arm, the park by side, and tonight's weather. Last comes his spot in the order, which decides how many times he bats.</p>
+        <p>We tried more than that and kept only what made the number better on seasons it hadn't seen. The plate umpire, his career line against tonight's starter and how he has hit in similar weather all failed, so none of them are in it.</p>
+        <p>Until a club posts its lineup we use the last nine it sent out, marked as projected.</p>
       </div></details>
       <details class="more"><summary>What "the books' number" means</summary><div class="in">
-        <p>Prices are the sportsbooks' own numbers, pulled through the day — the median across US books unless a best price is shown. They're never ours, and they move.</p>
+        <p>Prices are the sportsbooks' own numbers, pulled through the day: the median across US books unless a best price is shown. They're never ours, and they move.</p>
         <p>Every prop is graded at the price posted when we published it. A hit at +400 is +4.00 units; a miss is −1.</p>
       </div></details>
     </div>
@@ -108,7 +114,7 @@ document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   var D = DR, FM = F.mlb, esc = D.esc, isNum = D.isNum;
   D.shell({ section: "props", sport: "mlb" });
-  var S = { pd: null, rec: null, umps: null, member: false, filt: { game: "", q: "", priced: true, value: false } };
+  var S = { pd: null, rec: null, member: false, filt: { game: "", q: "", priced: true, value: false } };
 
   function gameTime(pd, game) {
     for (var i = 0; i < pd.games.length; i++) if (pd.games[i].away + " @ " + pd.games[i].home === game) return pd.games[i].time;
@@ -134,36 +140,35 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function hrExpand(r) {
+    var SUB = { bat: "Home runs per trip to the plate, recent seasons", sp: "Against " + esc(r.sp || "an unnamed starter") + (r.throws ? " (" + r.throws + "HP)" : ""), park: "Home runs here for his side of the plate", wx: "Against this park's usual weather" };
     var fs = FM.factors(r.f).map(function (f) {
-      var v = f.k === "bat" ? f.v.toFixed(2) + "×" : D.signed(f.pct, 0, "%");
-      var cls = f.k === "bat" ? "" : f.pct >= 3 ? "good" : f.pct <= -3 ? "cool" : "";
-      var sub = { bat: "His HR rate vs league, 3 seasons", wx: "Tonight's weather at this park", sp: esc(r.sp || "Opposing starter") + "'s HR allowed", ump: "Plate umpire's HR history" }[f.k];
-      return '<div class="factor"><div class="k">' + esc(f.label) + '</div><div class="v ' + cls + '">' + v + '</div><div class="s">' + sub + "</div></div>";
+      return '<div class="factor"><div class="k">' + esc(f.label) + '</div><div class="v ' + (f.k === "bat" ? "" : f.pct >= 3 ? "good" : f.pct <= -3 ? "cool" : "") + '">' + (f.k === "bat" ? f.v.toFixed(1) + "×" : f.pct ? D.signed(f.pct, 0, "%") : "Neutral") + '</div><div class="s">' + SUB[f.k] + "</div></div>";
     });
-    if (r.bvpRaw) fs.push('<div class="factor"><div class="k">Vs ' + esc(r.sp || "this SP") + '</div><div class="v">' + esc(r.bvpRaw) + '</div><div class="s">Career H/AB — context only, not in the number</div></div>');
-    if (isNum(r.p2)) fs.push('<div class="factor"><div class="k">2+ home runs</div><div class="v">' + D.pct(r.p2) + '</div><div class="s">' + (r.alt && D.validOdds(r.alt.price) ? "Books: " + D.odds(r.alt.price) + " (" + D.pct(r.alt.implied) + ")" : "No 2+ price posted") + "</div></div>");
-    var mv = r.open && D.validOdds(r.open.price) && r.open.price !== r.price ? " · Opened at " + D.odds(r.open.price) + " this morning, " + D.odds(r.price) + " now" : "";
-    var bb = r.best && D.validOdds(r.best.price) ? " · Best price " + D.odds(r.best.price) + " at " + esc(r.best.book) : "";
-    return '<div class="factors">' + fs.join("") + "</div>" +
-      '<p class="small dim mt12">' + esc(r.seasons || "") + mv + bb + (r.projected ? " · Projected lineup — official lineups post a few hours before first pitch." : "") +
-      (isNum(r.fair) ? " · Books' chance after margin: " + D.pct(r.fair) + "." : "") + "</p>";
+    if (isNum(r.plain)) fs.push('<div class="factor"><div class="k">Ordinary night</div><div class="v">' + D.pct(r.plain) + '</div><div class="s">Average pitcher, neutral park and weather</div></div>');
+    if (isNum(r.p2)) fs.push('<div class="factor"><div class="k">Two or more</div><div class="v">' + D.pct(r.p2) + '</div><div class="s">' + (r.alt && D.validOdds(r.alt.price) ? "Books: " + D.odds(r.alt.price) + " (" + D.pct(r.alt.implied) + ")" : "No price posted") + "</div></div>");
+    var bits = [esc(r.hits || "")];
+    if (isNum(r.fair)) bits.push("Books' chance without their margin: " + D.pct(r.fair));
+    if (r.best && D.validOdds(r.best.price)) bits.push("Best price " + D.odds(r.best.price) + " at " + esc(r.best.book));
+    if (r.open && D.validOdds(r.open.price) && r.open.price !== r.price) bits.push("Opened at " + D.odds(r.open.price) + " this morning");
+    if (r.projected) bits.push("Projected lineup: the last nine this club sent out");
+    return '<div class="factors">' + fs.join("") + '</div><p class="small dim mt12">' + bits.filter(Boolean).join(" · ") + ".</p>";
   }
 
   var HR_COLS = [
-    { k: "rank", label: "#", sort: function (r) { return -r.rank; }, html: function (r) { return '<span class="dim">' + r.rank + "</span>"; }, w: "44px" },
+    { k: "rank", label: "#", sm: false, sort: function (r) { return -r.rank; }, html: function (r) { return '<span class="dim">' + r.rank + "</span>"; }, w: "44px" },
     { k: "player", label: "Hitter", html: function (r, i, free) {
       return '<div class="who">' + esc(r.player) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + (r.value ? ' <span class="chip chip--good chip--sm">VALUE</span>' : "") +
-        "<small>" + esc(r.team) + " · " + (r.order ? "bats " + r.order + (r.projected ? " (proj.)" : "") : "order TBD") + " · vs " + esc(r.sp || "TBD") + '<span class="hide-sm"> · ' + esc(r.game) + " " + esc(r.time || "") + "</span></small></div>"; } },
+        "<small>" + esc(r.team) + " · bats " + D.ordinal(r.order) + (r.projected ? ", projected" : "") + " · vs " + esc(r.sp || "TBD") + '<span class="hide-sm"> · ' + esc(r.game) + " " + esc(r.time || "") + "</span></small></div>"; } },
     { k: "prob", label: "Our chance", num: true, sort: function (r) { return r.prob; }, html: function (r) { return '<b class="cyan" style="font:700 15.5px/1 var(--display)">' + D.pct(r.prob) + "</b>"; } },
     { k: "price", label: "Books", num: true, sort: function (r) { return D.validOdds(r.price) ? r.price : null; }, html: function (r) { return P.priceHtml(r.price, r.implied, r.books, r.best); } },
     { k: "edge", label: "Edge", num: true, sort: function (r) { return r.edge; }, html: function (r) { return P.edgeHtml(r.edge, "", 2); } },
-    { k: "wx", label: "Weather", num: true, sort: function (r) { return r.f && r.f.wx; }, html: function (r) {
+    { k: "wx", label: "Weather", num: true, sm: false, sort: function (r) { return r.f && r.f.wx; }, html: function (r) {
       if (!r.f || !isNum(r.f.wx)) return '<span class="dim">—</span>';
       var p = Math.round((r.f.wx - 1) * 100); return '<span class="' + (p >= 3 ? "good" : p <= -3 ? "cool" : "dim") + '">' + D.signed(p, 0, "%") + "</span>"; } }
   ];
 
   var K_COLS = [
-    { k: "pitcher", label: "Pitcher", html: function (k) { return '<div class="who">' + esc(k.pitcher) + "<small>" + esc(k.team) + " vs " + esc(k.opp) + " · " + D.fixed(k.ipStart, 1) + " IP/start · " + D.fixed(k.k9, 1) + " K/9</small></div>"; } },
+    { k: "pitcher", label: "Pitcher", html: function (k) { return '<div class="who">' + esc(k.pitcher) + "<small>" + esc(k.team) + " vs " + esc(k.opp) + " · strikes out " + D.fixed(k.kpct, 0) + "% · usually faces " + D.fixed(k.bf, 0) + "</small></div>"; } },
     { k: "proj", label: "Our projection", num: true, sort: function (k) { return k.proj; }, html: function (k) { return '<b class="cyan" style="font:700 15.5px/1 var(--display)">' + D.fixed(k.proj, 1) + '</b> <span class="dim">K</span>'; } },
     { k: "line", label: "Books' line", num: true, sort: function (k) { return k.line; }, html: function (k) {
       if (!isNum(k.line)) return '<span class="dim">no line</span>';
@@ -171,31 +176,26 @@ document.addEventListener("DOMContentLoaded", function () {
       return "<b>" + k.line + '</b><div class="small dim" style="font-size:11.5px">o ' + D.odds(k.over) + " · u " + D.odds(k.under) + "</div>" +
         (bo || bu ? '<div class="small" style="font-size:11.5px;color:var(--good2)">best ' + [bo, bu].filter(Boolean).join(" · ") + "</div>" : "") +
         (k.open && isNum(k.open.line) && k.open.line !== k.line ? '<div class="small dim" style="font-size:11.5px">opened ' + k.open.line + "</div>" : ""); } },
-    { k: "diff", label: "Diff", num: true, sort: function (k) { return isNum(k.diff) ? Math.abs(k.diff) : null; }, html: function (k) { return P.edgeHtml(k.diff, "", 0.8, true); } },
-    { k: "wxK", label: "Weather", num: true, sort: function (k) { return k.wxK; }, html: function (k) { return isNum(k.wxK) && k.wxK !== 0 ? '<span class="' + (k.wxK > 0 ? "good" : "cool") + '">' + D.signed(k.wxK, 0, "%") + "</span>" : '<span class="dim">—</span>'; } },
-    { k: "umpK", label: "Umpire", num: true, sort: function (k) { return k.umpK; }, html: function (k) { return isNum(k.umpK) && k.umpK !== 0 ? D.signed(k.umpK, 1, "%") : '<span class="dim">—</span>'; } }
+    { k: "diff", label: "Diff", num: true, sm: false, sort: function (k) { return isNum(k.diff) ? Math.abs(k.diff) : null; }, html: function (k) { return isNum(k.diff) ? D.signed(k.diff, 1) : '<span class="dim">—</span>'; } },
+    { k: "oppK", label: "Lineup", num: true, sm: false, sort: function (k) { return k.oppK; }, html: function (k) { return isNum(k.oppK) ? D.fixed(k.oppK, 0) + '% <span class="dim">K rate</span>' : '<span class="dim">—</span>'; } },
+    { k: "umpK", label: "Umpire", num: true, sm: false, sort: function (k) { return k.umpK; }, html: function (k) { return isNum(k.umpK) && Math.abs(k.umpK) >= 1 ? D.signed(k.umpK, 0, "%") : '<span class="dim">—</span>'; } }
   ];
 
   var ENV_COLS = [
     { k: "game", label: "Game", html: function (g) { return '<div class="who">' + esc(g.away) + " @ " + esc(g.home) + "<small>" + esc(g.time) + " · " + esc(g.spAway || "TBD") + " vs " + esc(g.spHome || "TBD") + "</small></div>"; } },
-    { k: "expHr", label: "Expected HR", num: true, sort: function (g) { return g.expHr; }, html: function (g) { return '<b class="cyan" style="font:700 15.5px/1 var(--display)">' + D.fixed(g.expHr, 2) + "</b>"; } },
-    { k: "vsPark", label: "Vs park", num: true, sort: function (g) { return g.vsPark; }, html: function (g) { return isNum(g.vsPark) ? '<span class="' + (g.vsPark >= 5 ? "good" : g.vsPark <= -5 ? "cool" : "dim") + '">' + D.signed(g.vsPark, 0, "%") + "</span>" : "—"; } },
-    { k: "wx", label: "Weather", num: true, sort: function (g) { return g.weatherHr; }, html: function (g) { return g.dome ? '<span class="dim">roof</span>' : isNum(g.weatherHr) ? D.signed(g.weatherHr, 0, "%") : "—"; } },
-    { k: "runs", label: "Our total", num: true, sort: function (g) { return g.runs && g.runs.total; }, html: function (g) {
-      var r = g.runs; if (!r || !isNum(r.total)) return "—";
-      return "<b>" + r.total.toFixed(1) + '</b><div class="small dim" style="font-size:11.5px">' + (isNum(r.line) ? "books " + r.line : "no line") + "</div>"; } },
-    { k: "lean", label: "Lean", num: true, sort: function (g) { return g.runs && isNum(g.runs.diff) ? Math.abs(g.runs.diff) : null; }, html: function (g) {
-      var r = g.runs; if (!r || !r.lean) return '<span class="dim">—</span>';
-      return P.sideTag(r.lean) + '<span class="dim small">' + D.signed(r.diff, 1) + "</span>"; } }
+    { k: "expHr", label: "Exp. HR", num: true, sort: function (g) { return g.expHr; }, html: function (g) { return '<b class="cyan" style="font:700 15.5px/1 var(--display)">' + D.fixed(g.expHr, 2) + "</b>"; } },
+    { k: "vsLg", label: "Vs average", num: true, sm: false, sort: function (g) { return g.vsLg; }, html: function (g) { return isNum(g.vsLg) ? '<span class="' + (g.vsLg >= 5 ? "good" : g.vsLg <= -5 ? "cool" : "dim") + '">' + D.signed(g.vsLg, 0, "%") + "</span>" : "—"; } },
+    { k: "wx", label: "Weather", num: true, sort: function (g) { return g.weatherHr; }, html: function (g) { return g.dome ? '<span class="dim">roof</span>' : isNum(g.weatherHr) ? D.signed(g.weatherHr, 0, "%") + ' <span class="dim">HR</span>' : "—"; } },
+    { k: "wxR", label: "", num: true, sm: false, sort: function (g) { return g.weatherR; }, html: function (g) { return g.dome ? "" : isNum(g.weatherR) ? D.signed(g.weatherR, 0, "%") + ' <span class="dim">runs</span>' : ""; } },
+    { k: "total", label: "Total", num: true, sort: function (g) { return g.total; }, html: function (g) { return isNum(g.total) ? "<b>" + g.total + "</b>" : '<span class="dim">—</span>'; } }
   ];
 
+  var zone = function (v, big) { return !isNum(v) ? '<span class="dim">—</span>' : '<b class="' + (Math.abs(v) >= big ? "cyan" : "") + '">' + D.signed(v, 1, "%") + "</b>"; };
   var UMP_COLS = [
-    { k: "name", label: "Plate umpire", html: function (u) { return '<div class="who">' + esc(u.name) + "<small>" + esc(u.game) + " · " + u.n + " games on file</small></div>"; } },
-    { k: "vslg", label: "HR vs league", num: true, sort: function (u) { return u.vslg; }, html: function (u) { return isNum(u.vslg) ? '<b class="' + (u.vslg >= 5 ? "good" : u.vslg <= -5 ? "cool" : "") + '">' + D.signed(u.vslg, 1, "%") + "</b>" : "—"; } },
-    { k: "hrpg", label: "HR / game", num: true, sort: function (u) { return u.hrpg; }, html: function (u) { return D.fixed(u.hrpg, 2); } },
-    { k: "rvslg", label: "Runs vs league", num: true, sort: function (u) { return u.rvslg; }, html: function (u) { return isNum(u.rvslg) ? D.signed(u.rvslg, 1, "%") : "—"; } },
-    { k: "park", label: "At this park", num: true, sort: function (u) { return u.park ? u.park[1] : null; }, html: function (u) { return u.park ? u.park[1].toFixed(2) + ' <span class="dim">HR/g · ' + u.park[0] + " g</span>" : '<span class="dim">—</span>'; } },
-    { k: "last5", label: "Last 5", num: true, sort: function (u) { return u.last5 && u.last5.hrpg; }, html: function (u) { return u.last5 ? D.fixed(u.last5.hrpg, 1) + ' <span class="dim">HR/g</span>' : "—"; } }
+    { k: "name", label: "Plate umpire", html: function (u) { return '<div class="who">' + esc(u.name) + "<small>" + esc(u.game) + " · " + esc(u.time) + "</small></div>"; } },
+    { k: "k", label: "Strikeouts", num: true, sort: function (u) { return u.k; }, html: function (u) { return zone(u.k, 2.5); } },
+    { k: "bb", label: "Walks", num: true, sort: function (u) { return u.bb; }, html: function (u) { return zone(u.bb, 6); } },
+    { k: "n", label: "Games", num: true, sm: false, sort: function (u) { return u.n; }, html: function (u) { return u.n ? String(u.n) : '<span class="dim">new</span>'; } }
   ];
 
   function render() {
@@ -211,18 +211,18 @@ document.addEventListener("DOMContentLoaded", function () {
     /* non-members: the free #1 is the top of the full board, not of a filter */
     if (!m) list = rows.slice(0, 1).concat(rows.slice(1).filter(function (r) { return D.validOdds(r.price); }));
     /* no games (an off day, or the off-season): say that, not "no hitters match these filters" */
-    var dark = !pd.games.length, why = dark ? esc(pd.brief || "No MLB games today.") : "";
+    var dark = !pd.games.length, why = dark ? esc(pd.note || "No MLB games today.") : "";
     document.getElementById("hr-tools").style.display = m && !dark ? "" : "none";
     P.board(document.getElementById("b-hr"), { cols: HR_COLS, rows: list, key: function (r) { return r.player + "|" + r.gamePk; }, expand: hrExpand,
       member: m, free: 1, limit: 40, sort: { k: "prob", dir: "desc" }, lock: { what: "more home run prop" },
       emptyTitle: dark ? "No games today" : null, empty: dark ? why : "No hitters match these filters.", foot: list.length + " hitters · sorted by our chance" });
     var ks = (pd.kprops || []).slice();
     P.board(document.getElementById("b-k"), { cols: K_COLS, rows: ks, key: function (k) { return k.pitcher; }, member: m, free: 0,
-      sort: { k: "diff", dir: "desc" }, lock: { what: "strikeout line", title: D.plural(ks.length, "strikeout projection") + " — unlock with PRO" },
+      sort: { k: "proj", dir: "desc" }, lock: { what: "strikeout line", title: D.plural(ks.length, "strikeout projection") + ", unlocked with PRO" },
       emptyTitle: dark ? "No games today" : "No strikeout lines yet", empty: why });
     var env = pd.games.slice().sort(function (a, b) { return (b.expHr || 0) - (a.expHr || 0); });
     P.board(document.getElementById("b-env"), { cols: ENV_COLS, rows: env, key: function (g) { return String(g.gamePk); }, member: m, free: 0,
-      sort: { k: "expHr", dir: "desc" }, lock: { what: "game", title: D.plural(env.length, "game environment") + " — unlock with PRO" },
+      sort: { k: "expHr", dir: "desc" }, lock: { what: "game", title: D.plural(env.length, "game environment") + ", unlocked with PRO" },
       emptyTitle: dark ? "No games today" : null, empty: why });
     renderUmps();
     renderIntel();
@@ -233,63 +233,60 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function renderUmps() {
-    var pd = S.pd, m = S.member, el = document.getElementById("b-ump");
-    var tonight = pd.games.filter(function (g) { return g.ump; });
-    document.getElementById("ct-ump").textContent = tonight.length || "";
-    if (m && !S.umps) {
-      el.innerHTML = '<div class="skel"></div>';
-      D.get("/pro/umps.json").then(function (u) { S.umps = u || { umps: {} }; renderUmps(); });
-      return;
-    }
-    var U = (S.umps && S.umps.umps) || {};
-    var rows = tonight.map(function (g) {
-      var u = U[g.ump] || {};
-      return { name: g.ump, game: g.away + " @ " + g.home + " · " + g.time, n: u.n || g.umpN || 0, vslg: u.vslg, hrpg: u.hrpg, rvslg: u.rvslg, last5: u.last5, park: u.parks && u.parks[g.home] };
-    });
-    P.board(el, { cols: UMP_COLS, rows: rows, key: function (u) { return u.name + u.game; }, member: m, free: 0, sort: { k: "vslg", dir: "desc" },
-      lock: { what: "umpire", title: "Tonight's plate umpires — unlock with PRO" }, emptyTitle: "No plate umpires assigned yet",
-      empty: "Crews post through the morning — check back closer to first pitch." });
-    var lg = S.umps && S.umps.league;
-    document.getElementById("ump-note").textContent = lg ? "League: " + lg.hrpg.toFixed(2) + " HR and " + lg.rpg.toFixed(1) + " runs per game across " + lg.n.toLocaleString() + " games (" + (S.umps.seasons || "") + ")." : "";
+    var pd = S.pd, rows = pd.umps || [];
+    document.getElementById("ct-ump").textContent = rows.length || "";
+    P.board(document.getElementById("b-ump"), { cols: UMP_COLS, rows: rows, key: function (u) { return u.name + u.game + u.time; }, member: S.member, free: 0, sort: { k: "k", dir: "desc" },
+      lock: { what: "umpire", title: "Tonight's plate umpires, unlocked with PRO" }, emptyTitle: "No plate umpires assigned yet",
+      empty: "Crews post through the morning. Check back closer to first pitch." });
+  }
+
+  /* how the model did on seasons it had not seen */
+  function renderTest() {
+    var t = S.pd.test;
+    if (!t || !t.top10) return;
+    var pc = function (x) { return D.pct(x.w / x.n * 100, 1); }, max = 32;
+    document.getElementById("test-sec").hidden = false;
+    document.getElementById("test-sub").textContent = "Every season from " + t.since + " to " + t.through + ", replayed with a model fitted on the seasons before it and each hitter's numbers as they stood that morning.";
+    document.getElementById("test").innerHTML = P.recordStrip([
+      { v: pc(t.top1), cls: "cyan", l: "Best chance of the night", s: "homered on " + t.top1.w + " of " + t.top1.n.toLocaleString("en-US") + " nights. We'd have said " + D.pct(t.top1.said, 1) },
+      { v: pc(t.top10), cls: "cyan", l: "Ten best a night", s: "homered. We'd have said " + D.pct(t.top10.said, 1) },
+      { v: pc(t.top20), cls: "cyan", l: "Twenty best a night", s: "homered. We'd have said " + D.pct(t.top20.said, 1) }]) +
+      '<div class="card card--pad card--flat mt16"><div class="label" style="margin-bottom:6px">What we said, and what happened</div>' + t.bins.map(function (b, i) {
+        var hi = (t.bins[i + 1] || {}).lo;
+        return '<div class="calrow"><span class="small"><b>' + (hi ? (b.lo ? b.lo + "–" + hi + "%" : "Under " + hi + "%") : b.lo + "% and up") + "</b></span>" +
+          '<span style="display:grid;gap:5px"><span class="meter"><i style="width:' + (b.said / max * 100).toFixed(1) + '%;background:#8E97AD"></i></span><span class="meter"><i style="width:' + (b.hit / max * 100).toFixed(1) + '%"></i></span></span>' +
+          '<span class="small num">' + D.pct(b.said) + ' <span class="dim">said</span> · <b class="cyan">' + D.pct(b.hit) + '</b> <span class="dim">hit</span></span></div>';
+      }).join("") + "</div>" +
+      '<p class="small dim mt12">It has the chances right. That isn\'t the same as beating the books: on the 2026 prices we had on file, our number and theirs were about equally good. The record below is what counts.</p>';
   }
 
   function renderIntel() {
     var pd = S.pd, el = document.getElementById("b-intel"), items = pd.games.length ? pd.intel || [] : [];
-    if (!S.member && items.length) { el.innerHTML = '<div class="tbl-wrap">' + D.lockbar({ title: D.plural(items.length, "intel note") + " for tonight — unlock with PRO", sub: "The slate's standout spots in plain English: top HR environments, weather swings, umpire-and-park combos." }) + "</div>"; return; }
+    if (!S.member && items.length) { el.innerHTML = '<div class="tbl-wrap">' + D.lockbar({ title: D.plural(items.length, "note") + " for tonight, unlocked with PRO", sub: "The night in plain English: where home runs are most likely, whose chance is well above his usual, and which umpires change the zone." }) + "</div>"; return; }
     el.innerHTML = items.length ? '<div class="watch">' + items.map(function (x) {
       return '<a href="#" onclick="return false" style="cursor:default"><span class="ic" aria-hidden="true">' + D.emo(x.icon) + '</span><span><span class="w" style="display:block;margin:0 0 4px">' + esc(x.tag || "") + (x.game ? " · " + esc(x.game) : "") +
         '</span><span class="t" style="display:block">' + esc(x.title) + '</span><span class="s" style="display:block">' + esc(x.text || "") + "</span></span></a>";
-    }).join("") + "</div>" : '<div class="tbl-wrap"><div class="empty"><p>No intel notes tonight.</p></div></div>';
+    }).join("") + "</div>" : '<div class="tbl-wrap"><div class="empty"><p>No notes tonight.</p></div></div>';
   }
 
   function renderTop() {
     var pd = S.pd, picks = FM.picks(pd);
     if (!picks.length) { document.getElementById("top-sec").hidden = true; return; }
     document.getElementById("top-sec").hidden = false;
-    var p = picks[0];
-    var chips = p.factors.map(function (f) { return '<span class="chip chip--sm">' + esc(f.label) + " " + esc(f.txt) + "</span>"; });
-    var card = P.topCard({ sportLabel: "MLB · home run · " + p.game, player: p.player, side: "YES",
-      sub: p.team + " · " + p.why,
-      nums: [{ v: p.oursTxt, l: "Our chance", cls: "cyan" }, { v: p.priceTxt, l: "Books' price" }, { v: isNum(p.edge) ? D.signed(p.edge, 1) : "—", l: "Edge (pts)", cls: p.edge >= 2 ? "good" : p.edge <= -2 ? "bad" : "" }],
-      why: !isNum(p.implied) ? "The best home run chance on our board. No book had posted a price when this went up, so there is no edge to show yet." :
-        "Books imply " + D.pct(p.implied) + (isNum(p.fair) ? " (" + D.pct(p.fair) + " without their margin)" : "") + ". " +
-        (p.value ? "Clears our value bar." : p.edge >= 2 ? "We're higher than the books, but not by enough for a value flag." : p.edge <= -2 ? "Top of our board, but the books are higher still, so it isn't a value flag." : "Top of our board, but not a value flag — the books agree with us on this one."),
-      chips: chips });
-    var second = S.member && picks[1] ? P.topCard({ sportLabel: "MLB · home run · #2 · " + picks[1].game, player: picks[1].player, side: "YES", sub: picks[1].team + " · " + picks[1].why,
-      nums: [{ v: picks[1].oursTxt, l: "Our chance", cls: "cyan" }, { v: picks[1].priceTxt, l: "Books' price" }, { v: isNum(picks[1].edge) ? D.signed(picks[1].edge, 1) : "—", l: "Edge (pts)" }] }, { tag: "PRO", pro: true, plain: true })
-      : P.lockedCard("MLB · the rest of the board", picks.length - 1, "Every priced HR and strikeout prop, ranked — plus game environments, umpires and intel.");
+    var card = P.mlbCard(picks[0], { why: true });
+    var second = S.member && picks[1] ? P.mlbCard(picks[1], { why: true, pro: true })
+      : P.lockedCard("MLB · the rest of the board", picks.length - 1, "Every hitter's home run chance and every starter's strikeouts beside the books' prices, plus game environments and umpires.");
     document.getElementById("top-cards").innerHTML = card + second;
   }
 
   function renderRecord() {
     var r = FM.record(S.rec), el = document.getElementById("rec");
     if (!r) { el.innerHTML = '<div class="note">' + D.IC.info + "<div>The record loads after the first graded night.</div></div>"; return; }
-    var band = (r.cal || []).filter(function (c) { return c.range && /^20/.test(c.range); })[0] || (r.cal || [])[0];
-    var items = [];
-    if (r.top1 && r.top1.n) items.push({ v: r.top1.w + "–" + (r.top1.n - r.top1.w), l: "Free pick (top of board)", s: D.pct(r.top1.w / r.top1.n * 100) + " hit rate over " + r.top1.n + " nights" });
-    if (r.value && r.value.n) items.push({ v: D.signed(r.value.units, 2, "u"), cls: r.value.units >= 0 ? "good" : "bad", l: "Value flags", s: r.value.w + " of " + r.value.n + " hit, graded at the posted price" });
-    if (band) items.push({ v: D.pct(band.act) + ' <small>vs ' + D.pct(band.exp) + "</small>", l: "Calibration · " + band.range.replace("–", "–") + "% band", s: band.n + " props — how often they homered vs how often we said" });
-    if (r.kleans && r.kleans.n) items.push({ v: r.kleans.w + "–" + (r.kleans.n - r.kleans.w), l: "Strikeout calls (retired)", s: "Stopped Aug 25 — record stands" });
+    var items = [], M = r.model;
+    if (r.top1 && r.top1.n) items.push({ v: r.top1.w + "–" + (r.top1.n - r.top1.w), l: "Free pick", s: D.pct(r.top1.w / r.top1.n * 100, 0) + " homered over " + r.top1.n + " nights" });
+    if (r.value && r.value.n) items.push({ v: D.signed(r.value.units, 2, "u"), cls: r.value.units >= 0 ? "good" : "bad", l: "Value flags", s: r.value.w + " of " + r.value.n + " hit, at the posted price" });
+    items.push(M ? { v: M.top1.w + "–" + (M.top1.n - M.top1.w), l: "Free pick since the rebuild", s: M.value.n ? "Value flags " + D.signed(M.value.units, 2, "u") : "2027 on" } : { v: "0–0", l: "Since the rebuild", s: "Starts Opening Day 2027" });
+    if (r.kleans && r.kleans.n) items.push({ v: r.kleans.w + "–" + (r.kleans.n - r.kleans.w), l: "Strikeout calls (retired)", s: "Stopped in August 2026" });
     el.innerHTML = P.recordStrip(items);
     var rec = (S.rec.recent || []).slice(0, 7).map(function (n) {
       var d = String(n.d || ""), date = d.length === 8 ? D.longDate(d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6, 8)) : d;
@@ -336,10 +333,11 @@ document.addEventListener("DOMContentLoaded", function () {
     var f = D.fresh(document.getElementById("fresh"), { built: pd.oddsGenerated || pd.generated, stale: pd.stale, status: pd.status, maxAgeH: 9, forDate: pd.date });
     if (f && f.level === "warn") { var st = document.getElementById("stale"); st.hidden = false; D.banner(st, f.text + ".", f.why); }
     var ss = D.sport("mlb").season;
+    renderTest();
     if (!pd.games.length && !ss.on) {
       document.getElementById("date").textContent = "Off-season";
       document.querySelector(".ph__title").textContent = "MLB props are back " + D.longDate(ss.date).replace(/^\w+, /, "");
-      document.querySelector(".ph__lede").textContent = "Home run and strikeout boards return on Opening Day: our number beside the books' for every hitter and starter on the slate.";
+      document.querySelector(".ph__lede").textContent = "The home run board returns on Opening Day with a rebuilt model. It has been tested on seven seasons it hadn't seen, and the results are below.";
       document.getElementById("boards").innerHTML = D.between("mlb");
       return;
     }

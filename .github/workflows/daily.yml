@@ -30,11 +30,11 @@ jobs:
     outputs:
       problems: ${{ steps.gate.outputs.problems }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Build today's data.json (schedule + forecasts + history match)
+      - name: Build today's data.json (forecasts, what they are worth, starters, umpires)
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
@@ -60,11 +60,7 @@ jobs:
       - name: Mark props feed stale
         if: steps.props.outcome == 'failure'
         run: python scripts/ci/mark_stale.py site/pro/props.json "the odds refresh failed; prices are from the last successful pull"
-      - name: Update umpire dataset (site/pro/umps.json)
-        id: umps
-        continue-on-error: true
-        run: python scripts/pro/ump_detail.py
-      - name: Build PRO HR-prop targets (site/pro/data.json)
+      - name: Build the PRO board (site/pro/data.json)
         id: pro
         continue-on-error: true
         run: python scripts/pro/build.py
@@ -91,7 +87,6 @@ jobs:
           bash scripts/ci/gate.sh --output problems --
           "MLB grading=${{ steps.grade.outcome }}"
           "Props odds=${{ steps.props.outcome }}"
-          "Umpire dataset=${{ steps.umps.outcome }}"
           "PRO card=${{ steps.pro.outcome }}"
           "Carry-forward=${{ steps.carry.outcome }}"
           "Archive push=${{ steps.persist.outcome }}"
@@ -99,7 +94,7 @@ jobs:
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: python scripts/ci/prepare_site.py
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -112,7 +107,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url || steps.retry2.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
       # Pages refuses a deployment while another one is still finishing, and
       # "finishing" outlasts the job that made it (Nov 9, 2026: a publish was
@@ -122,13 +117,13 @@ jobs:
         run: sleep 60
       - id: retry
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
       - if: steps.retry.outcome == 'failure'
         run: sleep 150
       - id: retry2
         if: steps.retry.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   report:
     # The site is live; now make degraded steps visible (red run -> email).

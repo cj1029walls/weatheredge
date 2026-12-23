@@ -23,7 +23,7 @@ Outputs data/cfb/trench_backtest.json with:
 
 Verdict rules printed at the end. No third-party dependencies.
 """
-import functools, json, os, statistics, sys, time, urllib.request
+import functools, json, os, statistics, time, urllib.request
 
 print = functools.partial(print, flush=True)
 
