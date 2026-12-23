@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>NFL Props This Week — Weather Leans vs the Books | DFSRADAR</title>
-<meta name="description" content="This week&#x27;s NFL weather props: quarterbacks, kickers, backs and receivers whose own history in wind and cold says the line is off — beside the books&#x27; line and price. Free top pick weekly.">
+<title>NFL Props This Week — Our Weather Number vs the Books | DFSRADAR</title>
+<meta name="description" content="This week&#x27;s NFL weather props: what the wind, rain and snow leave each passer, receiver and kicker, beside the books&#x27; line and price. Free top pick weekly, graded in public.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://dfsradar.com/props/nfl/">
 <meta name="theme-color" content="#2E3240">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DFSRADAR">
-<meta property="og:title" content="NFL Props This Week — Weather Leans vs the Books | DFSRADAR">
-<meta property="og:description" content="This week&#x27;s NFL weather props: quarterbacks, kickers, backs and receivers whose own history in wind and cold says the line is off — beside the books&#x27; line and price. Free top pick weekly.">
+<meta property="og:title" content="NFL Props This Week — Our Weather Number vs the Books | DFSRADAR">
+<meta property="og:description" content="This week&#x27;s NFL weather props: what the wind, rain and snow leave each passer, receiver and kicker, beside the books&#x27; line and price. Free top pick weekly, graded in public.">
 <meta property="og:url" content="https://dfsradar.com/props/nfl/">
 <meta property="og:image" content="https://dfsradar.com/og-pro.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -36,15 +36,15 @@
 <main class="wrap">
   <section class="ph">
     <div class="ph__eyebrow"><span>NFL props</span><span class="faint">·</span><span id="wk">This week</span></div>
-    <h1 class="ph__title">NFL props: where the weather moves the line</h1>
-    <p class="ph__lede">When the forecast turns, some players' numbers turn with it. We match each quarterback, kicker, back and receiver to their own history in that weather and post the lean beside the books' line and price.</p>
+    <h1 class="ph__title">NFL props: our number for the weather</h1>
+    <p class="ph__lede">Wind, rain and snow take yards and points off everyone, by about the same amount. We work out what that leaves each passer, receiver and kicker, then call the under where the books' line still sits above it.</p>
     <div class="ph__meta"><span class="fresh-slot" id="fresh"></span><span class="chips" id="meta-chips"></span></div>
   </section>
   <div id="stale" class="mt24" hidden></div>
 
   <section class="sec" id="top-sec" hidden>
     <div class="sec__h"><div><h2 class="sec__title">This week's free pick</h2>
-      <p class="sec__sub">Our strongest weather lean with a real line posted — free, and graded like everything else.</p></div>
+      <p class="sec__sub">Our strongest call with a line posted, free and graded like everything else.</p></div>
       <a class="sec__more" href="../../record/#nfl">See the record →</a></div>
     <div class="grid g2" id="top-cards"></div>
   </section>
@@ -52,37 +52,40 @@
   <section class="sec" id="boards">
     <div class="sec__h"><div><h2 class="sec__title">The boards</h2><p class="sec__sub">Tap any row for the reasoning.</p></div></div>
     <div class="seg-scroll" style="margin-bottom:18px"><div class="seg" id="tabs" role="tablist" aria-label="NFL boards">
-      <button type="button" data-tab="leans">Weather props <span class="ct" id="ct-leans"></span></button>
-      <button type="button" data-tab="spots">Game spots <span class="ct" id="ct-spots"></span></button>
-      <button type="button" data-tab="splits">Weather splits <span class="ct" id="ct-splits"></span></button>
-      <button type="button" data-tab="games">The games <span class="ct" id="ct-games"></span></button>
+      <button type="button" data-tab="calls">Calls <span class="ct" id="ct-calls"></span></button>
+      <button type="button" data-tab="numbers">All our numbers <span class="ct" id="ct-numbers"></span></button>
+      <button type="button" data-tab="games">What the weather does <span class="ct" id="ct-games"></span></button>
     </div></div>
-    <div data-panel="leans">
-      <div class="toolbar" id="lean-tools"><select class="select" id="lean-game" aria-label="Game"><option value="">All games</option></select>
-        <label class="check"><input type="checkbox" id="lean-priced"> Priced only</label></div>
-      <div id="b-leans"></div>
-      <p class="small dim mt12"><b>Split</b> = the player's average in this kind of weather against his normal, and how many games it's built on. Lines and prices are the books' — the median across US books when we last pulled them.</p>
-    </div>
-    <div data-panel="spots" hidden><div id="b-spots"></div>
-      <p class="small dim mt12">Schedule spots: body clock, rest and travel, plus team totals in the cold. <b>Watch</b> means worth knowing, not a bet on its own.</p></div>
-    <div data-panel="splits" hidden><div id="b-splits"></div>
-      <p class="small dim mt12">Every player we track in this week's weather games, split for that game's conditions — the raw material behind the leans. Build your own.</p></div>
-    <div data-panel="games" hidden><div id="b-games"></div></div>
+    <div class="toolbar" id="tools"><select class="select" id="game" aria-label="Game"><option value="">All games</option></select></div>
+    <div data-panel="calls"><div id="b-calls"></div>
+      <p class="small dim mt12">Always the under: weather only takes away. A call keeps the line and price it was posted at, and that's what it's graded on. Lines and prices are the books', the median across US books at our last pull.</p>
+      <div id="earlier"></div></div>
+    <div data-panel="numbers" hidden><div id="b-numbers"></div>
+      <p class="small dim mt12"><b>Gap</b> is how far the books' line sits above our number. A passer becomes a call at 3%, a kicker at 8% and a receiver at 10%, because their numbers are that much harder to pin down.</p></div>
+    <div data-panel="games" hidden><div id="b-games"></div>
+      <p class="small dim mt12">Change against a calm, mild, dry day. Running isn't listed because it hasn't moved with weather.</p></div>
+  </section>
+
+  <section class="sec" id="test-sec" hidden>
+    <div class="sec__h"><div><h2 class="sec__title">Does it hold up?</h2><p class="sec__sub">Past seasons replayed one at a time, each with only what was known before it. Weather is measured the same way as our forecast.</p></div></div>
+    <div id="test"></div>
   </section>
 
   <section class="sec">
-    <div class="sec__h"><div><h2 class="sec__title">The NFL record</h2><p class="sec__sub">Every lean graded against the box score — props at the line and price that was posted.</p></div>
+    <div class="sec__h"><div><h2 class="sec__title">The NFL record</h2><p class="sec__sub">Every call graded against the box score, at the line and price that was posted.</p></div>
       <a class="sec__more" href="../../record/#nfl">Full record →</a></div>
     <div id="rec"></div><div id="rec-recent" class="mt16"></div>
   </section>
 
   <section class="sec"><div class="grid g2">
-    <details class="more"><summary>How a weather lean is made</summary><div class="in">
-      <p>A lean needs two things: a forecast strong enough to matter (15+ mph wind, or a sub-40° kickoff) and a player whose own games in that weather moved his number — quarterbacks down 8%+ in wind over 5+ games, receivers down 10%+, backs up 5%+ when the wind pushes teams to run.</p>
-      <p>He also needs a real role: a posted line at the sportsbooks, or a regular part in his team's last game. The split, its sample and the forecast behind it are on every row, so you can judge the small samples yourself.</p>
+    <details class="more"><summary>How our number is made</summary><div class="in">
+      <p>We start from what the player has done lately, his most recent games counting most, and set it at the middle of his range, where the books hang a line. Then we take off what the forecast has cost players at his position across the league: wind (more above 12 mph), cold, rain and snow.</p>
+      <p>Game totals work the other way round. In games with 12 mph or more at kickoff, the closing total has been too high often enough to call the under on its own.</p>
+      <p>Calls post inside three days of kickoff, when a wind forecast can be trusted, and only for players the books have a line on.</p>
     </div></details>
-    <details class="more"><summary>What "the books' number" means</summary><div class="in">
-      <p>Lines and prices are the sportsbooks' own — the median across US books at our last pull, never ours. Books post player props a few days out; leans can appear before their prices do.</p>
+    <details class="more"><summary>What changed on December 23</summary><div class="in">
+      <p>Our calls used to come from each player's own games in wind or cold. Before the playoffs we replayed nine seasons of them, and a player's own history in bad weather said nothing about his next bad-weather game. The weather itself did, for everyone at the position. So the board now uses that.</p>
+      <p>We dropped the calls that didn't survive the test: running backs to go over, receptions, team totals in the cold and travel spots. Everything already posted stays in the record, and the new calls are counted beside it.</p>
     </div></details>
   </div></section>
 </main>
@@ -93,108 +96,94 @@ document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   var D = DR, FN = F.nfl, esc = D.esc, isNum = D.isNum;
   D.shell({ section: "props", sport: "nfl" });
-  var S = { pro: null, rec: null, wx: null, member: false, game: "", priced: false };
-  var SPOT_K = { "SPOT": 1, "COLD": 1, "REF TOTAL": 1 };
+  var S = { pro: null, rec: null, wx: null, member: false, game: "" };
+  var WHY = { early: "Too early", wait: "No line yet", pass: "Books already there" };
 
-  function leanExpand(p) {
-    return (p.phase !== "pre" ? '<p class="small dim" style="margin-bottom:8px">' + (p.phase === "live" ? "This game is under way." : "This game has been played.") + " The call is locked as posted and grades after the week's box scores are in.</p>" : "") +
-      '<p class="why" style="max-width:none"><b>Why:</b> ' + esc(p.why) + "</p>" +
-      (isNum(p.atd) ? '<p class="small dim mt8">Anytime TD (books\' price, context only): ' + D.odds(p.atd) + "</p>" : "") +
-      '<p class="small mt8"><a href="../../nfl/#g=' + encodeURIComponent(gameId(p.game)) + '">Open the ' + esc(p.gameTxt) + " forecast →</a></p>";
-  }
   function gameId(key) {
-    var d = S.wx; if (!d) return "";
-    var ab = key.split("@");
-    var g = d.games.filter(function (x) { return x.away === ab[0] && x.home === ab[1]; })[0];
+    var d = S.wx, ab = key.split("@"), g = d && d.games.filter(function (x) { return x.away === ab[0] && x.home === ab[1]; })[0];
     return g ? g.id : "";
   }
-  function books(p) { return D.validOdds(p.price) ? "<b>" + D.odds(p.price) + "</b>" + N.bestLine(p) : '<span class="dim">' + (p.side === "WATCH" ? "info" : "not posted") + "</span>"; }
-  var COLS = [
-    { k: "player", label: "Player · prop", html: function (p, i, free) {
-      return '<div class="who">' + esc(p.player) + " " + D.phaseChip(p.phase) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + esc(p.market) + " · " + esc(p.gameTxt) + "</small></div>"; } },
-    { k: "lean", label: "Lean", html: function (p) { return '<span class="nb">' + P.sideTag(p.side) + (isNum(p.line) ? '<b class="tnum">' + p.line + "</b>" : "") + '</span><span class="show-sm"><br><span class="small">' + books(p) + "</span></span>"; } },
-    { k: "price", label: "Books", num: true, sm: false, sort: function (p) { return D.validOdds(p.price) ? p.price : null; }, html: books },
-    { k: "delta", label: "Split", num: true, sort: function (p) { return isNum(p.delta) ? Math.abs(p.delta) : null; }, html: function (p) {
-      return isNum(p.delta) ? '<b class="' + (p.delta >= 5 ? "good" : p.delta <= -5 ? "cool" : "") + '">' + D.signed(p.delta, 0, "%") + "</b>" + (p.n ? '<div class="small dim nb" style="font-size:11.5px">' + p.n + " games</div>" : "") : '<span class="dim">—</span>'; } },
-    { k: "factor", label: "Weather", num: true, sm: false, html: function (p) { return '<span class="chip chip--sm">' + esc(p.factor) + "</span>"; } }
-  ];
-  var SPOT_COLS = [
-    { k: "who", label: "Spot", html: function (p) { return '<div class="who">' + esc(p.player) + " " + D.phaseChip(p.phase) + "<small>" + esc(p.market) + " · " + esc(p.gameTxt) + "</small></div>"; } },
-    { k: "side", label: "Lean", html: function (p) { return P.sideTag(p.side); } },
-    { k: "why", label: "Why", html: function (p) { return '<span class="why" style="display:block;font-size:13px">' + esc(p.why) + "</span>"; } }
-  ];
-
-  function splitRows() {
-    var out = [];
-    (S.pro.games || []).forEach(function (g) {
-      var e = g.edge || {}, wx = g.wx || {};
-      if (!wx || wx.dome) return;
-      var cond = wx.wind >= 12 ? "windy" : wx.temp < 40 ? "cold" : null;
-      if (!cond) return;
-      var add = function (pos, obj, fld, lab) {
-        Object.keys(obj || {}).forEach(function (nm) {
-          var p = obj[nm], s = p[cond], b = p.base;
-          if (!s || !b || !isNum(s[fld])) return;
-          out.push({ nm: nm, team: p.team, pos: pos, game: F.pairing(g), phase: FN.phase(g), cond: cond, v: s[fld], b: b[fld], delta: s.delta, n: s.g, lab: lab,
-            fc: cond === "windy" ? wx.wind + " mph" : wx.temp + "°" });
-        });
-      };
-      add("QB", e.qbs, "ypg", "pass yds/gm"); add("RB", e.rbs, "ypg", "rush yds/gm"); add("WR/TE", e.wrs, "recG", "rec/gm");
-      Object.keys(e.kickers || {}).forEach(function (nm) {
-        var k = e.kickers[nm], s = k[cond];
-        if (!s || !k.all) return;
-        out.push({ nm: nm, team: k.team, pos: "K", game: F.pairing(g), phase: FN.phase(g), cond: cond, v: s.pct, b: k.all.pct, delta: s.pct - k.all.pct, n: s.att, lab: "FG%", fc: cond === "windy" ? wx.wind + " mph" : wx.temp + "°", att: true });
-      });
-    });
-    return out;
+  function expand(p) {
+    var now = p.raw.now;
+    return (p.phase !== "pre" ? '<p class="small dim" style="margin-bottom:8px">' + (p.phase === "live" ? "This game is under way." : "This game has been played.") + " The call is locked as posted and grades once the week's box scores are in.</p>" : "") +
+      '<p class="why" style="max-width:none">' + esc(p.why) + "</p>" +
+      (p.status === "pass" ? '<p class="small dim mt8">Not a call: the books\' line is ' + (p.gap > 0 ? "only " + D.fixed(p.gap, 0) + "% above" : "already below") + " our number, so the weather is priced in.</p>" : "") +
+      (p.status === "early" ? '<p class="small dim mt8">Not a call yet: kickoff is more than three days off.</p>' : "") +
+      (now && isNum(now.line) ? '<p class="small dim mt8">Posted at ' + p.line + ". The books are at " + now.line + (D.validOdds(now.price) ? " (" + D.odds(now.price) + ")" : "") + " now.</p>" : "") +
+      '<p class="small mt8"><a href="../../nfl/#g=' + encodeURIComponent(gameId(p.game)) + '">Open the ' + esc(p.gameTxt) + " forecast →</a></p>";
   }
-  var SPLIT_COLS = [
-    { k: "nm", label: "Player", html: function (r) { return '<div class="who">' + esc(r.nm) + " " + D.phaseChip(r.phase) + "<small>" + esc(r.pos) + " · " + esc(r.team) + " · " + esc(r.game) + "</small></div>"; } },
-    { k: "fc", label: "Forecast", sm: false, html: function (r) { return '<span class="chip chip--sm">' + (r.cond === "windy" ? "Wind " : "Cold ") + esc(r.fc) + "</span>"; } },
-    { k: "v", label: "In this weather", num: true, html: function (r) { return "<b>" + D.fixed(r.v, r.lab === "FG%" ? 0 : 1) + (r.lab === "FG%" ? "%" : "") + '</b> <span class="dim">/ ' + D.fixed(r.b, r.lab === "FG%" ? 0 : 1) + (r.lab === "FG%" ? "%" : "") + '</span><div class="small dim" style="font-size:11.5px">' + esc(r.lab) + "</div>"; } },
-    { k: "delta", label: "Vs normal", num: true, sort: function (r) { return r.delta; }, html: function (r) { return '<b class="' + (r.delta >= 5 ? "good" : r.delta <= -5 ? "cool" : "") + '">' + D.signed(r.delta, 0, r.lab === "FG%" ? " pts" : "%") + "</b>"; } },
-    { k: "n", label: "Sample", num: true, sm: false, sort: function (r) { return r.n; }, html: function (r) { return r.n + (r.att ? " att" : " games"); } }
+  function books(p) { return D.validOdds(p.price) ? "<b>" + D.odds(p.price) + "</b>" + N.bestLine(p) : '<span class="dim">' + (isNum(p.line) ? "no price" : "not posted") + "</span>"; }
+  function who(p, free) {
+    return '<div class="who">' + esc(p.player) + " " + D.phaseChip(p.phase) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + esc(p.market) + " · " + esc(p.gameTxt) + "</small></div>";
+  }
+  function gapHtml(p) { return isNum(p.gap) ? '<b class="' + (p.status === "call" ? "good" : "") + '">' + D.signed(p.gap, 0, "%") + "</b>" : '<span class="dim">—</span>'; }
+  var COLS = [
+    { k: "player", label: "Player · prop", html: function (p, i, free) { return who(p, free); } },
+    { k: "lean", label: "Call", html: function (p) { return '<span class="nb">' + P.sideTag(p.side) + (isNum(p.line) ? '<b class="tnum">' + p.line + "</b>" : "") + '</span><span class="show-sm"><br><span class="small">' + books(p) + "</span></span>"; } },
+    { k: "ours", label: "Our number", num: true, sort: function (p) { return p.ours; }, html: function (p) { return p.k === "TOTAL" ? '<span class="dim" title="Totals are called on wind alone">wind</span>' : '<b class="cyan">' + N.oursTxt(p) + "</b>"; } },
+    { k: "price", label: "Books", num: true, sm: false, sort: function (p) { return D.validOdds(p.price) ? p.price : null; }, html: books },
+    { k: "gap", label: "Gap", num: true, sm: false, sort: function (p) { return p.gap; }, html: gapHtml }
   ];
+  var NUM_COLS = [
+    { k: "player", label: "Player · prop", html: function (p) { return who(p, false); } },
+    { k: "form", label: "Lately", num: true, sm: false, sort: function (p) { return p.form; }, html: function (p) { return isNum(p.form) ? D.fixed(p.form, p.k === "KICK" ? 1 : 0) : '<span class="dim">—</span>'; } },
+    { k: "fx", label: "Weather", num: true, sm: false, sort: function (p) { return -p.fx; }, html: function (p) { return isNum(p.fx) ? '<span class="cool">' + D.signed(p.fx, 0, "%") + "</span>" : "—"; } },
+    { k: "ours", label: "Our number", num: true, sort: function (p) { return p.ours; }, html: function (p) { return p.k === "TOTAL" ? '<span class="dim">wind</span>' : '<b class="cyan">' + N.oursTxt(p) + "</b>"; } },
+    { k: "line", label: "Books", num: true, sort: function (p) { return p.line; }, html: function (p) { return isNum(p.line) ? "<b>" + p.line + "</b>" : '<span class="dim">—</span>'; } },
+    { k: "gap", label: "Gap", num: true, sm: false, sort: function (p) { return p.gap; }, html: gapHtml },
+    { k: "status", label: "", html: function (p) { return p.status === "call" ? P.sideTag(p.side) : '<span class="small dim">' + (WHY[p.status] || "") + "</span>"; } }
+  ];
+  function fxCell(k) { return function (g) { var f = g.wx && g.wx.fx, v = f && f[k]; return !isNum(v) ? '<span class="dim">—</span>' : v <= -3 ? '<b class="cool">' + D.signed(v, 0, "%") + "</b>" : '<span class="dim">normal</span>'; }; }
+  function fxSort(k) { return function (g) { var f = g.wx && g.wx.fx; return f && isNum(f[k]) ? -f[k] : null; }; }
   var GAME_COLS = [
-    { k: "g", label: "Game", html: function (g) { return '<div class="who">' + esc(FN.name(g.away)) + " " + F.vs(g) + " " + esc(FN.name(g.home)) + " " + D.phaseChip(FN.phase(g)) + "<small>" + esc(g.day + " " + (g.date || "").slice(5).replace("-", "/") + " · " + g.time) + " · " + esc(g.stadium) + "</small></div>"; } },
+    { k: "g", label: "Game", html: function (g) { return '<div class="who">' + esc(FN.name(g.away)) + " " + F.vs(g) + " " + esc(FN.name(g.home)) + " " + D.phaseChip(FN.phase(g)) + "<small>" + esc(g.day + " " + (g.date || "").slice(5).replace("-", "/") + " · " + g.time) + "</small></div>"; } },
     { k: "wx", label: "Forecast", html: function (g) { var w = g.wx; return !w ? '<span class="dim">not in range yet</span>' : w.dome ? '<span class="dim">roof</span>' : w.temp + "° · " + w.wind + " mph" + (w.sky ? ' <span class="dim">' + esc(w.sky.toLowerCase()) + "</span>" : ""); } },
-    { k: "spread", label: "Spread", num: true, sm: false, html: function (g) { return esc(g.spread || "—"); } },
-    { k: "total", label: "Total", num: true, sort: function (g) { return g.total; }, html: function (g) { return isNum(g.total) ? String(g.total) : "—"; } },
-    { k: "n", label: "Leans", num: true, sm: false, sort: function (g) { return (g.leans || []).length; }, html: function (g) { var n = (g.leans || []).length; return n ? "<b>" + n + "</b>" : '<span class="dim">0</span>'; } }
+    { k: "pts", label: "Points", num: true, sort: fxSort("pts"), html: fxCell("pts") },
+    { k: "pass", label: "Passing yards", num: true, sm: false, sort: fxSort("pass"), html: fxCell("pass") },
+    { k: "kick", label: "Kicking points", num: true, sm: false, sort: fxSort("kick"), html: fxCell("kick") },
+    { k: "total", label: "Total", num: true, sm: false, sort: function (g) { return g.total; }, html: function (g) { return isNum(g.total) ? String(g.total) : "—"; } }
   ];
 
   function render() {
-    var m = S.member, all = FN.picks(S.pro);
-    var props = all.filter(function (p) { return !SPOT_K[p.k]; }), spots = all.filter(function (p) { return SPOT_K[p.k]; });
-    var list = props.filter(function (p) { return (!S.game || p.game === S.game) && (!S.priced || p.priced); });
-    var started = function (p) { return p.phase !== "pre"; };
-    document.getElementById("lean-tools").style.display = m ? "" : "none";
-    P.board(document.getElementById("b-leans"), { cols: COLS, rows: list, key: function (p) { return p.player + p.game + p.k; }, expand: leanExpand, member: m, free: 1, last: started,
-      sort: { k: "delta", dir: "desc" }, lock: { what: "weather lean" }, emptyTitle: "No weather props this week", empty: "Leans appear when the forecast turns strong enough — wind 15+ mph or a sub-40° kickoff." });
-    P.board(document.getElementById("b-spots"), { cols: SPOT_COLS, rows: spots, key: function (p) { return p.player + p.game + p.k; }, member: m, free: 0, last: started,
-      lock: { what: "spot", title: D.plural(spots.length, "game spot") + " — unlock with PRO" }, emptyTitle: "No spots this week" });
-    var sr = splitRows();
-    P.board(document.getElementById("b-splits"), { cols: SPLIT_COLS, rows: sr, key: function (r) { return r.nm + r.game + r.pos; }, member: m, free: 0, limit: 40, last: started,
-      sort: { k: "delta", dir: "asc" }, lock: { what: "split", title: D.plural(sr.length, "player split") + " for this week's weather — unlock with PRO" },
-      emptyTitle: "No weather games this week", empty: "Splits show for games forecast at 12+ mph wind or under 40°." });
+    var m = S.member, inGame = function (p) { return !S.game || p.game === S.game; }, started = function (p) { return p.phase !== "pre"; };
+    var key = function (p) { return p.player + p.game + p.k; };
+    var calls = FN.picks(S.pro), nums = FN.numbers(S.pro), waiting = nums.length - calls.length;
+    document.getElementById("tools").style.display = m && nums.length ? "" : "none";
+    P.board(document.getElementById("b-calls"), { cols: COLS, rows: calls.filter(inGame), key: key, expand: expand, member: m, free: 1, last: started,
+      lock: { what: "weather call" }, emptyTitle: nums.length ? "No call yet" : "No calls this week",
+      empty: waiting ? "We have " + D.plural(waiting, "number") + " ready for this week's weather. A call posts inside three days of kickoff, where the books' line sits above ours."
+        : "Nothing on the slate is windy or wet enough to change a number. That's a normal week, and no play is the right play." });
+    P.board(document.getElementById("b-numbers"), { cols: NUM_COLS, rows: nums.filter(inGame), key: key, expand: expand, member: m, free: 0, limit: 60, last: started,
+      sort: { k: "gap", dir: "desc" }, lock: { what: "number", title: D.plural(nums.length, "number") + " for this week's weather, unlocked with PRO" },
+      emptyTitle: "No weather games this week", empty: "Numbers show for games where the forecast takes 6% or more off a player's day." });
     var gs = (S.pro.games || []).slice();
-    P.board(document.getElementById("b-games"), { cols: GAME_COLS, rows: gs, key: function (g) { return g.away + g.home; }, member: true, free: 99, last: function (g) { return FN.phase(g) !== "pre"; }, sort: { k: "n", dir: "desc" } });
-    document.getElementById("ct-leans").textContent = props.length;
-    document.getElementById("ct-spots").textContent = spots.length;
-    document.getElementById("ct-splits").textContent = sr.length;
+    P.board(document.getElementById("b-games"), { cols: GAME_COLS, rows: gs, key: function (g) { return g.away + g.home; }, member: true, free: 99, last: function (g) { return FN.phase(g) !== "pre"; }, sort: { k: "pts", dir: "desc" } });
+    document.getElementById("ct-calls").textContent = calls.length;
+    document.getElementById("ct-numbers").textContent = nums.length;
     document.getElementById("ct-games").textContent = gs.length;
+    var old = S.pro.earlier || [];
+    document.getElementById("earlier").innerHTML = !old.length ? "" : '<details class="more mt16"><summary>' + D.plural(old.length, "call") + " posted earlier this week under the old rules</summary><div class=\"in\"><p>They went up before the change on December 23, so they stay in the record and will be graded. We wouldn't make them today.</p>" +
+      (m ? "<p>" + old.map(function (l) { return esc(l.who) + " " + esc(String(l.side || "").toLowerCase()) + (isNum(l.line) ? " " + l.line : "") + (l.prop ? " " + esc(l.prop) : " the total") + ' <span class="dim">' + esc(String(l.game).replace("@", " @ ")) + "</span>"; }).join("<br>") + "</p>" : "") + "</div></details>";
   }
 
   function renderTop() {
-    var picks = FN.picks(S.pro).filter(function (p) { return !SPOT_K[p.k] && p.phase === "pre"; });
-    if (!picks.length) { document.getElementById("top-sec").hidden = true; return; }
-    document.getElementById("top-sec").hidden = false;
-    var mk = function (p, free) {
-      return P.topCard({ sportLabel: "NFL · " + p.market.toLowerCase() + " · " + p.gameTxt, player: p.player, side: p.side, sub: (p.team ? p.team + " · " : "") + p.factor + " split",
-        nums: [{ v: isNum(p.line) ? String(p.line) : "—", l: "Books' line" }, { v: D.validOdds(p.price) ? D.odds(p.price) : "—", l: "Books' price" }, { v: isNum(p.delta) ? D.signed(p.delta, 0, "%") : "—", l: "In this weather", cls: p.delta <= -5 ? "cool" : p.delta >= 5 ? "good" : "" }],
-        why: esc(p.why) }, free ? {} : { tag: "PRO", pro: true, plain: true });
-    };
-    document.getElementById("top-cards").innerHTML = mk(picks[0], true) + (S.member && picks[1] ? mk(picks[1], false) : P.lockedCard("NFL · the rest of the board", picks.length - 1, "Every weather lean, the game spots and the player splits behind them."));
+    var picks = FN.picks(S.pro).filter(function (p) { return p.phase === "pre"; });
+    document.getElementById("top-sec").hidden = !picks.length;
+    if (!picks.length) return;
+    document.getElementById("top-cards").innerHTML = P.nflCard(picks[0], { why: true }) + (S.member && picks[1] ? P.nflCard(picks[1], { why: true, pro: true }) : P.lockedCard("NFL · the rest of the board", picks.length - 1, "Every weather call this week, and our number for each player the forecast touches."));
+  }
+
+  function renderTest() {
+    var t = S.pro.test;
+    if (!t || !t.pass) return;
+    var pc = function (x) { return D.pct(x.w / x.n * 100, 0); }, T = t.total;
+    document.getElementById("test-sec").hidden = false;
+    document.getElementById("test").innerHTML = P.recordStrip([
+      { v: pc(t.pass.weather), cls: "cyan", l: "Passers under their usual", s: "of " + t.pass.weather.n.toLocaleString() + " starts in weather like this, against " + pc(t.pass.calm) + " in calm" },
+      { v: pc(t.kick.weather), cls: "cyan", l: "Kickers under their usual", s: "of " + t.kick.weather.n.toLocaleString() + " games, against " + pc(t.kick.calm) + " in calm" },
+      { v: pc(T), cls: "cyan", l: "Totals under in 12+ mph", s: T.w + "–" + (T.n - T.w) + " against the closing number since " + T.since + ". Last three seasons " + T.recent.w + "–" + (T.recent.n - T.recent.w) },
+      { v: pc(t.pass.ours), l: "Passers under our number", s: "Half is the goal: it means our number is set in the right place" }]) +
+      '<p class="small dim mt12">"Usual" is the middle of a player\'s last ten games. Books shade their lines for weather too, by about 5% on the windy passers we\'ve had lines for this season, so the edge at a posted line is smaller than these gaps. The record below is what counts.</p>';
   }
 
   function renderRecord() {
@@ -202,14 +191,14 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!r) { el.innerHTML = '<div class="note">' + D.IC.info + "<div>The NFL record starts after the first graded week.</div></div>"; return; }
     var graded = [];
     (S.rec.recent || []).forEach(function (w) { (w.leans || []).forEach(function (l) { graded.push(Object.assign({ week: w.week }, l)); }); });
-    var u = r.units;                    // season-long, at the posted price
-    var items = [{ v: r.overall.w + "–" + (r.overall.n - r.overall.w), l: "All leans", s: r.overall.n ? D.pct(r.overall.w / r.overall.n * 100, 0) + " over " + D.plural(r.weeks, "week") : "" }];
+    var u = r.units, M = r.model;       // season-long, at the posted price; M = calls made since the Dec 23 change
+    var items = [{ v: r.overall.w + "–" + (r.overall.n - r.overall.w), l: "All calls", s: r.overall.n ? D.pct(r.overall.w / r.overall.n * 100, 0) + " over " + D.plural(r.weeks, "week") : "" }];
+    if (M) items.push({ v: M.w + "–" + (M.n - M.w), l: "Since the change", s: M.n ? "Calls from our weather number" : "New calls start this week" });
     if (r.props && r.props.n) items.push({ v: r.props.w + "–" + (r.props.n - r.props.w), l: "Player props", s: "Graded at the posted line" });
-    if (u && u.n) items.push({ v: D.signed(u.u, 2, "u"), cls: u.u >= 0 ? "good" : "bad", l: "At the posted price", s: D.plural(u.n, "priced lean") + " · 1 unit each" });
-    Object.keys(r.byKind || {}).slice(0, 2).forEach(function (k) { var b = r.byKind[k]; items.push({ v: b.w + "–" + (b.n - b.w), l: k.toLowerCase(), s: "" }); });
+    if (u && u.n) items.push({ v: D.signed(u.u, 2, "u"), cls: u.u >= 0 ? "good" : "bad", l: "At the posted price", s: D.plural(u.n, "priced call") + " · 1 unit each" });
     el.innerHTML = P.recordStrip(items) + P.corrections(S.rec.corrections);
     var list = graded.slice(0, 12).map(function (l) {
-      return { res: l.hit === true ? "w" : l.hit === false ? "l" : "p", title: esc(l.who) + " · " + esc(l.side.toLowerCase()) + (l.line != null ? " " + l.line : "") + (l.prop ? " " + esc(l.prop) : ""),
+      return { res: l.hit === true ? "w" : l.hit === false ? "l" : "p", title: esc(l.who) + " · " + esc(l.side.toLowerCase()) + (l.line != null ? " " + l.line : "") + (l.prop && l.k !== "TOTAL" ? " " + esc(l.prop) : ""),
         sub: esc(F.weekKey(l.week, true)) + " · " + esc(l.game || "") + (l.act != null ? " · actual " + l.act : ""),
         right: D.validOdds(l.price) ? D.odds(l.price) : "" };
     });
@@ -223,15 +212,14 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("wk").textContent = FN.week((S.pro.games || [])[0]) || FN.week(S.pro) || "This week";
     var f = D.fresh(document.getElementById("fresh"), { built: S.pro.updated, stale: S.pro.stale, status: S.pro.status, maxAgeH: 30 });
     if (f && f.level === "warn") { var st = document.getElementById("stale"); st.hidden = false; D.banner(st, f.text + ".", f.why); }
-    var picks = FN.picks(S.pro);
-    document.getElementById("meta-chips").innerHTML = '<span class="chip">' + D.plural(picks.filter(function (p) { return !SPOT_K[p.k]; }).length, "weather prop") + "</span>" +
-      '<span class="chip">' + picks.filter(function (p) { return p.priced; }).length + " priced</span>" + '<span class="chip">' + D.plural(S.pro.games.length, "game") + "</span>";
-    var sel = document.getElementById("lean-game");
+    var nums = FN.numbers(S.pro), nc = FN.picks(S.pro).length;
+    document.getElementById("meta-chips").innerHTML = '<span class="chip">' + D.plural(nc, "call") + '</span><span class="chip">' + D.plural(nums.length, "number") + '</span><span class="chip">' + D.plural(S.pro.games.length, "game") + "</span>";
+    renderTest();
+    var sel = document.getElementById("game");
     S.pro.games.forEach(function (g) { var o = document.createElement("option"); o.value = g.away + "@" + g.home; o.textContent = F.pairing(g) + " · " + g.day + " " + g.time; sel.appendChild(o); });
     var want = D.hashParam("game"); if (want) { sel.value = want; S.game = want; }
     sel.addEventListener("change", function (e) { S.game = e.target.value; render(); });
-    document.getElementById("lean-priced").addEventListener("change", function (e) { S.priced = e.target.checked; render(); });
-    D.tabs(document.getElementById("tabs"), null, "nfl-props-tab");
+    D.tabs(document.getElementById("tabs"), null, "nfl-props-tab2");
     D.gate.on(function (st) { S.member = st === "member"; renderTop(); render(); });
   });
 });

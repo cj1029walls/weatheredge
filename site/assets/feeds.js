@@ -71,27 +71,48 @@
     return isNum(g.windDir) ? "Field drawn north–south with the wind by compass: we don't have this field's direction on file."
       : "Wind drawn at its forecast angle to the field. The forecast gives the angle, not which end it blows toward.";
   }
-  /* Reasons a game is worth watching for weather (both leagues). What cold and
-     heat have done was measured on Dec 23, 2026 against mild, calm games at the
-     same stadiums: freezing without wind -1% NFL / -4% college (inside the
-     noise), freezing with 12+ mph -10% / -21%, 88 and hotter +2% / 0%. */
-  function footballReasons(g, windAt, coldWindy) {
-    var R = [];
+  /* What this weather does to a game, from the feed's own tested numbers (g.fx,
+     scripts/effects.py): percent against a calm, mild, dry day, one size for the
+     whole league. "about 9% fewer passing yards" */
+  function passFx(g) { var f = g && g.fx; return f ? (isNum(f.pass) ? f.pass : f.pa) : null; }
+  function fxTxt(g) {
+    var p = passFx(g), t = g && g.fx && g.fx.pts, b = [];
+    if (isNum(p) && p <= -3) b.push("about " + -p + "% fewer passing yards");
+    if (isNum(t) && t <= -3) b.push((b.length ? "" : "about ") + -t + "% fewer points");
+    return b.join(" and ");
+  }
+  /* the card's fourth tile and the bars in a game's full view, both leagues */
+  function fxTile(g) {
+    var v = g.fx && g.fx.pts, big = isNum(v) && v <= -3;
+    return [!isNum(v) ? "—" : big ? '<span class="cool">' + D.signed(v, 0, "%") + "</span>" : "Normal", !isNum(v) ? "No scoring effect on file" : big ? "Points in weather like this" : "Scoring in weather like this"];
+  }
+  function fxBars(rows) {                      // [label, percent | null, note]; null says it does not move
+    return rows.map(function (r) {
+      return isNum(r[1]) && r[1] <= -3 ? D.impact(r[0], r[1]) :
+        '<div class="imp"><span class="k">' + D.esc(r[0]) + '</span><span class="small dim" style="grid-column:span 2">' + D.esc(r[2] || "No real change") + "</span></div>";
+    }).join("");
+  }
+  /* Reasons a game is worth watching for weather (both leagues). Heat on its own
+     has not moved scoring in either; neither has cold without wind in the NFL. */
+  function footballReasons(g, windAt) {
+    var R = [], fx = fxTxt(g);
     if (delayOf(g) && g.delay.level !== "watch" || wetPct(g) >= 40) {
       var p = wetPct(g), snow = g.wet === "snow";
       R.push({ sev: p >= 70 ? 4 : 3, icon: D.wx(snow || g.wet === "mix" ? "snow" : "rain"), tone: p >= 70 ? "bad" : "warn", title: wetWord(g) + ": " + p + "% during the game",
-        sub: snow ? "Snow makes footing, kicks and the deep ball harder." : "A wet ball means more fumbles and fewer completions downfield.", short: p + "% " + wetWord(g).toLowerCase() });
+        sub: snow ? "Snow makes footing, kicks and the deep ball harder." : "A wet ball is harder to throw and catch downfield.", short: p + "% " + wetWord(g).toLowerCase() });
     }
     if (isNum(g.wind) && g.wind >= windAt) {
       var ax = g.ax == null || !g.windClass ? windFrom(g) : fieldAxis(g);
       R.push({ sev: g.wind >= 20 ? 4 : 3, icon: D.wx("wind"), tone: "cool", title: g.wind + " mph wind" + (ax ? ", " + ax : ""),
-        sub: (gusty(g) ? "Gusts to " + g.gust + ". " : "") + "Deep passing and long kicks are what wind takes away first.", short: g.wind + " mph" + (ax ? " " + ax : "") });
+        pre: gusty(g) ? "Gusts to " + g.gust + ". " : "", sub: "The passing game is what wind takes away first.", short: g.wind + " mph" + (ax ? " " + ax : "") });
     } else if (gusty(g) && g.gust >= 30) {
-      R.push({ sev: 2, icon: D.wx("wind"), tone: "cool", title: "Gusts to " + g.gust + " mph", sub: "Steady wind is only " + g.wind + " mph, but gusts move kicks and deep throws.", short: "gusts to " + g.gust + " mph" });
+      R.push({ sev: 2, icon: D.wx("wind"), tone: "cool", title: "Gusts to " + g.gust + " mph", sub: "Steady wind is only " + g.wind + " mph.", short: "gusts to " + g.gust + " mph" });
     }
-    if (isNum(g.temp) && g.temp <= 32 && g.wind >= 12) R.push({ sev: 3, icon: D.wx("cold"), tone: "cool", title: "Freezing and windy: " + g.temp + "°, " + g.wind + " mph", sub: "Games like that have scored about " + coldWindy + " less than mild, calm ones.", short: g.temp + "°" });
+    if (isNum(g.temp) && g.temp <= 32 && g.wind >= 12) R.push({ sev: 3, icon: D.wx("cold"), tone: "cool", title: "Freezing and windy: " + g.temp + "°, " + g.wind + " mph", sub: "The hardest weather there is to throw in.", short: g.temp + "°" });
     else if (isNum(g.temp) && g.temp <= 20) R.push({ sev: 1, icon: D.wx("cold"), tone: "cool", title: "Bitter cold: " + g.temp + "°", sub: "Without wind, cold alone has barely moved scoring.", short: g.temp + "°" });
     if (isNum(g.temp) && g.temp >= 90) R.push({ sev: 1, icon: D.wx("hot"), tone: "warn", title: "Heat: " + g.temp + "°", sub: "On its own, heat hasn't moved scoring.", short: g.temp + "° heat" });
+    R.sort(function (a, b) { return b.sev - a.sev; });
+    if (R.length) R[0].sub = (R[0].pre || "") + (fx ? "Weather like this has meant " + fx + "." : R[0].sub);      // the lead item says what it all adds up to
     return R;
   }
   function windKind(g) {                       // out · in · cross · calm · roof
@@ -219,13 +240,8 @@
     if (!d || !d.games) return out;
     d.games.forEach(function (g) {
       if (g.dome || nflPhase(g) !== "pre") return;           // once it kicks off there is nothing left to watch for
-      var R = footballReasons(g, 15, "10%"), venue = nflVenue(g);
-      if (isNum(g.pts) && (g.sample || 0) >= 10 && Math.abs(g.pts) >= 8) {
-        R.push({ sev: 1, icon: D.wx(g.pts > 0 ? "up" : "down"), tone: g.pts > 0 ? "good" : "cool", title: "Scoring " + D.signed(g.pts, 0, "%") + " in weather like this",
-          sub: "Across " + g.sample + " games at " + venue + " in similar conditions.", short: "points " + D.signed(g.pts, 0, "%") });
-      }
+      var R = footballReasons(g, 12);
       if (!R.length) return;
-      R.sort(function (a, b) { return b.sev - a.sev; });
       var top = R[0];
       out.push({ sport: "nfl", id: g.id, game: pairing(g), when: (g.day ? g.day.split(" ")[0] + " " : "") + g.time, sev: top.sev + R.length * 0.1,
         icon: top.icon, tone: top.tone, title: top.title, sub: top.sub, also: R.slice(1).map(function (r) { return r.short; }) });
@@ -234,28 +250,18 @@
     return out;
   }
 
-  /* NFL leans: rank by the size of the weather split and its sample, priced props first */
-  var NKIND = {
-    "QB WIND": ["Passing yards", "Wind"], "QB COLD": ["Passing yards", "Cold"], "RB WIND": ["Rushing yards", "Wind"], "RB COLD": ["Rushing yards", "Cold"],
-    "WR WIND": ["Receptions", "Wind"], "KICKER": ["Kicking points", "Wind"], "ALTITUDE": ["Kicking points", "Altitude"],
-    "COLD": ["Team total", "Cold"], "SPOT": ["Game spot", "Schedule"], "REF TOTAL": ["Game total", "Referee"]
-  };
-  function nflSplit(l) {
-    var m = /\(([+\-−]?\d+)% vs [\d.]+ (?:norm|career)/.exec(l.why || ""), g = /(\d+) gms\)/.exec(l.why || "");
-    var k = /(\d+)% in wind \((\d+)\/(\d+)\) vs (\d+)% career/.exec(l.why || "");
-    if (k) return { delta: +k[1] - +k[4], n: +k[3] };
-    return { delta: m ? +m[1].replace("−", "-") : null, n: g ? +g[1] : null };
-  }
+  /* NFL calls: our number for the player in this weather against the books' line */
+  var NKIND = { PASS: "Passing yards", REC: "Receiving yards", KICK: "Kicking points", TOTAL: "Game total",
+    // calls made under the rules in use before Dec 23, 2026
+    "QB WIND": "Passing yards", "QB COLD": "Passing yards", "RB WIND": "Rushing yards", "RB COLD": "Rushing yards", "WR WIND": "Receptions",
+    KICKER: "Kicking points", ALTITUDE: "Kicking points", COLD: "Team total", SPOT: "Game total", "REF TOTAL": "Game total" };
   function nflPick(l, game) {
-    var kind = NKIND[l.k] || [l.prop || l.k, ""];
-    var sp = nflSplit(l);
-    var priced = D.validOdds(l.price) && isNum(l.line);
-    var score = (isNum(sp.delta) ? Math.abs(sp.delta) : 4) * Math.sqrt(Math.min(sp.n || 4, 16) / 16) + (priced ? 30 : 0) + (l.side === "WATCH" ? -40 : 0);
     var who = String(l.who || ""), team = (/\(([A-Z]{2,3})\)/.exec(who) || [])[1] || "";
     return {
-      sport: "nfl", k: l.k, market: kind[0], factor: kind[1], side: l.side, player: who.replace(/\s*\([A-Z]{2,3}\)\s*$/, ""), team: team, game: l.game,
-      gameTxt: game ? pairing(game) : String(l.game || "").replace("@", " @ "), phase: game ? nflPhase(game) : "pre",
-      line: l.line, price: l.price, books: l.books, atd: l.atd, delta: sp.delta, n: sp.n, priced: priced, score: score, why: l.why, raw: l
+      sport: "nfl", k: l.k, market: NKIND[l.k] || l.prop || l.k, factor: l.factor || "Weather", side: l.side, player: who.replace(/\s*\([A-Z]{2,3}\)\s*$/, ""), team: team, game: l.game,
+      gameTxt: game ? pairing(game) : String(l.game || "").replace("@", " @ "), phase: game ? nflPhase(game) : "pre", status: l.status || "call",
+      line: l.line, price: l.price, books: l.books, ours: l.ours, form: l.form, fx: l.fx, gap: l.gap, n: l.n, priced: D.validOdds(l.price) && isNum(l.line),
+      score: l.k === "TOTAL" ? 8 : isNum(l.gap) ? l.gap / (l.k === "PASS" ? 1 : 3) : 0, why: l.why, raw: l
     };
   }
   /* best first; calls in games already under way drop below everything still to play */
@@ -264,6 +270,12 @@
     var by = {};
     (pro.games || []).forEach(function (g) { by[g.away + "@" + g.home] = g; });
     return pro.leans.map(function (l) { return nflPick(l, by[l.game]); }).sort(function (a, b) { return (a.phase !== "pre") - (b.phase !== "pre") || b.score - a.score; });
+  }
+  /* every number on the board, calls first: the rest say why they are not one */
+  function nflNumbers(pro) {
+    var by = {};
+    (pro && pro.games || []).forEach(function (g) { by[g.away + "@" + g.home] = g; });
+    return nflPicks(pro).concat((pro && pro.watch || []).map(function (l) { return nflPick(l, by[l.game]); }));
   }
 
   /* ============================================================ CFB */
@@ -277,10 +289,9 @@
     d.games.forEach(function (g) {
       if (g.dome || cfbPhase(g) !== "pre") return;
       var lv = g.edge && CLEVEL[g.edge.level];
-      var R = footballReasons(g, 16, "21%");
-      if (!R.length && lv && lv[2] >= 3) R.push({ sev: lv[2], icon: D.wx("warn"), tone: lv[1], title: lv[0], sub: "The forecast here is strong enough to move this game's numbers.", short: lv[0].toLowerCase() });
+      var R = footballReasons(g, 15);
+      if (!R.length && lv && lv[2] >= 3) R.push({ sev: lv[2], icon: D.wx("warn"), tone: lv[1], title: lv[0], sub: fxTxt(g) ? "Weather like this has meant " + fxTxt(g) + "." : "The forecast here is strong enough to move this game's numbers.", short: lv[0].toLowerCase() });
       if (!R.length) return;
-      R.sort(function (a, b) { return b.sev - a.sev; });
       var top = R[0];
       out.push({ sport: "cfb", id: g.id, game: pairing(g), when: String(g.day || "").split(" ")[0] + " " + g.time, sev: top.sev + (g.p4 ? 0.5 : 0) + R.length * 0.1,
         icon: top.icon, tone: top.tone, title: top.title, sub: top.sub, also: R.slice(1).map(function (r) { return r.short; }), p4: g.p4 });
@@ -295,6 +306,11 @@
   function cfbPicks(pro) {
     if (!pro || !pro.leans) return [];
     return pro.leans.map(cfbPick).sort(function (a, b) { return b.score - a.score; });
+  }
+  /* weather totals still to play, the strongest forecast first */
+  function cfbTotPhase(c) { return D.phase(Date.parse(c.sortTime), 4); }
+  function cfbTotals(pro, pre) {
+    return (pro && pro.totals && pro.totals.calls || []).filter(function (c) { return cfbTotPhase(c) !== "done" && (!pre || cfbTotPhase(c) === "pre"); }).sort(function (a, b) { return a.fx - b.fx; });
   }
 
   /* ============================================================ PGA */
@@ -350,13 +366,13 @@
     },
     nfl: {
       url: "/nfl/data.json", proUrl: "/pro/nfl.json", recUrl: "/pro/nfl_record.json",
-      name: nflName, city: nflCity, venue: nflVenue, axis: fieldAxis, delayOf: delayOf, watch: nflWatch, picks: nflPicks, pick: nflPick, split: nflSplit, kinds: NKIND,
+      name: nflName, city: nflCity, venue: nflVenue, axis: fieldAxis, delayOf: delayOf, watch: nflWatch, picks: nflPicks, numbers: nflNumbers, kinds: NKIND,
       phase: nflPhase, week: nflWeek
     },
-    cfb: { url: "/cfb/data.json", proUrl: "/pro/cfb.json", wxUrl: "/pro/cfb_wx.json", recUrl: "/pro/cfb_record.json", levels: CLEVEL, watch: cfbWatch, picks: cfbPicks,
+    cfb: { url: "/cfb/data.json", proUrl: "/pro/cfb.json", wxUrl: "/pro/cfb_wx.json", recUrl: "/pro/cfb_record.json", levels: CLEVEL, watch: cfbWatch, picks: cfbPicks, totals: cfbTotals, totPhase: cfbTotPhase,
       axis: fieldAxis, delayOf: delayOf, phase: cfbPhase, week: cfbWeek },
     pga: { url: "/pga/data.json", proUrl: "/pro/pga.json", recUrl: "/pro/pga_record.json", watch: pgaWatch, picks: pgaPicks },
     nascar: { url: "/nascar/data.json", proUrl: "/pro/nascar.json", recUrl: "/pro/nascar_record.json", watch: nascarWatch, picks: nascarPicks },
-    cap: cap, etHHMM: etHHMM, vs: vs, pairing: pairing, wetWord: wetWord, wetPct: wetPct, gusty: gusty, windFrom: windFrom, windEnd: windEnd, windCap: windCap, weekKey: weekKey
+    cap: cap, etHHMM: etHHMM, vs: vs, pairing: pairing, wetWord: wetWord, wetPct: wetPct, gusty: gusty, windFrom: windFrom, windEnd: windEnd, windCap: windCap, weekKey: weekKey, fxTxt: fxTxt, fxTile: fxTile, fxBars: fxBars
   };
 })();

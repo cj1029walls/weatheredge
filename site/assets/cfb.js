@@ -38,7 +38,7 @@
       tile('<span class="ico" aria-hidden="true">' + D.sky(g) + "</span>", g.temp + "°", esc(g.sky || "At kickoff")) +
       tile(known(g) ? D.fieldWind(g.ax, g.wind, false, 52, real(g)) : D.compassWind(g.windDir, g.wind, 52), (isNum(g.wind) ? g.wind : "—") + "<small>mph</small>", windTxt(g) + (F.gusty(g) ? " · gusts " + g.gust : ""), g.wind >= 16 ? "warn" : "") +
       tile('<span class="ico" aria-hidden="true">' + D.wx(g.wet === "snow" ? "snow" : "drop") + "</span>", (isNum(g.rain) ? g.rain : "—") + "%", dl ? dl[0] : F.wetWord(g) + " chance", dl ? dl[1] : "") +
-      tile('<span class="ico" aria-hidden="true">' + D.wx("football") + "</span>", g.ou && g.ou.n >= 8 ? g.ou.over + "%" : "—", g.ou && g.ou.n >= 8 ? "Overs in similar games" : "Too little history") +
+      tile('<span class="ico" aria-hidden="true">' + D.wx("football") + "</span>", F.fxTile(g)[0], F.fxTile(g)[1]) +
       "</div>" + D.hourly(g.hourly || [], hourRows(false, g), { tz: ctx && ctx.d && ctx.d.tz }) +
       '<div class="gc__foot"><button class="dr-link" type="button" data-open="' + esc(g.id) + '">Full forecast &amp; history →</button>' + level(g) + "</div></article>";
   }
@@ -67,7 +67,7 @@
     if (!g.dome) {
       var stad = venue(g), calm = !isNum(g.wind) || g.wind < 3, end = F.windEnd(g);
       var how = calm ? "Barely a breeze." : g.wind + " mph" + (g.windDir != null ? " from the " + D.compassWord(g.windDir) : "") + (isNum(g.gust) && g.gust > g.wind ? ", gusting to " + g.gust : "");
-      if (!calm) how += !known(g) ? ". This stadium's field direction isn't on file, so the wind is shown by compass." : ": " + (g.windClass === "cross" ? "a crosswind, the kind that hurts kickers and deep throws most."
+      if (!calm) how += !known(g) ? ". This stadium's field direction isn't on file, so the wind is shown by compass." : ": " + (g.windClass === "cross" ? "a crosswind."
         : g.windClass === "along" ? "straight down the field" + (end ? " toward the " + end + " end" : "") + ". Each team has it at its back for about half the game." : "quartering across the field.");
       h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">Wind at ' + esc(stad) + '</h3><p class="sec__sub">' + esc(how) + "</p></div>" + D.btn3d("View in 3D") + "</div>" +
         '<div class="card card--flat" style="padding:18px;display:flex;justify-content:center;overflow:hidden" data-3d-box>' + (known(g)
@@ -77,28 +77,26 @@
     }
     if (g.hourly && g.hourly.length) h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">Hour by hour</h3><p class="sec__sub">Kickoff hour highlighted' + (ctx.d && ctx.d.tz ? ", Eastern time" : "") + ".</p></div></div>" +
       '<div class="card card--flat" style="padding:10px 14px">' + D.hourly(g.hourly, hourRows(true, g), { full: true, tz: ctx.d && ctx.d.tz }) + "</div></div>");
-    if (g.metrics && g.metrics.length) {
-      var rows = g.metrics.map(function (m) {
-        var d = function (v) { return isNum(v) ? '<span class="' + (v >= 5 ? "good" : v <= -5 ? "cool" : "dim") + '">' + D.signed(v, 0, "%") + "</span>" : "—"; };
-        return '<tr><td class="who">' + esc(F.cap(String(m.label).toLowerCase())) + '</td><td class="num"><b>' + D.fixed(m.cur, 1) + '</b></td><td class="num">' + D.fixed(m.vnAvg, 1) + " " + d(m.vnPct) +
-          '</td><td class="num">' + D.fixed(m.lgAvg, 1) + " " + d(m.lgPct) + "</td></tr>";
-      }).join("");
-      h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">What weather like this has meant here</h3><p class="sec__sub">' + D.plural(g.metrics[0].n || g.sample || 0, "game") +
-        " at this stadium in similar conditions — " + esc(g.note || "") + ".</p></div></div>" +
-        '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Per game</th><th class="num">In this weather</th><th class="num">Stadium normal</th><th class="num">League normal</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
-        (g.ou && g.ou.n ? '<p class="small dim mt12">Against their own closing totals, those games went over ' + g.ou.over + "% and under " + g.ou.under + "% of the time.</p>" : "") + "</div>");
-    } else if (!g.dome) {
-      h.push('<div class="note mt24">' + D.IC.info + "<div>" + esc(g.note || "No similar-weather history at this stadium yet.") + "</div></div>");
+    if (g.fx) {
+      var any = Math.min(g.fx.pts || 0, g.fx.pa || 0) <= -3, N0 = (ctx.d && ctx.d.fxN || {}).games || 6000;
+      h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">What this weather does to a game</h3><p class="sec__sub">' +
+        (any ? "Against a calm, mild day, measured on " + N0.toLocaleString("en-US") + " outdoor college games since 2010 and checked on seasons it hadn't seen." :
+          "Next to nothing: this is close to a calm, mild day. Wind above 12 mph and real cold are what move college games.") + "</p></div></div>" +
+        '<div class="grid g2"><div class="card card--flat card--pad">' + F.fxBars([["Points", g.fx.pts], ["Passing yards", g.fx.pa], ["Completions", g.fx.cp], ["Rushing yards", null, "Doesn't move with weather"]]) + "</div>" +
+        '<div class="card card--flat card--pad"><p class="muted" style="margin:0">The same size at every stadium. We checked whether some places are harder to score at in bad weather than others, and the differences were no bigger than chance.</p>' +
+        '<p class="small dim mt12">When the forecast takes 10% or more off scoring we call the total. Those calls are on the <a href="' + D.u("/props/cfb/") + '">college props desk</a>.</p></div></div></div>');
     }
-    if (g.matches && g.matches.length) {
+    if (g.matches && g.matches.length > 2) {
       var mr = g.matches.map(function (m) {
         var dd = String(m.d || ""), date = dd.length === 8 ? dd.slice(4, 6) + "/" + dd.slice(6, 8) + "/" + dd.slice(0, 4) : esc(dd);
         return "<tr><td>" + date + '</td><td class="num">' + m.t + '°</td><td class="num">' + m.w + ' mph</td><td class="num">' + m.pts + '</td><td class="num">' + (m.line != null ? m.line : "—") +
           '</td><td class="num">' + (m.res ? '<span class="res res--' + (m.res === "over" ? "w" : m.res === "under" ? "l" : "p") + '">' + esc(m.res.toUpperCase()) + "</span>" : "—") + "</td></tr>";
       }).join("");
-      h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">The similar games</h3></div></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="num">Temp</th><th class="num">Wind</th><th class="num">Points</th><th class="num">Line</th><th class="num">O/U</th></tr></thead><tbody>' + mr + "</tbody></table></div></div>");
+      h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">Past games here in this weather</h3><p class="sec__sub">' +
+        (isNum(g.ptsGm) && isNum(g.ptsStad) ? D.plural(g.sample, "game") + " averaged " + D.fixed(g.ptsGm, 1) + " points, against " + D.fixed(g.ptsStad, 1) + " here normally. " : "") +
+        'For the record, not a forecast: samples this small haven\'t predicted the next game.</p></div></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="num">Temp</th><th class="num">Wind</th><th class="num">Points</th><th class="num">Line</th><th class="num">O/U</th></tr></thead><tbody>' + mr + "</tbody></table></div></div>");
     }
-    if (!g.stage) h.push('<div class="sec"><div class="note">' + D.IC.info + '<div>Rushing props for college games live on the <a href="' + D.u("/props/cfb/") + '">CFB props desk</a> — the trench board matches each offensive line against the defense it faces.</div></div></div>');
+    if (!g.stage) h.push('<div class="sec"><div class="note">' + D.IC.info + '<div>Team rushing calls for college games are on the <a href="' + D.u("/props/cfb/") + '">CFB props desk</a> — the trench board matches each offensive line against the defense it faces.</div></div></div>');
     return h.join("");
   }
 

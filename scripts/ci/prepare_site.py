@@ -94,7 +94,7 @@ def log():
     for w, x in sorted(graded("nfl_results.json")["weeks"].items(), key=lambda t: int(t[0].split("-w")[1]), reverse=True):
         for l in x["leans"]:
             if l.get("hit") is not None:
-                rows.append([w, int(l["hit"]), f"{l['who']} · {l['side'].lower()}" + (f" {l['line']}" if l.get("line") is not None else "") + (f" {l['prop']}" if l.get("prop") else ""),
+                rows.append([w, int(l["hit"]), f"{l['who']} · {l['side'].lower()}" + (f" {l['line']}" if l.get("line") is not None else "") + (f" {l['prop']}" if l.get("prop") and l["k"] != "TOTAL" else ""),
                              l["game"] + (f" · actual {l['act']:g}" if l.get("act") is not None else ""), odds(l.get("price"))])
     out["nfl"] = rows
     rows = []
@@ -103,7 +103,9 @@ def log():
             if l.get("hit") is not None:
                 rows.append([w, int(l["hit"]), f"{l['who']} · {l['side'].lower()}",
                              l["game"] + (f" · {l['act']['ypc']} yards a carry, week's median {x['medYpc']}" if l.get("act") else ""), ""])
-    out["cfb"] = rows
+    totals = graded("cfb_totals.json")["calls"] if os.path.exists(os.path.join(ROOT, "data", "pro", "cfb_totals.json")) else []
+    out["cfb"] = [[c["sortTime"][:10], int(c["hit"]), f"{c['away']} {'vs' if c['neutral'] else '@'} {c['home']} · under {c['line']:g}",
+                   f"weather total · {c['act']} points scored", ""] for c in reversed(totals) if c.get("hit") is not None] + rows
     for sport, name, top, label in (("pga", "pga_results.json", "events", "event"), ("nascar", "nascar_results.json", "races", "race")):
         rows = []
         for x in sorted(graded(name)[top].values(), key=lambda e: e.get("date") or "", reverse=True):

@@ -142,6 +142,19 @@
       (p.href ? '<div class="pc__cta"><span class="small dim">' + esc(p.note || "") + '</span><a href="' + p.href + '">' + esc(p.hrefLabel || "See the board") + " →</a></div>" : "") +
       "</div>";
   }
+  /* an NFL call as a card: our number for this weather beside the books' line */
+  function nflCard(p, o) {
+    var tot = p.k === "TOTAL";
+    return topCard({ sportLabel: "NFL · " + p.market.toLowerCase() + " · " + p.gameTxt, player: p.player, side: p.side, sub: (p.team ? p.team + " · " : "") + String(p.factor || "").toLowerCase() + " in the forecast",
+      nums: (tot ? [{ v: isNum(p.fx) ? D.signed(p.fx, 0, "%") : "—", l: "Points in this weather", cls: "cool" }] : [{ v: isNum(p.ours) ? D.fixed(p.ours, p.k === "KICK" ? 1 : 0) : "—", l: "Our number", cls: "cyan" }])
+        .concat([{ v: isNum(p.line) ? String(p.line) : "—", l: tot ? "Books' total" : "Books' line" }, { v: D.validOdds(p.price) ? D.odds(p.price) : "—", l: "Books' price" }]),
+      why: o && o.why ? esc(p.why) : "", href: o && o.href, hrefLabel: "All NFL calls" }, o && o.pro ? { tag: "PRO", pro: true, plain: true } : {});
+  }
+  function cfbTotalCard(c, o) {
+    return topCard({ sportLabel: "CFB · game total · " + c.away + (c.neutral ? " vs " : " @ ") + c.home, player: "Game total", side: c.side, sub: (c.bowl ? c.bowl + " · " : "") + c.day + " · " + c.time,
+      nums: [{ v: D.signed(c.fx, 0, "%"), l: "Points in this weather", cls: "cool" }, { v: String(c.line), l: "Books' total" }, { v: c.wind + "<small>mph</small>", l: "Wind at kickoff" }],
+      why: o && o.why ? esc(c.why) : "", href: o && o.href, hrefLabel: "All CFB calls" }, o && o.pro ? { tag: "PRO", pro: true, plain: true } : {});
+  }
   function lockedCard(label, n, blurb) {
     return '<div class="pc pc--locked"><div class="pc__top"><span class="pc__sport">' + esc(label) + '</span><span class="chip chip--pro">PRO</span></div>' +
       '<div class="pc__who">Hidden Player<small>Team · Game · Details</small></div>' +
@@ -202,6 +215,6 @@
     return { n: n, w: w, units: Math.round(u * 100) / 100, roi: n ? u / n * 100 : null };
   }
 
-  window.P = { board: board, refresh: refresh, sideTag: sideTag, edgeHtml: edgeHtml, priceHtml: priceHtml, bookTag: bookTag, topCard: topCard,
+  window.P = { board: board, refresh: refresh, sideTag: sideTag, edgeHtml: edgeHtml, priceHtml: priceHtml, bookTag: bookTag, topCard: topCard, nflCard: nflCard, cfbTotalCard: cfbTotalCard,
     lockedCard: lockedCard, recordStrip: recordStrip, corrections: corrections, tested: tested, results: results, units: units };
 })();

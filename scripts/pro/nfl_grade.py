@@ -4,11 +4,15 @@
 Grades every archived weekly board (data/pro/nfl_predictions/<season>-w<week>.json)
 once that week's games are final:
 
-  * priced player-prop leans (QB WIND/COLD pass yds, RB WIND/COLD rush yds,
-    WR WIND receptions, KICKER kicking pts) vs actual stat lines from
-    nflverse weekly player stats — graded ONLY when a live line was archived
-  * REF TOTAL and SPOT over/under leans vs the archived closing total
-  * COLD team-total leans vs the spread/total-implied team total
+  * player props (passing, receiving and rushing yards, receptions, kicking
+    points) vs actual stat lines from nflverse weekly player stats — graded
+    ONLY when a live line was archived
+  * game totals vs the final score, at the total posted with the call
+  * the old rules' REF TOTAL, SPOT and COLD calls, vs the archived total
+
+One player, one prop, one game is one call however many rules named it: until
+Dec 23, 2026 two of Josh Allen's Week 12 calls were on the board twice (once
+for wind, once for cold) and both copies were counted.
 
 Outputs:
   data/pro/nfl_results.json   (committed — full graded history)
@@ -42,6 +46,9 @@ GAMES_URL = "https://github.com/nflverse/nflverse-data/releases/download/schedul
 
 # Changes made to the published record, newest first. Shown on the site.
 CORRECTIONS = [
+    dict(date="2026-12-23", was="40–30", now="38–30",
+         why=("Josh Allen's Week 12 passing and rushing calls were each on the board twice, once for wind "
+              "and once for cold, and both copies were counted. Both had won. Each is now counted once.")),
     dict(date="2026-12-23", was="31–19", now="40–30",
          why=("Calls that went up before the books posted a line never had that line filled in, "
               "so 20 of them were left ungraded. They went 9–11 (−3.09 units) and are now counted. "
@@ -124,7 +131,7 @@ def week_stats(season, week):
             continue
         e = bucket(row_team(r), nm)
         for k, col in (("passYds", "passing_yards"), ("rushYds", "rushing_yards"),
-                       ("rec", "receptions")):
+                       ("rec", "receptions"), ("recYds", "receiving_yards")):
             e[k] = e.get(k, 0) + num(r, col)
         # a kicker who went 0-for-0 still scored 0 kicking points
         if has_kick and ((r.get("position") or "").upper() == "K"
@@ -192,7 +199,7 @@ def week_scores(season, week):
     return out
 
 
-PLAYER_PROPS = {"pass yds": "passYds", "rush yds": "rushYds",
+PLAYER_PROPS = {"pass yds": "passYds", "rush yds": "rushYds", "rec yds": "recYds",
                 "receptions": "rec", "kicking pts": "kickPts"}
 
 
@@ -215,6 +222,8 @@ def grade_week(pred, stats, scores):
         entry = dict(k=ln["k"], side=ln["side"], who=ln.get("who"),
                      game=ln["game"], prop=ln.get("prop"),
                      line=ln.get("line"), price=ln.get("price"), hit=None)
+        if ln.get("m"):
+            entry.update(m=ln["m"], ours=ln.get("ours"))
         stat_key = PLAYER_PROPS.get(ln.get("prop") or "")
         fin = scores.get(ln["game"])
         if stat_key and ln.get("line") is not None:
@@ -226,14 +235,16 @@ def grade_week(pred, stats, scores):
                     (act > ln["line"]) if ln["side"] == "OVER" else (act < ln["line"])
                 if entry["hit"] is None:
                     entry["push"] = True
-        elif ln["k"] in ("REF TOTAL", "SPOT") and ln["side"] in ("OVER", "UNDER") and fin:
+        elif ln["k"] in ("TOTAL", "REF TOTAL", "SPOT") and ln["side"] in ("OVER", "UNDER") and fin:
             g = gmap.get(ln["game"])
-            if g and g.get("total") is not None:
+            # a TOTAL call carries the number it was posted at; the old rules' did not
+            at = ln.get("line") if ln["k"] == "TOTAL" else (g or {}).get("total")
+            if at is not None:
                 tot = fin[0] + fin[1]
                 entry["act"] = tot
-                entry["line"] = g["total"]
-                entry["hit"] = None if tot == g["total"] else \
-                    (tot > g["total"]) if ln["side"] == "OVER" else (tot < g["total"])
+                entry["line"] = at
+                entry["hit"] = None if tot == at else \
+                    (tot > at) if ln["side"] == "OVER" else (tot < at)
                 if entry["hit"] is None:
                     entry["push"] = True
         elif ln["k"] == "COLD" and ln.get("prop") == "team total" and fin:
@@ -249,6 +260,20 @@ def grade_week(pred, stats, scores):
                     entry["push"] = True
         graded.append(entry)
     return graded
+
+
+def once(leans):
+    """Count one player, one prop, one game once. The later copies stay in the
+    file, marked, so nothing disappears from the history."""
+    seen = set()
+    for x in leans:
+        if x.get("prop") not in PLAYER_PROPS:
+            continue
+        sig = (x.get("who"), x["prop"], x["game"], x["side"])
+        if sig in seen:
+            x.update(hit=None, dup=True)
+        seen.add(sig)
+    return leans
 
 
 def stats_cover(stats, leans):
@@ -298,7 +323,8 @@ def main():
             # still ungraded and the week is under 14 days old, grade it again
             # from the archive — the whole week is rebuilt, never appended.
             open_ = [x for x in results["weeks"][key].get("leans", [])
-                     if x.get("hit") is None and x.get("line") is not None]
+                     if x.get("hit") is None and x.get("line") is not None
+                     and not x.get("dup") and not x.get("push")]
             last = max((g.get("date") or "" for g in pred.get("games", [])), default="")
             fresh = bool(last) and date.today() <= date.fromisoformat(last) + timedelta(days=14)
             # ... and, whatever its age, a week whose archive holds a posted
@@ -332,14 +358,14 @@ def main():
         if priced and not stats_cover(stats, priced) and not overdue:
             print(f"  {key}: player stats for week {week} not published yet — will retry")
             continue
-        graded = grade_week(pred, stats, scores)
+        graded = once(grade_week(pred, stats, scores))
         done = [x for x in graded if x["hit"] is not None]
         results["weeks"][key] = dict(leans=graded)
         print(f"  {key}: graded {len(done)}/{len(graded)} leans — "
               f"{sum(1 for x in done if x['hit'])}W {sum(1 for x in done if not x['hit'])}L")
         new += 1
 
-    allg = [x for wk in results["weeks"].values() for x in wk["leans"]
+    allg = [x for wk in results["weeks"].values() for x in once(wk["leans"])
             if x["hit"] is not None]
     def rec(rows):
         return dict(n=len(rows), w=sum(1 for r in rows if r["hit"]))
@@ -349,7 +375,9 @@ def main():
         weeks=len(results["weeks"]), overall=rec(allg),
         props=rec([x for x in allg if x.get("prop") in PLAYER_PROPS]),
         units=dict(n=len(priced), u=round(sum(units(x) for x in priced), 2)),
-        byKind={k: rec([x for x in allg if x["k"] == k]) for k in kinds})
+        byKind={k: rec([x for x in allg if x["k"] == k]) for k in kinds},
+        # the tested numbers that replaced the old rules on Dec 23, 2026
+        model=rec([x for x in allg if x.get("m")]) | dict(since="2026-12-23"))
     os.makedirs(os.path.dirname(RESULTS), exist_ok=True)
     json.dump(results, open(RESULTS, "w"), separators=(",", ":"))
 

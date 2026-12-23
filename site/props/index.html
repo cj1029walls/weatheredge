@@ -55,7 +55,7 @@
     <div class="sec__h"><div><h2 class="sec__title">How a prop edge is built</h2></div></div>
     <div class="grid g3">
       <div class="card card--pad card--flat"><div class="label cyan">1 · The forecast</div><h3 style="font-size:18px;margin-top:10px">At the venue, at game time</h3><p class="small muted mt8">Temperature, wind against the field, rain and humidity for the hours that matter — refreshed through the day.</p></div>
-      <div class="card card--pad card--flat"><div class="label cyan">2 · Our number</div><h3 style="font-size:18px;margin-top:10px">Measured against history</h3><p class="small muted mt8">What actually happened at that venue, for that player, in weather like it — with the umpire, park and matchup layered in. Samples shown, always.</p></div>
+      <div class="card card--pad card--flat"><div class="label cyan">2 · Our number</div><h3 style="font-size:18px;margin-top:10px">What that weather does</h3><p class="small muted mt8">Measured on every game we have on file, then tested on seasons it hadn't seen. What passes goes into the number; what doesn't gets dropped, and we say so on the page.</p></div>
       <div class="card card--pad card--flat"><div class="label cyan">3 · The books' number</div><h3 style="font-size:18px;margin-top:10px">Side by side, then graded</h3><p class="small muted mt8">The sportsbooks' line and price beside ours. Every call is graded afterward at the price that was posted — wins and losses stay on the record.</p></div>
     </div>
     <div class="note mt16"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7.5h14"/><path d="M5 7.5l-2.5 6a2.5 2.5 0 0 0 5 0zM19 7.5l-2.5 6a2.5 2.5 0 0 0 5 0z"/></svg><div><b>No promises, just numbers.</b> A prop edge is a disagreement with the market, not a guarantee — some weeks the books are right. That's why every sport's record is public, including the misses, and why our HR model's calibration (what we said vs what happened) sits on the record page.</div></div>
@@ -86,8 +86,8 @@ document.addEventListener("DOMContentLoaded", function () {
   var ORDER = D.SPORTS.map(function (s) { return s.k; });      // in-season sports first
   var BLURB = {
     mlb: "Home run and strikeout props for every game, game environments, umpires and nightly intel.",
-    nfl: "Weather leans on passing, rushing, receiving and kicking — with every player's wind and cold splits.",
-    cfb: "Team rushing leans from the trench board, plus the college wind study.",
+    nfl: "Our number for passers, receivers and kickers in this week's weather, against the books' line. Plus wind totals.",
+    cfb: "Weather totals, bowls included, and the trench board for team rushing.",
     pga: "Every golfer's top-20 chance, from recent form with a nudge for the course.",
     nascar: "Every driver's top-10 chance, from form, the kind of track and the track itself."
   };
@@ -99,7 +99,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!(p.games || []).length) return "No games today";
       return n + " HR props priced · " + (p.kprops || []).filter(function (x) { return isNum(x.line); }).length + " strikeout lines";
     }
-    if (k === "nfl") { var L = F2.nfl.picks(p); return D.plural(L.length, "lean") + " · " + L.filter(function (x) { return x.priced; }).length + " priced" + (F2.nfl.week((p.games || [])[0]) ? " · " + F2.nfl.week(p.games[0]) : ""); }
+    if (k === "nfl") { var L = F2.nfl.picks(p); return D.plural(L.length, "call") + " · " + D.plural(F2.nfl.numbers(p).length, "number") + (F2.nfl.week((p.games || [])[0]) ? " · " + F2.nfl.week(p.games[0]) : ""); }
     if (k === "cfb") return p.over ? "Regular season complete" : p.paused ? "Paused — data source down" : D.plural((p.leans || []).length, "rushing lean");
     if (k === "pga") return p.seasonComplete ? "Season complete" : ((p.leans || []).length ? D.plural(p.leans.length, "target") : "Waiting for the field") + (p.event ? " · " + p.event.name : "");
     if (k === "nascar") return p.seasonComplete ? "Season complete" : ((p.leans || []).length ? D.plural(p.leans.length, "target") : "Targets post race week") + (p.race ? " · " + p.race.name : "");

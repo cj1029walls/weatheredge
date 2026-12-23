@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>NFL Weather This Week — Every Stadium, Game by Game | DFSRADAR</title>
-<meta name="description" content="This week&#x27;s NFL weather at every stadium: temperature, wind measured against the field, rain and the hours around kickoff — plus how games there have gone in weather like it.">
+<meta name="description" content="This week&#x27;s NFL weather at every stadium: temperature, wind measured against the field, rain and the hours around kickoff, plus what weather like that does to scoring and passing.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://dfsradar.com/nfl/">
 <meta name="theme-color" content="#2E3240">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DFSRADAR">
 <meta property="og:title" content="NFL Weather This Week — Every Stadium, Game by Game | DFSRADAR">
-<meta property="og:description" content="This week&#x27;s NFL weather at every stadium: temperature, wind measured against the field, rain and the hours around kickoff — plus how games there have gone in weather like it.">
+<meta property="og:description" content="This week&#x27;s NFL weather at every stadium: temperature, wind measured against the field, rain and the hours around kickoff, plus what weather like that does to scoring and passing.">
 <meta property="og:url" content="https://dfsradar.com/nfl/">
 <meta property="og:image" content="https://dfsradar.com/og-card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -44,13 +44,13 @@
 
   <section class="sec" id="watch-sec" hidden>
     <div class="sec__h"><div><h2 class="sec__title">Weather watch</h2>
-      <p class="sec__sub">The games with real weather in them, strongest first, and what conditions like that have meant.</p></div></div>
+      <p class="sec__sub">The games with real weather in them, strongest first, and what weather like that does to a game.</p></div></div>
     <div class="watch" id="watch"></div>
   </section>
 
   <section class="sec">
     <div class="sec__h"><div><h2 class="sec__title">Every game</h2>
-      <p class="sec__sub">Conditions at kickoff, the hours around it, and how games at that stadium have gone in weather like this.</p></div></div>
+      <p class="sec__sub">Conditions at kickoff, the hours around it, and what weather like that has done to scoring.</p></div></div>
     <div class="toolbar"><div class="seg-scroll"><div class="seg" id="filters" role="group" aria-label="Filter games"></div></div></div>
     <div id="slots"><div class="grid g2"><div class="skel"></div><div class="skel"></div></div></div>
   </section>
@@ -58,8 +58,8 @@
   <section class="band" id="props-band" hidden>
     <div class="wrap" style="padding:0">
       <div class="sec__h"><div><div class="ph__eyebrow" style="margin-bottom:8px">Weather → props</div>
-        <h2 class="sec__title">This week's weather leans</h2>
-        <p class="sec__sub">Quarterbacks, kickers, backs and receivers whose own history in this kind of weather says the line is off — with the books' line and price beside it.</p></div>
+        <h2 class="sec__title">This week's weather calls</h2>
+        <p class="sec__sub">Passers, receivers, kickers and game totals where the books' line still sits above our number for the weather.</p></div>
         <a class="btn btn--cyan" href="../props/nfl/">Open NFL props</a></div>
       <div class="grid g2" id="props-cards"></div>
     </div>
@@ -67,9 +67,9 @@
 
   <section class="sec">
     <details class="more"><summary>How to read this page</summary><div class="in">
-      <p><b>Wind is measured against the field.</b> We have the compass direction of every NFL home field, so a forecast from the northwest becomes a crosswind in one stadium and a tailwind in another. The small diagram on each card shows it. Across 1,900+ outdoor games since 2015, each extra 10 mph has meant about 8% fewer points.</p>
-      <p><b>Cold and heat</b> matter less than their reputation. Freezing games without wind have scored within about 1% of mild ones; freezing games with 12+ mph wind, about 10% less.</p>
-      <p><b>Similar weather</b> means games at the same stadium within a few degrees and a few mph of the kickoff forecast, since 2015. Over/under shares grade each of those games against its own closing total.</p>
+      <p><b>Points in weather like this</b> is one tested number: what wind, cold, rain and snow like today's have done to scoring, against a calm, mild, dry day, across every outdoor NFL game since 2015. Wind does most of it, about 8% fewer points for each extra 10 mph. Rain takes about as much. Cold on its own does very little.</p>
+      <p><b>Why not this stadium's own history?</b> We used to show it. Checked against the games that followed, a dozen similar games at one stadium predicted nothing, while the league-wide number held up. The past games are still listed in each game's full view.</p>
+      <p><b>Wind is drawn against the field.</b> We have the compass direction of every NFL home field, so a forecast from the northwest becomes a crosswind in one stadium and a tailwind in another. The small diagram on each card shows it. The direction hasn't changed how much passing suffers, though: a crosswind and a wind down the field have cost about the same.</p>
       <p>Every time on this page is Eastern. Forecasts refresh every morning and sharpen as kickoff gets closer. Domes and closed roofs are weather-neutral.</p>
     </div></details>
   </section>
@@ -157,14 +157,9 @@ document.addEventListener("DOMContentLoaded", function () {
     band.hidden = false;
     var p = picks[0];
     S.freeKey = p.player + "|" + p.game + "|" + p.k;
-    var cards = [card(p, true)];
-    cards.push(S.member && picks[1] ? card(picks[1], false) : P.lockedCard("NFL · " + D.plural(picks.length - 1, "more lean"), picks.length - 1, "Every weather lean this week, with the split behind it and the books' price."));
+    var cards = [P.nflCard(p, { why: true, href: "../props/nfl/" })];
+    cards.push(S.member && picks[1] ? P.nflCard(picks[1], { why: true, pro: true, href: "../props/nfl/" }) : P.lockedCard("NFL · " + D.plural(picks.length - 1, "more call"), picks.length - 1, "Every weather call this week: our number, the books' line and price, and the reasoning."));
     document.getElementById("props-cards").innerHTML = cards.join("");
-  }
-  function card(p, free) {
-    return P.topCard({ sportLabel: "NFL · " + p.market.toLowerCase() + " · " + p.gameTxt, player: p.player, side: p.side, sub: (p.team ? p.team + " · " : "") + p.factor + " split",
-      nums: [{ v: D.isNum(p.line) ? String(p.line) : "—", l: "Books' line" }, { v: D.validOdds(p.price) ? D.odds(p.price) : "—", l: "Books' price" }, { v: D.isNum(p.delta) ? D.signed(p.delta, 0, "%") : "—", l: "In this weather", cls: p.delta <= -5 ? "cool" : p.delta >= 5 ? "good" : "" }],
-      why: esc(p.why), href: "../props/nfl/", hrefLabel: "All NFL leans" }, free ? {} : { tag: "PRO", pro: true, plain: true });
   }
   function openGame(id, push) {
     var g = S.d && S.d.games.filter(function (x) { return x.id === id; })[0];

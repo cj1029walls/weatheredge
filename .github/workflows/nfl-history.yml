@@ -25,5 +25,9 @@ jobs:
         env:
           OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
         run: python scripts/nfl/build_history.py
+      - name: Refit what weather does to passers, receivers and kickers
+        # Reads the file just built plus nflverse's weekly player stats, replays
+        # past seasons, and writes the numbers the NFL pages and board use.
+        run: python scripts/nfl/ourline.py
       - name: Commit dataset
-        run: bash scripts/ci/commit_push.sh "Rebuild NFL history" data/nfl/stadiums_history.json
+        run: bash scripts/ci/commit_push.sh "Rebuild NFL history" data/nfl/stadiums_history.json data/nfl/effects.json

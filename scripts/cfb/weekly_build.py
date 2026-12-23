@@ -29,6 +29,7 @@ for _d in ("..", os.path.join("..", "odds")):
 import cfbd_cache as cfbd       # every CFBD call goes through the shared cache
 import venues                                        # noqa: E402
 import wx                                            # noqa: E402
+import effects                                       # noqa: E402
 from prices import consensus_line                    # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
@@ -45,9 +46,8 @@ P4 = venues.P4
 # Real Eastern zone — a fixed -4 offset mislabels every kickoff after DST ends.
 ET = ZoneInfo("America/New_York")
 
-# Box-score metrics carried through from the history build. Each is reported
-# against two baselines (all FBS games at P4 venues, and this venue's own
-# history) and suppressed entirely when the matched sample is too thin.
+# Box-score metrics the history build carries: the era factors below and the
+# wind study (scripts/pro/cfb_wx.py) are built from them.
 METRICS = (
     ("pts", "SCORING", 0),
     ("pa",  "PASSING YDS", 0),
@@ -56,7 +56,6 @@ METRICS = (
     ("to",  "TURNOVERS", 1),
     ("fl",  "FUMBLES", 1),
 )
-MIN_METRIC_N = 12          # below this we show the count, not a percentage
 
 
 def gv(d, *names):
@@ -315,8 +314,6 @@ def weather_edge(temp, wind, rain, dome):
 # per season per metric, mapping that season onto the reference season. Without
 # this, a matched sample that happens to skew old reads as a weather effect.
 _ERA_CACHE = {}
-_ERA_LEAGUE = {}      # era-adjusted league baseline per metric
-_ERA_VENUE = {}       # era-adjusted per-venue baseline, keyed by venue id
 
 
 def _season_of(d):
@@ -344,27 +341,6 @@ def build_era(hist_all):
         means = {s: statistics.mean(v) for s, v in by_season.items() if len(v) >= 30}
         ref = means.get(ref_season) or (statistics.mean(means.values()) if means else 0)
         _ERA_CACHE[k] = {s: (ref / m if m else 1.0) for s, m in means.items()} if ref else {}
-
-    # A sample normalized to the reference season has to be compared against a
-    # baseline normalized the same way, or the adjustment just moves the bias
-    # from the numerator to the denominator. Rebuild both baselines in the
-    # same units as _vals() now returns.
-    pooled = {k: [] for k in keys}
-    for vid, v in hist_all.items():
-        if vid.startswith("_"):
-            continue
-        per_venue = {k: [] for k in keys}
-        for g in v.get("games") or []:
-            f_season = _season_of(g["d"])
-            for k in keys:
-                if g.get(k) is not None:
-                    adj = g[k] * _ERA_CACHE[k].get(f_season, 1.0)
-                    per_venue[k].append(adj)
-                    pooled[k].append(adj)
-        _ERA_VENUE[vid] = {k: (round(statistics.mean(x), 1) if x else None)
-                           for k, x in per_venue.items()}
-    _ERA_LEAGUE.update({k: (round(statistics.mean(x), 1) if x else None)
-                        for k, x in pooled.items()})
     return _ERA_CACHE
 
 
@@ -382,43 +358,16 @@ def _vals(rows, key):
     return out
 
 
-def metric_block(rows, hist_avg, league, dome, vid=None):
-    """Each metric vs both baselines, or an honest blank when the sample is thin.
-
-    Points baselines already ship era-adjusted (the history averages epts);
-    the rest are adjusted here so numerator and denominator share units.
-    """
-    out = []
-    for key, label, nd in METRICS:
-        vals = _vals(rows, key)
-        n = len(vals)
-        cur = round(statistics.mean(vals), nd) if n else None
-        if key == "pts":
-            lg = league.get(key)
-            vn = (hist_avg or {}).get(key)
-        else:
-            lg = _ERA_LEAGUE.get(key, league.get(key))
-            vn = (_ERA_VENUE.get(str(vid)) or {}).get(key, (hist_avg or {}).get(key))
-        def pct(base):
-            if dome or cur is None or not base or n < MIN_METRIC_N:
-                return None
-            return round((cur - base) / base * 100)
-        out.append(dict(k=key, label=label, n=n, cur=cur,
-                        lgAvg=lg, vnAvg=vn,
-                        lgPct=pct(lg), vnPct=pct(vn)))
-    return out
-
-
 def match_games(hist_games, temp, wind, dome):
     if dome:
         return hist_games, "indoor games (domed venue)"
-    for dt, dw in ((6, 4), (8, 6), (12, 8), (15, 99)):
+    rows = []
+    for dt, dw in ((6, 4), (8, 6), (12, 8)):
         rows = [g for g in hist_games
                 if abs(g["t"] - temp) <= dt and abs(g["w"] - wind) <= dw]
         if len(rows) >= 10:
-            note = f"±{dt}° temp, ±{dw} mph wind" if dw < 99 else f"±{dt}° temp (widened)"
-            return rows, note
-    return rows, "small sample — widest window"
+            break
+    return rows, f"±{dt}° temp, ±{dw} mph wind"
 
 
 def main():
@@ -431,6 +380,9 @@ def main():
         sys.exit("data/cfb/venues_history.json missing — run the CFB history workflow first.")
     league = hist_all["_league"]
     build_era(hist_all)
+    # what wind and cold do to scoring and passing, one size for every stadium
+    fit = effects.Football(hist_all, ("pts", "pa", "cp"), era=_ERA_CACHE)
+    print(f"weather effect: {fit.coef}")
 
     upcoming, yr = ([], season_year(datetime.now(ET))) if args.offline else load_upcoming()
     sts = sorted({g["_season_type"] for g in upcoming}) or ["regular"]
@@ -551,6 +503,7 @@ def main():
             windDir=None if (dome or wdir is None) else round(wdir),
             gust=None if dome or gust_h[idx] is None else max(round(gust_h[idx]), wind),
             wet=None if dome else wx.wet(temp, snow_h[idx]),
+            fx=None if dome else {k: fit.pct(k, temp, wind) for k in ("pts", "pa", "cp")},
             bearing=None if dome else bearing, ax=ax,
             windClass=None if ax is None else wx.wind_class(ax),
             kickHour=local.hour,
@@ -563,37 +516,17 @@ def main():
 
         if hist:
             rows, note = match_games(hist["games"], temp, wind, dome)
-            n = len(rows)
-            pts_vals = _vals(rows, "pts")
-            m_pts = statistics.mean(pts_vals) if pts_vals else 0
-            avg_pts = hist["avg"].get("pts") or league.get("pts")
-            lined = [x for x in rows if x.get("res")]
-            overs = sum(1 for x in lined if x["res"] == "over")
-            unders = sum(1 for x in lined if x["res"] == "under")
+            vals = _vals(rows, "pts")
             base.update(
-                sample=n,
-                # None, not 0: below MIN_METRIC_N a headline % reads as a signal
-                # when it is really just noise. The page renders None as "PTS —".
-                pts=(round((m_pts - avg_pts) / avg_pts * 100)
-                     if avg_pts and n >= MIN_METRIC_N and not dome else
-                     (0 if dome else None)),
-                ptsGm=(round(m_pts, 1) if n else None), ptsStad=avg_pts,
-                metrics=metric_block(rows, hist.get("avg"), league, dome, vid),
-                venueN=hist["avg"].get("n", 0),
-                ou=dict(over=round(overs / len(lined) * 100) if lined else 0,
-                        under=round(unders / len(lined) * 100) if lined else 0,
-                        push=round((len(lined) - overs - unders) / len(lined) * 100) if lined else 0,
-                        n=len(lined)),
-                # no per-stadium wind factor: the spread between stadiums is what
-                # chance alone produces (see venue_test in scripts/pro/cfb_wx.py)
-                note=note,
+                sample=len(rows), note=note,
+                ptsGm=(round(statistics.mean(vals), 1) if vals else None),
+                ptsStad=hist["avg"].get("pts") or league.get("pts"),
                 matches=[dict(d=x["d"], t=x["t"], w=x["w"], pts=x["pts"],
                               line=x["line"], res=x["res"])
                          for x in sorted(rows, key=lambda x: x["d"], reverse=True)[:12]])
         else:
-            base.update(sample=0, pts=None, ptsGm=0, ptsStad=0, metrics=[], venueN=0,
-                        ou=dict(over=0, under=0, push=0, n=0),
-                        note="forecast only — no venue history", matches=[])
+            base.update(sample=0, ptsGm=None, ptsStad=None, matches=[],
+                        note="no games on file at this stadium")
         games.append(base)
 
     if skipped:
@@ -628,7 +561,7 @@ def main():
         parts.append("Most of this slate is weather-neutral.")
 
     payload = dict(generated=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),
-                   league=league, seasons=hist_all.get("_seasons"),
+                   league=league, seasons=hist_all.get("_seasons"), fxN=dict(games=fit.n.get("pts")),
                    era=hist_all.get("_era") and True or False,
                    counts=counts, tz="ET",
                    label=games and min(games, key=lambda x: x["sortTime"])["stage"] or None,

@@ -1,4 +1,4 @@
-/* DFSRADAR · design system (shared by every page under /next/).
+/* DFSRADAR · design system (shared by every page).
  *
  * The DFS Kitchen family palette, verbatim: cyan is DFSRADAR's colour, orange is
  * reserved for PRO / All-Access / Get PRO, and green / red / amber only ever
@@ -416,6 +416,8 @@ details.more > .in p + p{margin-top:10px}
 .dr-foot a:hover{color:var(--cyan2)}
 .dr-foot .fine{margin-top:32px;padding-top:22px;border-top:1px solid var(--line2);font-size:12.5px;line-height:1.7;color:var(--faint)}
 .dr-foot .fine b{color:var(--dim)}
+.dr-foot .fine + .fine{margin-top:12px;padding-top:0;border-top:0}
+.dr-foot .fine a{display:inline;color:var(--dim);text-decoration:underline;text-decoration-color:var(--line3);text-underline-offset:3px}
 @media (max-width:860px){.dr-foot__grid{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.dr-foot__grid{grid-template-columns:1fr}}
 
@@ -475,3 +477,7 @@ details.more > .in p + p{margin-top:10px}
 @media (max-width:640px){.tbl .who{white-space:normal;min-width:132px}.tbl td,.tbl th{padding-left:9px;padding-right:9px}}
 
 main > .band:last-child{margin-bottom:-72px}
+/* inside the page column a band is a panel, not a stripe cut off at both ends */
+main.wrap > .band{border:1px solid var(--line2);border-radius:var(--r-lg);padding:32px 28px}
+main.wrap > .band:last-child{margin-bottom:0}
+@media (max-width:640px){main.wrap > .band{padding:24px 18px}}

@@ -91,17 +91,15 @@
         href: href, hrefLabel: "All MLB props" });
     }
     if (k === "nfl") {
-      var L = F.nfl.picks(pro).filter(function (x) { return x.side !== "WATCH" && x.k !== "SPOT" && x.k !== "REF TOTAL"; });
-      if (!L.length) return none("No weather lean has cleared the bar this week.");
-      var n = L[0];
-      if (n.phase !== "pre") return none("This week's calls have all kicked off.");
-      return window.P.topCard({ sportLabel: "NFL · " + n.market.toLowerCase() + " · " + n.gameTxt, player: n.player, side: n.side, sub: (n.team ? n.team + " · " : "") + n.factor + " split",
-        nums: [{ v: isNum(n.line) ? String(n.line) : "—", l: "Books' line" }, { v: D.validOdds(n.price) ? D.odds(n.price) : "—", l: "Books' price" }, { v: isNum(n.delta) ? D.signed(n.delta, 0, "%") : "—", l: "In this weather" }],
-        href: href, hrefLabel: "All NFL leans" });
+      var L = F.nfl.picks(pro);
+      if (!L.length) return none((pro.watch || []).length ? "No call yet. They post inside three days of kickoff, where the books' line sits above our number." : "Nothing on this week's slate is windy or wet enough to change a number.");
+      if (L[0].phase !== "pre") return none("This week's calls have all kicked off.");
+      return window.P.nflCard(L[0], { href: href });
     }
     if (k === "cfb") {
-      var C = F.cfb.picks(pro);
-      if (!C.length) return none(pro.paused ? "Trench board paused — our college data source is down." : pro.over ? "The trench board covers the regular season. It's back in Week 1." : "No trench lean this week.");
+      var C = F.cfb.picks(pro), T = F.cfb.totals(pro, true);
+      if (T.length) return window.P.cfbTotalCard(T[0], { href: href });
+      if (!C.length) return none(pro.paused ? "Trench board paused — our college data source is down." : pro.over ? "No bowl forecast in the next few days is strong enough to call the total." : "No trench lean this week.");
       return window.P.topCard({ sportLabel: "CFB · team rushing · " + C[0].game, player: C[0].player, side: C[0].side, sub: "Trench edge " + D.signed(C[0].cd, 1), href: href, hrefLabel: "The trench board" });
     }
     if (k === "pga") {
@@ -144,8 +142,9 @@
       return { v: t.n ? t.w + "–" + (t.n - t.w) : "—", s: "Top HR pick each night" + (t.priced ? " · " + D.signed(t.units, 2, "u") + " at the books' prices" : "") + (vf.n ? " · value flags " + D.signed(vf.units, 2, "u") : "") };
     }
     var o = x.overall || {};
-    var lab = { nfl: "NFL leans", cfb: "CFB trench leans", pga: "Golf targets · top-20", nascar: "NASCAR targets · top-10" }[k];
-    return { v: o.n ? o.w + "–" + (o.n - o.w) : "—", s: lab + (o.n ? " · " + D.pct(o.w / o.n * 100, 0) : "") };
+    var lab = { nfl: "NFL weather calls", cfb: "CFB trench calls", pga: "Golf targets · top-20", nascar: "NASCAR targets · top-10" }[k];
+    var tt = k === "cfb" && r.totals && r.totals.n ? " · weather totals " + r.totals.w + "–" + (r.totals.n - r.totals.w) : "";
+    return { v: o.n ? o.w + "–" + (o.n - o.w) : "—", s: lab + (o.n ? " · " + D.pct(o.w / o.n * 100, 0) : "") + tt };
   }
 
   function watchItem(x) {

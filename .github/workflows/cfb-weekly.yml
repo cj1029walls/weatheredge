@@ -54,6 +54,13 @@ jobs:
       - name: Mark PRO board stale
         if: steps.pro.outcome == 'failure'
         run: python scripts/ci/mark_stale.py site/pro/cfb.json "the Trench Edge board rebuild failed"
+      - name: Weather totals, called and graded (into cfb.json and cfb_record.json)
+        # Runs after the trench steps: it adds its part to the files they write.
+        # Uses the slate and the cached schedule already on disk.
+        id: totals
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python scripts/pro/cfb_totals.py
       - name: Build PRO Wind Factor (site/pro/cfb_wx.json)
         # Reads the history dataset and this week's forecasts already on disk —
         # no API keys, so it can only fail on a genuine data problem.
@@ -66,7 +73,7 @@ jobs:
           bash scripts/ci/commit_push.sh "CFB slate refresh"
           site/cfb/data.json site/cfb/teaser.json
           site/pro/cfb.json site/pro/cfb_wx.json site/pro/cfb_record.json
-          data/pro/cfb_predictions data/pro/cfb_results.json
+          data/pro/cfb_predictions data/pro/cfb_results.json "?data/pro/cfb_totals.json"
           "?data/cfb/cache"
       - name: Ask for a publish
         # A run the Clock started belongs to github-actions[bot], and GitHub
@@ -85,3 +92,4 @@ jobs:
           "CFB PRO board=${{ steps.pro.outcome }}"
           -- "CFB grading=${{ steps.grade.outcome }}"
           "CFB Wind Factor=${{ steps.wx.outcome }}"
+          "CFB weather totals=${{ steps.totals.outcome }}"

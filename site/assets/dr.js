@@ -292,16 +292,18 @@
     return '<div class="wrap">' +
       '<div class="dr-foot__grid">' +
       '<div><a class="dr-brand" href="' + u("/") + '" style="display:inline-flex">' + IC.logo + '<span class="wm">DFS<b>RADAR</b></span></a>' +
-      '<p style="margin-top:14px;max-width:34ch">The forecast at every venue, measured against what actually happened there in weather like it — and every call graded in public.</p></div>' +
+      '<p style="margin-top:14px;max-width:34ch">What the weather does to every game, tested on the seasons before it. Every call graded in public.</p></div>' +
       col("Weather", SPORTS.map(function (s) { return [s.name + " weather", u(s.weather)]; })) +
       col("Props", [["All props", u("/props/")]].concat(SPORTS.map(function (s) { return [s.name + " props", u(s.props)]; }))) +
       col("DFSRADAR", [["Venue Atlas", u("/atlas/")], ["The record", u("/record/")], ["PRO membership", u("/pro/")], ["Log in", u("/pro/") + "#login"],
         ["DFS Kitchen", "https://dfskitchen.com/?utm_source=dfsradar&utm_medium=footer", 1], ["DFSPREP", "https://dfsprep.com", 1],
-        ["DFS Books", "https://dfsbooks.com", 1], ["The Optimizer", "https://dfskitchen.com/optimizer", 1]]) +
+        ["DFS Books", "https://dfsbooks.com", 1], ["DFS Royale", "https://dfsroyale.com", 1], ["The Optimizer", "https://dfskitchen.com/optimizer", 1]]) +
       "</div>" +
       '<p class="fine"><b>Informational only — not betting advice.</b> Weather tendencies are tendencies, not guarantees; every number shows its sample size so you can judge it. ' +
       "Prices shown are the sportsbooks' numbers at the time we pulled them, not ours, and can move. " +
       "21+. If gambling is a problem for you, call <b style=\"white-space:nowrap\">1-800-GAMBLER</b>.</p>" +
+      '<p class="fine"><b>Where the data comes from.</b> Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Baseball history: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. ' +
+      'NFL history from <a href="https://github.com/nflverse" target="_blank" rel="noopener">nflverse</a>, college football from <a href="https://collegefootballdata.com" target="_blank" rel="noopener">CollegeFootballData</a>. Track and field maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>' +
       "</div>";
   }
 
