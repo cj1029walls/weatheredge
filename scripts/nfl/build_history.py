@@ -7,18 +7,21 @@ totals. We keep 2015-present home games at each team's current stadium and
 join each outdoor game to Open-Meteo's hourly archive at kickoff.
 
 Output: data/nfl/stadiums_history.json
-  { "<TEAM>": { "games": [ {d, t, w, ax, pts, line, res, dome}, ... ],
+  { "<TEAM>": { "games": [ {d, t, w, g, ax, p, s, pts, line, res, dome}, ... ],
                 "avg": {pts, n} },
     "_league": {pts, n}, "_built": "...", "_seasons": [..] }
 
-Game fields: d=YYYYMMDD, t=temp°F, w=wind mph, ax=wind angle vs field axis
-(0=along, 90=crosswind), pts=total points, line=closing total,
-res=over/under/push vs that game's own closing line, dome=roof closed.
+Game fields: d=YYYYMMDD, t=temp°F, w=wind mph, g=gust mph, ax=wind angle vs
+field axis (0=along, 90=crosswind), p=inches of rain or melted snow from kickoff
+through three hours later, s=inches of snow over the same hours, pts=total
+points, line=closing total, res=over/under/push vs that game's own closing
+line, dome=roof closed.
 
 No third-party dependencies.
 """
 import csv, functools, io, json, os, statistics, sys, time, urllib.request
-from datetime import date
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stadiums import STADIUMS, axis_angle, bearing_in
@@ -33,8 +36,10 @@ OUT = os.path.join(ROOT, "data", "nfl", "stadiums_history.json")
 GAMES_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
 ARCHIVE_URL = ("https://archive-api.open-meteo.com/v1/archive?latitude={lat}&longitude={lon}"
                "&start_date={start}&end_date={end}"
-               "&hourly=temperature_2m,wind_speed_10m,wind_direction_10m"
-               "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone={tz}")
+               "&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,"
+               "precipitation,snowfall"
+               "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch"
+               "&timezone={tz}")
 
 FIRST_SEASON = 2015
 
@@ -102,9 +107,10 @@ def stadium_weather(meta, years):
                                  tz=meta["tz"].replace("/", "%2F"))
         data = json.loads(fetch(W.om(url)))
         h = data["hourly"]
-        for t, temp, ws, wd in zip(h["time"], h["temperature_2m"],
-                                   h["wind_speed_10m"], h["wind_direction_10m"]):
-            out[t[:13]] = (temp, ws, wd)
+        for t, *row in zip(h["time"], h["temperature_2m"], h["wind_speed_10m"],
+                           h["wind_direction_10m"], h["wind_gusts_10m"],
+                           h["precipitation"], h["snowfall"]):
+            out[t[:13]] = row
         time.sleep(1.2)
     return out
 
@@ -127,28 +133,28 @@ def main():
         rows = []
         for g in tgames:
             d = g["day"].replace("-", "")
-            hour = 13
+            hh, mm = (g["time"].split(":") + ["0"])[:2]
             try:
-                hour = int(g["time"].split(":")[0])
-                # gametime is US/Eastern; shift to stadium-local wall clock
-                et_offsets = {"America/New_York": 0, "America/Detroit": 0,
-                              "America/Chicago": -1, "America/Denver": -2,
-                              "America/Phoenix": -2, "America/Los_Angeles": -3,
-                              "America/Indiana/Indianapolis": 0}
-                hour = max(0, min(23, hour + et_offsets.get(meta["tz"], 0)))
-            except (ValueError, IndexError):
-                pass
-            key = f"{g['day']}T{hour:02d}"
-            w = wx.get(key)
-            if not w or any(v is None for v in w):
+                # gametime is US/Eastern; the archive is in the stadium's own clock
+                kick = datetime.fromisoformat(g["day"]).replace(
+                    hour=int(hh), minute=int(mm), tzinfo=ZoneInfo("America/New_York")
+                ).astimezone(ZoneInfo(meta["tz"]))
+            except ValueError:
                 continue
-            temp, ws, wd = w
+            w = wx.get(kick.strftime("%Y-%m-%dT%H"))
+            if not w or any(v is None for v in w[:3]):
+                continue
+            span = [wx.get((kick + timedelta(hours=k)).strftime("%Y-%m-%dT%H")) for k in range(4)]
+            wet = [sum(x[i] or 0 for x in span if x) for i in (4, 5)]
+            temp, ws, wd, gust = w[:4]
             res = None
             if g["line"] is not None:
                 res = ("push" if g["pts"] == g["line"]
                        else "over" if g["pts"] > g["line"] else "under")
             rows.append(dict(d=d, t=round(temp), w=round(ws),
+                             g=None if gust is None else max(round(gust), round(ws)),
                              ax=round(axis_angle(wd, bearing_in(meta, g["season"]))),
+                             p=round(wet[0], 2), s=round(wet[1], 1),
                              pts=g["pts"], line=g["line"], res=res,
                              dome=g["dome"]))
             league_pts.append(g["pts"])
