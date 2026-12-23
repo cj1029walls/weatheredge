@@ -32,6 +32,8 @@ outside pinger calling the workflow -- this script:
      pre-game build is due in the next WAIT_H hours, the tick stays up and
      starts it on time. Ticks that arrive meanwhile queue behind it, so on a
      game day one hands over to the next. No games ahead: it ends at once.
+     Only while the repository is public: a private one pays for every minute,
+     so there an outside pinger has to keep the time instead.
 
 The sport workflows keep one `schedule:` line each as a fallback: if this
 clock ever stops, they still run once a day, late.
@@ -269,6 +271,14 @@ def wait_for_games(end, now=lambda: datetime.now(ET), sleep=time.sleep, fetch=No
             start(wf, when, late_h)
 
 
+def minutes_are_free():
+    """Actions minutes cost nothing on a public repository, and only there."""
+    try:
+        return gh("api", f"repos/{REPO}", "--jq", ".private").strip() == "false"
+    except Exception:
+        return False
+
+
 # ------------------------------------------------------------ 2. stuck runs
 def unblock(now=None, runs=runs_of):
     """Cancel runs that stopped making progress. Returns what was cancelled."""
@@ -438,10 +448,10 @@ def main():
                     f"{'; ' + str(len(old)) + ' feed(s) or build(s) need a look' if old else ''}\n")
     end = now_et + timedelta(hours=WAIT_H)
     if DRY or not fail:
-        if not DRY:
+        if not DRY and ahead(now_et, end) and minutes_are_free():
             wait_for_games(end)
         return
-    if ahead(now_et, end):          # the red run is the alarm, so it can't wait: a fresh one does
+    if ahead(now_et, end) and minutes_are_free():          # the red run is the alarm, so it can't wait: a fresh one does
         try:
             gh("workflow", "run", "clock.yml", "-R", REPO, "--ref", "main")
         except Exception as e:
