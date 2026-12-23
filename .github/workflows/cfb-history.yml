@@ -40,6 +40,7 @@ jobs:
       - name: Build CFB venues_history.json (CFBD + Open-Meteo archive)
         env:
           CFBD_API_KEY: ${{ secrets.CFBD_API_KEY }}
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
         run: python scripts/cfb/build_history.py
       - name: Commit dataset
         run: bash scripts/ci/commit_push.sh "Rebuild CFB history" data/cfb/venues_history.json

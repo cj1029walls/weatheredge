@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""DFSRADAR PRO — NASCAR track-target grading.
+"""DFSRADAR PRO — NASCAR grading.
 
 Grades every archived race board (data/pro/nascar_predictions/<date>-<track>.json)
 against ESPN's official finishing order once the race completes.
 
 The bars are stated, fixed, and the same ones the page advertises:
-  * a TRACK TARGET hits on a top-10 finish
-  * a DOMINATOR hits on a top-5 finish — it is the stronger claim, so it
-    carries the stronger bar
+  * a TOP 10 call (TRACK TARGET until December 2026) hits on a top-10 finish
+  * a TOP 5 call (DOMINATOR until then) hits on a top-5 finish
 A driver who doesn't appear in the finishing order (withdrew, failed to
 qualify) is left ungraded rather than counted as a loss.
+
+The headline record is targets only. A FADE (2026 only) wins when a driver
+finishes OUTSIDE the top 10, which three of four do, so fades are listed beside
+it, never inside it. even is what names out of a hat would have done.
 
 Outputs:
   data/pro/nascar_results.json   (committed — full graded history)
@@ -30,8 +33,15 @@ RECORD = os.path.join(ROOT, "site", "pro", "nascar_record.json")
 SB_URL = ("https://site.web.api.espn.com/apis/site/v2/sports/racing/"
           "nascar-premier/scoreboard?dates={y}")
 
-BAR = {"TRACK TARGET": 10, "DOMINATOR": 5}
+BAR = {"TOP 10": 10, "TOP 5": 5, "TRACK TARGET": 10, "DOMINATOR": 5}
 DEFAULT_BAR = 10
+
+# Changes made to the published record, newest first. Shown on the site.
+CORRECTIONS = [
+    dict(date="2026-12-23", was="44–32", now="38–32",
+         why=("Fades are listed separately now. A fade wins whenever a driver misses the top 10, which about three "
+              "of every four do, so counting six of them (6–0) with the targets flattered the record.")),
+]
 
 
 def get_json(url, tries=4, timeout=90):
@@ -74,22 +84,18 @@ def season_results(year, _cache={}):
             continue
         if ((ev.get("status") or {}).get("type") or {}).get("completed") is not True:
             continue
-        rows = comps[0].get("competitors") or []
+        # drivers who failed to qualify are listed without a finishing place
+        rows = [c for c in comps[0].get("competitors") or [] if c.get("order")]
         if len(rows) < 20:
             continue
         d = (ev.get("date") or "")[:10]
         if not d:
             continue
         order = {}
-        for i, c in enumerate(rows):
+        for c in rows:
             ath = (c.get("athlete") or {}).get("displayName")
-            if not ath:
-                continue
-            pos = c.get("order") or (i + 1)
-            try:
-                order[norm_driver(ath)] = int(pos)
-            except (TypeError, ValueError):
-                continue
+            if ath:
+                order[norm_driver(ath)] = int(c["order"])
         if order:
             out[d] = dict(name=ev.get("name") or "", n=len(rows), order=order)
     _cache[year] = out
@@ -142,9 +148,11 @@ def main():
             # OUTSIDE the bar, the mirror of a TARGET
             hit = None if pos is None else (pos > bar if side == "FADE"
                                             else pos <= bar)
-            graded.append(dict(k=k, side=side, who=ln.get("who"),
-                               why=ln.get("why"), pos=pos, bar=bar,
-                               field=race["n"], hit=hit))
+            g = dict(k=k, side=side, who=ln.get("who"), why=ln.get("why"),
+                     pos=pos, bar=bar, field=race["n"], hit=hit)
+            if ln.get("p") is not None:
+                g["p"] = ln["p"]
+            graded.append(g)
         done = [g for g in graded if g["hit"] is not None]
         results["races"][akey] = dict(race=race["name"] or pred.get("race"),
                                       date=d, field=race["n"], leans=graded)
@@ -152,22 +160,27 @@ def main():
               f"{sum(1 for g in done if g['hit'])}W {sum(1 for g in done if not g['hit'])}L")
         new += 1
 
-    allg = [x for r in results["races"].values() for x in r["leans"]
-            if x["hit"] is not None]
+    allg = [x for r in results["races"].values() for x in r["leans"] if x["hit"] is not None]
+    targets = [x for x in allg if x["side"] != "FADE"]
+    rated = [x for x in targets if x["k"] in ("TOP 10", "TOP 5")]
 
     def rec(rows):
         return dict(n=len(rows), w=sum(1 for r in rows if r["hit"]))
 
-    finishes = [x["pos"] for x in allg if x["pos"]]
+    def kind(*ks):
+        return rec([x for x in targets if x["k"] in ks])
+
+    places = sorted(x["pos"] for x in targets if x["pos"])
     results["summary"] = dict(
         races=len(results["races"]),
-        bar="top-10 finish (top-5 for DOMINATOR)",
-        overall=rec(allg),
-        trackTarget=rec([x for x in allg if x["k"] == "TRACK TARGET"]),
-        dominator=rec([x for x in allg if x["k"] == "DOMINATOR"]),
-        avgFinish=round(sum(finishes) / len(finishes), 1) if finishes else None,
-        wins=sum(1 for x in allg if x["pos"] == 1),
-        top5=sum(1 for x in allg if x["pos"] and x["pos"] <= 5))
+        bar="top-10 finish (top-5 for the top-5 call)",
+        overall=rec(targets), fades=rec([x for x in allg if x["side"] == "FADE"]),
+        calls10=kind("TRACK TARGET", "TOP 10", "HEAT EDGE"), calls5=kind("DOMINATOR", "TOP 5"),
+        rating=dict(rec(rated), said=round(sum(x["p"] for x in rated) / len(rated), 1)) if rated else None,
+        even=round(sum(x["bar"] / x["field"] for x in targets), 1),
+        medFinish=places[len(places) // 2] if places else None,
+        wins=sum(1 for x in targets if x["pos"] == 1 and x["k"] not in ("DOMINATOR", "TOP 5")),
+        top5=sum(1 for x in targets if x["pos"] and x["pos"] <= 5))
     os.makedirs(os.path.dirname(RESULTS), exist_ok=True)
     json.dump(results, open(RESULTS, "w"), separators=(",", ":"))
 
@@ -179,8 +192,8 @@ def main():
         recent.append(dict(race=r["race"], date=r.get("date"), field=r.get("field"),
                            leans=[x for x in r["leans"] if x["hit"] is not None]))
     os.makedirs(os.path.dirname(RECORD), exist_ok=True)
-    json.dump(dict(summary=results["summary"], recent=recent),
-              open(RECORD, "w"), separators=(",", ":"))
+    json.dump(dict(summary=results["summary"], recent=recent, corrections=CORRECTIONS),
+              open(RECORD, "w"), separators=(",", ":"), ensure_ascii=False)
     print(f"graded {new} new race(s) · record: {results['summary']}")
 
 

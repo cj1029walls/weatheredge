@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   /* ------------------------------------------------------------ the index */
   function index(V) {
-    var q = "", sport = "all";
+    var q = "", h = location.hash.slice(1), sport = D.sport(h) ? h : "all";       // /atlas/#pga opens on the courses
     function card(v) {
       var t = v.tiles[0];
       return '<a class="card card--pad" href="' + base + v.slug + '/" style="display:flex;flex-direction:column;gap:8px;padding:18px">' +
@@ -44,11 +44,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     app.innerHTML = '<section class="ph"><div class="ph__eyebrow"><span>Venue Atlas</span><span class="faint">·</span><span>' + V.length + " venues</span></div>" +
       '<h1 class="ph__title">Every ballpark, stadium, course and track — and its weather</h1>' +
-      '<p class="ph__lede">Each venue in 3D, with what the weather usually is there and what it has done to the games played in it. ' +
+      '<p class="ph__lede">Each venue in 3D, road courses from above, with what the weather usually is there and what it has done to the games played in it. ' +
       "All of it comes from our own records, and every number shows the games behind it.</p>" +
       '<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:20px"><div class="seg-scroll"><div class="seg" id="at-seg" role="group" aria-label="Sport">' +
       [["all", "All"]].concat(D.SPORTS.map(function (s) { return [s.k, s.name]; })).map(function (x) {
-        return '<button type="button" data-s="' + x[0] + '" aria-pressed="' + (x[0] === "all") + '">' + x[1] + "</button>";
+        return '<button type="button" data-s="' + x[0] + '" aria-pressed="' + (x[0] === sport) + '">' + x[1] + "</button>";
       }).join("") + "</div></div>" +
       '<input class="search" id="at-q" type="search" placeholder="Find a park, team or city" aria-label="Find a venue" style="max-width:300px"></div></section>' +
       '<div id="at-list"></div>';
@@ -95,7 +95,12 @@ document.addEventListener("DOMContentLoaded", function () {
       '<a class="btn btn--cyan" href="' + D.u(sp.weather) + '">' + sp.name + (sp.season.on ? " weather this week" : " weather") + " →</a>" +
       '<a class="btn btn--ghost" href="' + base + next.slug + '/">' + esc(next.name) + " →</a></div></section>";
     var box = document.getElementById("at-3d");
-    if (!D.hasGL()) { document.getElementById("at-3d-sec").hidden = true; return; }
+    if (!v.spec && v.outline) {                 // a road course: its real outline from above instead of a 3D oval
+      box.innerHTML = '<div style="display:flex;justify-content:center;padding:28px 18px">' + D.trackSVG(v.outline, v.name + " from above") + '</div><p class="small dim" style="padding:0 20px 18px">' + esc(v.model) +
+        ' Map data © <a class="cyan" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>';
+      return;
+    }
+    if (!v.spec || !D.hasGL()) { document.getElementById("at-3d-sec").hidden = true; return; }
     D.stage3d(box, { spec: v.spec, label: v.name + " in 3D", cap: v.model }).ready.then(function (ok) {
       if (!ok) document.getElementById("at-3d-sec").hidden = true;
     });

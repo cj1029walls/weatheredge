@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>NASCAR Props — Track History, Track Type &amp; Heat | DFSRADAR</title>
-<meta name="description" content="NASCAR race targets ranked by track history, track-type form and heat — graded on a top-10 finish. Free top pick weekly.">
+<title>NASCAR Props — Every Driver&#x27;s Top-10 Chance | DFSRADAR</title>
+<meta name="description" content="Every driver&#x27;s chance of a top-10 and top-5 finish this week, from form, the kind of track and the track itself. Tested race by race, graded in public.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://dfsradar.com/props/nascar/">
 <meta name="theme-color" content="#2E3240">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DFSRADAR">
-<meta property="og:title" content="NASCAR Props — Track History, Track Type &amp; Heat | DFSRADAR">
-<meta property="og:description" content="NASCAR race targets ranked by track history, track-type form and heat — graded on a top-10 finish. Free top pick weekly.">
+<meta property="og:title" content="NASCAR Props — Every Driver&#x27;s Top-10 Chance | DFSRADAR">
+<meta property="og:description" content="Every driver&#x27;s chance of a top-10 and top-5 finish this week, from form, the kind of track and the track itself. Tested race by race, graded in public.">
 <meta property="og:url" content="https://dfsradar.com/props/nascar/">
 <meta property="og:image" content="https://dfsradar.com/og-pro.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -35,8 +35,8 @@
 <main class="wrap">
   <section class="ph">
     <div class="ph__eyebrow"><span>NASCAR props</span><span class="faint">·</span><span id="ev">This week</span></div>
-    <h1 class="ph__title">Race targets: track history, track type and heat</h1>
-    <p class="ph__lede">The drivers who keep finishing up front at this track, at tracks like it, and when the track runs hot — ranked, and graded on a top-10 finish (top-5 for dominators).</p>
+    <h1 class="ph__title">Every driver's top-10 chance</h1>
+    <p class="ph__lede">Recent finishes against the field, moved for the kind of track and for the track itself. The five best chances are our top-10 calls, the best driver is our top-5 call, and all six are graded.</p>
     <div class="ph__meta"><span class="fresh-slot" id="fresh"></span><span class="chips" id="meta-chips"></span></div>
   </section>
   <div id="note" class="mt24" hidden></div>
@@ -51,14 +51,18 @@
     <div class="sec__h"><div><h2 class="sec__title">The boards</h2></div></div>
     <div class="seg-scroll" style="margin-bottom:18px"><div class="seg" id="tabs" role="tablist" aria-label="NASCAR boards">
       <button type="button" data-tab="t">Targets <span class="ct" id="ct-t"></span></button>
+      <button type="button" data-tab="f">The field <span class="ct" id="ct-f"></span></button>
       <button type="button" data-tab="h">Track history <span class="ct" id="ct-h"></span></button>
-      <button type="button" data-tab="y">Track-type form <span class="ct" id="ct-y"></span></button>
-      <button type="button" data-tab="x">Heat <span class="ct" id="ct-x"></span></button>
     </div></div>
     <div data-panel="t"><div id="b-t"></div></div>
+    <div data-panel="f" hidden><div id="b-f"></div><p class="small dim mt12" id="f-note"></p></div>
     <div data-panel="h" hidden><div id="b-h"></div><p class="small dim mt12">Next Gen = races in the current car (2022–). Last results here, newest first.</p></div>
-    <div data-panel="y" hidden><div id="b-y"></div><p class="small dim mt12" id="y-note"></p></div>
-    <div data-panel="x" hidden><div id="b-x"></div><p class="small dim mt12" id="x-note"></p></div>
+  </section>
+
+  <section class="sec" id="test-sec" hidden>
+    <div class="sec__h"><div><h2 class="sec__title">Does the method work?</h2><p class="sec__sub">Every points race since 2023 replayed with only what was known before it: the five best chances each week, graded on a top-10 finish.</p></div></div>
+    <div id="test"></div>
+    <p class="small dim mt12" id="test-note"></p>
   </section>
 
   <section class="sec">
@@ -74,76 +78,87 @@ document.addEventListener("DOMContentLoaded", function () {
   var D = DR, FN = F.nascar, esc = D.esc, isNum = D.isNum;
   D.shell({ section: "props", sport: "nascar" });
   var S = { pro: null, rec: null, member: false };
-  var TYPE = { INT: "intermediate", SHORT: "short-track", SS: "superspeedway", ROAD: "road-course", FLAT: "flat-track" };
+  var TYPE = { INT: "intermediate track", SHORT: "short track", SS: "superspeedway", ROAD: "road course", FLAT: "flat track" };
+  var chance = function (v) { return '<b class="cyan">' + D.pct(v, 0) + "</b>"; };
+  var fins = function (arr) { return (arr || []).map(function (x) { return '<span class="chip chip--sm' + (x.pos <= 10 ? " chip--good" : "") + '" title="' + esc(x.t + " " + x.y) + '">' + (x.pos === 1 ? "Won" : x.pos) + "</span>"; }).join(" "); };
 
   var T_COLS = [
-    { k: "p", label: "Driver", html: function (p, i, free) { return '<div class="who">' + esc(p.player) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.market) + " · " + esc(F.cap(String(p.k).toLowerCase())) + "</small></div>"; } },
+    { k: "p", label: "Driver", html: function (p, i, free) { return '<div class="who">' + esc(p.player) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.market) + "</small></div>"; } },
+    { k: "c", label: "Our chance", num: true, html: function (p) { return isNum(p.chance) ? chance(p.chance) : "—"; } },
     { k: "why", label: "Why", html: function (p) { return '<span class="why" style="display:block;font-size:13.5px">' + esc(p.why) + "</span>"; } }
+  ];
+  var F_COLS = [
+    { k: "driver", label: "Driver", html: function (r) { return '<div class="who">' + esc(r.driver) + "</div>"; } },
+    { k: "p10", label: "Top 10", num: true, sort: function (r) { return r.p10; }, html: function (r) { return chance(r.p10); } },
+    { k: "p5", label: "Top 5", num: true, sort: function (r) { return r.p5; }, html: function (r) { return D.pct(r.p5, 0); } },
+    { k: "last", label: "Last five", num: true, html: function (r) { return fins(r.last); } },
+    { k: "kind", label: "Tracks like it", num: true, sm: false, lo: true, sort: function (r) { return r.kind ? -r.kind.avg : null; }, html: function (r) { return r.kind ? D.fixed(r.kind.avg, 1) + ' <span class="dim">(' + r.kind.n + ")</span>" : '<span class="dim">—</span>'; } },
+    { k: "here", label: "Here", num: true, sm: false, lo: true, sort: function (r) { return r.here ? -r.here.avg : null; }, html: function (r) { return r.here ? D.fixed(r.here.avg, 1) + ' <span class="dim">(' + r.here.n + ")</span>" : '<span class="dim">—</span>'; } }
   ];
   var H_COLS = [
     { k: "driver", label: "Driver", html: function (r) { return '<div class="who">' + esc(r.driver) + "<small>" + D.plural(r.starts, "start") + " here · best " + (r.best === 1 ? "win" : r.best) + "</small></div>"; } },
-    { k: "avgFin", label: "Avg finish", num: true, sort: function (r) { return -r.avgFin; }, html: function (r) { return '<b class="cyan">' + D.fixed(r.avgFin, 1) + "</b>"; } },
-    { k: "top5", label: "Top 5s", num: true, sort: function (r) { return r.top5; }, html: function (r) { return String(r.top5); } },
-    { k: "ng", label: "Next Gen", num: true, sort: function (r) { return isNum(r.ngAvg) ? -r.ngAvg : null; }, html: function (r) { return isNum(r.ngAvg) ? D.fixed(r.ngAvg, 1) + ' <span class="dim">(' + r.ngStarts + ")</span>" : '<span class="dim">—</span>'; } },
-    { k: "last", label: "Last here", num: true, html: function (r) { return (r.last || []).slice(0, 4).map(function (x) { return '<span class="chip chip--sm' + (x.pos <= 5 ? " chip--good" : "") + '" title="' + x.y + '">' + x.pos + "</span>"; }).join(" "); } }
-  ];
-  var Y_COLS = [
-    { k: "driver", label: "Driver", html: function (r) { return '<div class="who">' + esc(r.driver) + "<small>last " + r.n + " races at this track type</small></div>"; } },
-    { k: "avgFin", label: "Avg finish", num: true, sort: function (r) { return -r.avgFin; }, html: function (r) { return '<b class="cyan">' + D.fixed(r.avgFin, 1) + "</b>"; } },
-    { k: "top5", label: "Top 5s", num: true, sort: function (r) { return r.top5; }, html: function (r) { return String(r.top5); } }
-  ];
-  var X_COLS = [
-    { k: "driver", label: "Driver", html: function (r) { return '<div class="who">' + esc(r.driver) + "<small>" + r.hotN + " hot races (88°+)</small></div>"; } },
-    { k: "hotAvg", label: "Hot", num: true, html: function (r) { return "<b>" + D.fixed(r.hotAvg, 1) + "</b>"; } },
-    { k: "coolAvg", label: "Cooler", num: true, html: function (r) { return D.fixed(r.coolAvg, 1); } },
-    { k: "delta", label: "Heat edge", num: true, sort: function (r) { return r.delta; }, html: function (r) { return '<b class="' + (r.delta > 0 ? "good" : "cool") + '">' + D.signed(r.delta, 1) + "</b>"; } }
+    { k: "ng", label: "Next Gen", num: true, lo: true, sort: function (r) { return isNum(r.ngAvg) ? -r.ngAvg : null; }, html: function (r) { return isNum(r.ngAvg) ? '<b class="cyan">' + D.fixed(r.ngAvg, 1) + '</b> <span class="dim">(' + r.ngStarts + ")</span>" : '<span class="dim">—</span>'; } },
+    { k: "avgFin", label: "All years", num: true, lo: true, sort: function (r) { return -r.avgFin; }, html: function (r) { return D.fixed(r.avgFin, 1); } },
+    { k: "top5", label: "Top 5s", num: true, sm: false, sort: function (r) { return r.top5; }, html: function (r) { return String(r.top5); } },
+    { k: "last", label: "Last here", num: true, sm: false, html: function (r) { return (r.last || []).slice(0, 4).map(function (x) { return '<span class="chip chip--sm' + (x.pos <= 10 ? " chip--good" : "") + '" title="' + x.y + '">' + (x.pos === 1 ? "Won" : x.pos) + "</span>"; }).join(" "); } }
   ];
 
   function render() {
-    var pro = S.pro, m = S.member, picks = FN.picks(pro);
-    document.getElementById("ct-t").textContent = picks.length;
-    P.board(document.getElementById("b-t"), { cols: T_COLS, rows: picks, key: function (p) { return p.player + p.k; }, member: m, free: 1, lock: { what: "target" }, emptyTitle: pro.seasonComplete ? "Season complete" : "No targets this week" });
-    var hb = (pro.board || []).slice();
-    document.getElementById("ct-h").textContent = hb.length;
-    P.board(document.getElementById("b-h"), { cols: H_COLS, rows: hb, key: function (r) { return r.driver; }, member: m, free: 0, sort: { k: "avgFin", dir: "desc" }, lock: { what: "driver", title: "Track history for " + D.plural(hb.length, "driver") + " — unlock with PRO" } });
-    var tf = (pro.tform || []).slice();
-    document.getElementById("ct-y").textContent = tf.length;
-    document.getElementById("y-note").textContent = pro.race && TYPE[pro.race.type] ? "Form across the last 10 " + TYPE[pro.race.type] + " races — tracks that drive like this one." : "";
-    P.board(document.getElementById("b-y"), { cols: Y_COLS, rows: tf, key: function (r) { return r.driver; }, member: m, free: 0, sort: { k: "avgFin", dir: "desc" }, lock: { what: "driver", title: "Track-type form — unlock with PRO" } });
-    var hu = ((pro.heat && pro.heat.up) || []).concat((pro.heat && pro.heat.down) || []);
-    document.getElementById("ct-x").textContent = hu.length;
-    document.getElementById("x-note").textContent = isNum(pro.fcTemp) ? "Forecast high " + pro.fcTemp + "° — heat leans switch on at 88°+" + (pro.hotFc ? ". It's a hot one: these matter this week." : ".") : "";
-    P.board(document.getElementById("b-x"), { cols: X_COLS, rows: hu, key: function (r) { return r.driver; }, member: m, free: 0, sort: { k: "delta", dir: "desc" }, lock: { what: "driver", title: "The heat board — unlock with PRO" } });
+    var pro = S.pro, m = S.member, picks = FN.picks(pro), rc = pro.race || {};
+    document.getElementById("ct-t").textContent = picks.length || "";
+    P.board(document.getElementById("b-t"), { cols: T_COLS, rows: picks, key: function (p) { return p.player + p.k; }, member: m, free: 1, lock: { what: "target" },
+      emptyTitle: "Targets post race week", empty: "They go up in the ten days before the green flag, once the field is settled." });
+    var fb = pro.board || [], un = pro.unrated || [];
+    document.getElementById("ct-f").textContent = fb.length || "";
+    P.board(document.getElementById("b-f"), { cols: F_COLS, rows: fb, key: function (r) { return r.driver; }, member: m, free: 0, sort: { k: "p10", dir: "desc" },
+      lock: { what: "driver", title: "Top-10 and top-5 chances for " + D.plural(fb.length, "driver") + " — unlock with PRO" }, emptyTitle: "No field yet" });
+    document.getElementById("f-note").textContent = m ? (TYPE[rc.type] ? "“Tracks like it” is the average finish in his last ten " + TYPE[rc.type] + " races in the current car." : "") + (un.length ? " Not rated, too few races on file: " + un.join(", ") + "." : "") : "";
+    var hb = pro.history || [];
+    document.getElementById("ct-h").textContent = hb.length || "";
+    P.board(document.getElementById("b-h"), { cols: H_COLS, rows: hb, key: function (r) { return r.driver; }, member: m, free: 0, sort: { k: "ng", dir: "desc" }, lock: { what: "driver", title: "Track history for " + D.plural(hb.length, "driver") + " — unlock with PRO" }, emptyTitle: "No Cup history at this track yet" });
     document.getElementById("top-sec").hidden = !picks.length;
     if (picks.length) {
-      var mk = function (p, free) { return P.topCard({ sportLabel: "NASCAR · " + p.market.toLowerCase() + " · " + (pro.race ? pro.race.track : ""), player: p.player, side: "TARGET", sub: F.cap(String(p.k).toLowerCase()), why: esc(p.why) }, free ? {} : { tag: "PRO", pro: true, plain: true }); };
-      document.getElementById("top-cards").innerHTML = mk(picks[0], true) + (m && picks[1] ? mk(picks[1], false) : P.lockedCard("NASCAR · the rest of the board", picks.length - 1, "Every target plus track history, track-type form and the heat board."));
+      var mk = function (p, free) { return P.topCard({ sportLabel: "NASCAR · " + p.market.toLowerCase() + " · " + (rc.track || ""), player: p.player, side: p.side, sub: rc.name || "",
+        nums: [{ v: isNum(p.chance) ? D.pct(p.chance, 0) : "—", l: "Our " + p.market.toLowerCase().replace(" finish", "") + " chance", cls: "cyan" }], why: esc(p.why) }, free ? {} : { tag: "PRO", pro: true, plain: true }); };
+      document.getElementById("top-cards").innerHTML = mk(picks[0], true) + (m && picks[1] ? mk(picks[1], false) : P.lockedCard("NASCAR · the rest of the board", picks.length - 1, "Every target, the whole field's chances and track history."));
     }
   }
   function renderRecord() {
     var r = S.rec && S.rec.summary, el = document.getElementById("rec");
     if (!r) { el.innerHTML = '<div class="note">' + D.IC.info + "<div>No graded races yet.</div></div>"; return; }
     var t = function (x) { return x && x.n ? x.w + "–" + (x.n - x.w) : "—"; };
+    var ten = r.calls10 || r.trackTarget, five = r.calls5 || r.dominator;
     el.innerHTML = P.recordStrip([
       { v: t(r.overall), l: "All targets", s: r.overall.n ? D.pct(r.overall.w / r.overall.n * 100, 0) + " over " + D.plural(r.races, "race") : "" },
-      { v: t(r.trackTarget), l: "Track targets · top-10", s: "" }, { v: t(r.dominator), l: "Dominators · top-5", s: "" },
-      { v: D.fixed(r.avgFinish, 1), l: "Average finish", s: r.wins + " wins · " + r.top5 + " top-5s" }]);
+      { v: t(ten), l: "Top-10 calls", s: "" }, { v: t(five), l: "Top-5 calls", s: "" }].concat(
+      r.rating ? [{ v: t(r.rating), l: "This method, since Daytona", s: "we said " + D.pct(r.rating.said, 0) + " on average" }] : [],
+      isNum(r.even) ? [{ v: D.fixed(r.even, 0) + " <small>of " + r.overall.n + "</small>", l: "Names out of a hat", s: "expected in the same races" }] : [])) + P.corrections(S.rec.corrections);
     var list = [];
     (S.rec.recent || []).slice(0, 3).forEach(function (e) { (e.leans || []).forEach(function (l) {
-      list.push({ res: l.hit ? "w" : "l", title: esc(l.who) + ' <span class="dim">finished ' + l.pos + " (needed top-" + l.bar + ")</span>", sub: esc(e.race) + " · " + esc(e.date) });
+      list.push({ res: l.hit ? "w" : "l", title: esc(l.who) + ' <span class="dim">' + (l.side === "FADE" ? "fade, " : "") + (l.pos === 1 ? "won" : "finished " + D.ordinal(l.pos)) + " (" + (l.side === "FADE" ? "outside" : "needed") + " top-" + l.bar + ")</span>", sub: esc(e.race) + " · " + esc(D.shortDate(e.date)), right: isNum(l.p) ? D.pct(l.p, 0) : "" });
     }); });
     document.getElementById("rec-recent").innerHTML = list.length ? '<div class="label" style="margin:22px 0 12px">Recent races</div>' + P.results(list.slice(0, 12)) : "";
   }
   Promise.all([D.get(FN.proUrl), D.get(FN.recUrl)]).then(function (r) {
     S.pro = r[0] || {}; S.rec = r[1];
     renderRecord();
-    var pro = S.pro;
-    document.getElementById("ev").textContent = pro.race ? pro.race.name : pro.seasonComplete ? "Off-season" : "This week";
+    var pro = S.pro, rc = pro.race;
+    document.getElementById("ev").textContent = rc ? rc.name : pro.seasonComplete ? "Off-season" : "This week";
     D.fresh(document.getElementById("fresh"), { built: pro.updated, stale: pro.stale, status: pro.status, maxAgeH: 40 });
     if (pro.note) { var n = document.getElementById("note"); n.hidden = false; n.className = "note mt24"; n.innerHTML = D.IC.info + "<div>" + esc(pro.note) + "</div>"; }
-    document.getElementById("meta-chips").innerHTML = pro.race ? '<span class="chip">' + esc(pro.race.track) + "</span>" + (pro.race.playoff ? '<span class="chip chip--cyan">Playoff race</span>' : "") +
-      (pro.delay && pro.delay.level && pro.delay.level !== "clear" ? '<span class="chip chip--warn">Rain watch · ' + pro.delay.pct + "%</span>" : "") : "";
+    document.getElementById("meta-chips").innerHTML = rc ? '<span class="chip">' + esc(rc.track) + "</span>" + (rc.date ? '<span class="chip">' + esc(D.shortDate(rc.date)) + "</span>" : "") + (rc.chase ? '<span class="chip chip--cyan">The Chase</span>' : "") +
+      (pro.delay && pro.delay.level && pro.delay.level !== "clear" ? '<span class="chip chip--warn">Rain · up to ' + pro.delay.pct + "%</span>" : "") : "";
+    var T = pro.test;
+    if (T) {
+      document.getElementById("test-sec").hidden = false;
+      document.getElementById("test").innerHTML = P.tested(T, { hit: "Finished top-10", old: "best average finish at this track" });
+      var pc = function (x) { return D.pct(x.w / x.n * 100, 0); };
+      document.getElementById("test-note").textContent = (T.ss ? "Superspeedways are close to a lottery: " + pc(T.ss) + " there, against " + pc({ w: T.w - T.ss.w, n: T.n - T.ss.n }) + " everywhere else. " : "") +
+        (T.top5 ? "The one top-5 call a race hit " + pc(T.top5) + ". " : "") + "We also used to make calls on drivers who run well in the heat. Tested, that split turned out to be chance, so it is gone.";
+    }
+    var first = FN.picks(pro).length ? "t" : (pro.board || []).length ? "f" : "t";
     document.getElementById("boards").hidden = !!pro.seasonComplete;
+    var fb0 = document.querySelector('#tabs [data-tab="' + first + '"]'); if (fb0) fb0.setAttribute("aria-selected", "true");
     D.tabs(document.getElementById("tabs"), null, "nascar-props-tab");
     D.gate.on(function (st) { S.member = st === "member"; render(); });
   });

@@ -71,7 +71,7 @@
   </section>
 
   <section class="sec" id="nascar">
-    <div class="sec__h"><div><h2 class="sec__title">NASCAR · targets against a top-10 bar</h2><p class="sec__sub">Top-10 for track targets, top-5 for dominators.</p></div><a class="sec__more" href="../props/nascar/">NASCAR props →</a></div>
+    <div class="sec__h"><div><h2 class="sec__title">NASCAR · targets against a top-10 bar</h2><p class="sec__sub">Top-10 calls graded on a top-10 finish, the top-5 call on a top-5.</p></div><a class="sec__more" href="../props/nascar/">NASCAR props →</a></div>
     <div id="nascar-body"><div class="skel"></div></div>
   </section>
 
@@ -120,14 +120,33 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("mlb-body").innerHTML = P.recordStrip(tiles) +
       '<div class="grid g2 mt16" style="align-items:start"><div class="card card--pad card--flat"><div class="label" style="margin-bottom:6px">Calibration · what we said vs what happened</div>' +
       '<p class="small dim" style="margin-bottom:6px">Grey = the average chance we posted in that band · cyan = how often those hitters actually homered.</p>' + cal + "</div>" +
-      "<div>" + '<div class="label" style="margin-bottom:12px">Recent nights</div>' + P.results(nights) + "</div></div>";
+      "<div>" + '<div class="label" style="margin-bottom:12px">Recent nights</div><div data-list>' + P.results(nights) + "</div>" + every("mlb") + "</div></div>";
   }
 
   function simple(id, rec, lab, rows) {
     var s = rec && rec.summary;
     if (!s) return none(id, "No graded calls yet.");
-    document.getElementById(id).innerHTML = P.recordStrip(lab(s)) + P.corrections(rec.corrections) + (rows.length ? '<div class="label" style="margin:22px 0 12px">Latest first</div>' + P.results(rows.slice(0, 12)) : "");
+    document.getElementById(id).innerHTML = P.recordStrip(lab(s)) + P.corrections(rec.corrections) + (rows.length ? '<div class="label" style="margin:22px 0 12px">Latest first</div><div data-list>' + P.results(rows.slice(0, 12)) + "</div>" + every(id.split("-")[0]) : "");
   }
+
+  /* the feeds carry the latest calls; the rest of them load when asked for */
+  function every(k) { return '<p class="mt12"><button class="btn btn--sm btn--ghost" type="button" data-every="' + k + '">Show every ' + (k === "pga" ? "golf" : D.sport(k).name) + " call</button></p>"; }
+  var LOG = null;
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-every]");
+    if (!b) return;
+    var k = b.getAttribute("data-every");
+    b.disabled = true; b.textContent = "Loading…";
+    LOG = LOG || D.get("/record/log.json");
+    LOG.then(function (all) {
+      var list = all && all[k];
+      if (!list) { LOG = null; b.disabled = false; b.textContent = "Couldn't load the list. Try again"; return; }
+      document.querySelector("#" + k + "-body [data-list]").innerHTML = P.results(list.map(function (x) {
+        return { res: x[1] ? "w" : "l", title: esc(x[2]), sub: esc((/-w/.test(x[0]) ? F.weekKey(x[0], k === "nfl") : dayLab(x[0])) + " · " + x[3]), right: esc(x[4]) };
+      }));
+      b.parentNode.innerHTML = '<span class="small dim">' + D.plural(list.length, "call") + ", every one we have graded.</span>";
+    });
+  });
 
   function free(a) {
     var c = a && a.cumulative;
@@ -155,7 +174,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
   Promise.all([H.load(["rec"]), D.get("/accuracy.json")]).then(function (r) {
     var all = r[0];
-    D.SPORTS.forEach(function (s) { var el = document.getElementById(s.k), fr = document.getElementById("free"); if (el && fr) fr.parentNode.insertBefore(el, fr); });   // in-season sports first
+    D.SPORTS.forEach(function (s) {            // in-season sports first, in the page and in the jump bar
+      var el = document.getElementById(s.k), fr = document.getElementById("free"), a = document.querySelector('#jump a[href="#' + s.k + '"]'), fa = document.querySelector('#jump a[href="#free"]');
+      if (el && fr) fr.parentNode.insertBefore(el, fr);
+      if (a && fa) fa.parentNode.insertBefore(a, fa);
+    });
     document.getElementById("summary").innerHTML = D.SPORTS.map(function (s) { return s.k; }).map(function (k) {
       var x = H.recordLine(k, all[k]);
       return '<a class="card card--pad" href="#' + k + '" style="padding:18px"><div class="label" style="color:var(--cyan2)">' + D.sport(k).name + '</div><div class="rec-big ' + (x.cls || "") + '" style="font-size:30px;margin-top:10px">' + x.v + '</div><div class="small dim mt8">' + esc(x.s) + "</div></a>";
@@ -170,10 +193,16 @@ document.addEventListener("DOMContentLoaded", function () {
       out.push({ res: l.hit ? "w" : "l", title: esc(l.who) + " · " + esc(String(l.side).toLowerCase()) + (l.line != null ? " " + l.line : "") + (l.prop ? " " + esc(l.prop) : ""), sub: esc(F.weekKey(w.week, true)) + " · " + esc(l.game) + (l.act != null ? " · actual " + l.act : ""), right: D.validOdds(l.price) ? D.odds(l.price) : "" }); }); }); return out; })());
     simple("cfb-body", all.cfb.rec, function (s) { return [{ v: wl(s.overall.w, s.overall.n), l: "All leans", s: rate(s.overall.w, s.overall.n) + " · " + D.plural(s.weeks, "week") }, { v: wl(s.targets.w, s.targets.n), l: "Targets" }, { v: wl(s.fades.w, s.fades.n), l: "Fades" }, { v: wl(s.stacked.w, s.stacked.n), l: "Stacked" }].concat(s.line ? [{ v: s.line.overall.n ? wl(s.line.overall.w, s.line.overall.n) : "—", l: "Since the Week 11 rebuild", s: "line-play edge · " + (s.weight ? wl(s.weight.overall.w, s.weight.overall.n) + " before it" : "") }] : []); },
       (function () { var out = []; ((all.cfb.rec || {}).recent || []).forEach(function (w) { (w.leans || []).forEach(function (l) { out.push({ res: l.hit ? "w" : "l", title: esc(l.who) + " · " + esc(String(l.side).toLowerCase()), sub: esc(F.weekKey(w.week)) + " · " + esc(l.game) + (l.act ? " · " + l.act.ypc + " ypc vs " + w.medYpc : "") }); }); }); return out; })());
-    simple("pga-body", all.pga.rec, function (s) { return [{ v: wl(s.overall.w, s.overall.n), l: "Targets · top-20", s: rate(s.overall.w, s.overall.n) + " · " + D.plural(s.events, "event") }, { v: D.fixed(s.avgFinish, 1), l: "Average finish" }, { v: String(s.top5), l: "Top-5s" }, { v: String(s.wins), l: "Wins" }]; },
-      (function () { var out = []; ((all.pga.rec || {}).recent || []).forEach(function (e) { (e.leans || []).forEach(function (l) { out.push({ res: l.hit ? "w" : "l", title: esc(l.who) + ' <span class="dim">' + (l.pos === 1 ? "won" : "finished T" + l.pos) + "</span>", sub: esc(e.event) + " · " + esc(e.date) }); }); }); return out; })());
-    simple("nascar-body", all.nascar.rec, function (s) { return [{ v: wl(s.overall.w, s.overall.n), l: "All targets", s: rate(s.overall.w, s.overall.n) + " · " + D.plural(s.races, "race") }, { v: wl(s.trackTarget.w, s.trackTarget.n), l: "Track targets · top-10" }, { v: wl(s.dominator.w, s.dominator.n), l: "Dominators · top-5" }, { v: D.fixed(s.avgFinish, 1), l: "Average finish" }]; },
-      (function () { var out = []; ((all.nascar.rec || {}).recent || []).forEach(function (e) { (e.leans || []).forEach(function (l) { out.push({ res: l.hit ? "w" : "l", title: esc(l.who) + ' <span class="dim">finished ' + l.pos + "</span>", sub: esc(e.race) + " · " + esc(e.date) + " · needed top-" + l.bar }); }); }); return out; })());
+    var hat = function (s) { return D.isNum(s.even) ? [{ v: D.fixed(s.even, 0) + " <small>of " + s.overall.n + "</small>", l: "Names out of a hat", s: "expected from the same fields" }] : []; };
+    var fades = function (s, lab) { return s.fades && s.fades.n ? [{ v: wl(s.fades.w, s.fades.n), l: "Fades (retired)", s: lab }] : []; };
+    var done = function (l) { return l.pos === 1 ? "won" : "finished " + D.ordinal(l.pos); };
+    simple("pga-body", all.pga.rec, function (s) { return [{ v: wl(s.overall.w, s.overall.n), l: "Targets · top-20", s: rate(s.overall.w, s.overall.n) + " · " + D.plural(s.events, "event") }]
+        .concat(s.rating ? [{ v: wl(s.rating.w, s.rating.n), l: "Since the 2027 rebuild", s: "we said " + D.pct(s.rating.said, 0) + " on average" }] : [], hat(s), [{ v: String(s.top5), l: "Top-5 finishes", s: D.plural(s.wins, "win") }], fades(s, "called to miss the top 20")); },
+      (function () { var out = []; ((all.pga.rec || {}).recent || []).forEach(function (e) { (e.leans || []).forEach(function (l) { out.push({ res: l.hit ? "w" : "l", title: esc(l.who) + ' <span class="dim">' + (l.side === "FADE" ? "fade, " : "") + done(l) + "</span>", sub: esc(e.event) + " · " + esc(dayLab(e.date)), right: D.isNum(l.p20) ? D.pct(l.p20, 0) : "" }); }); }); return out; })());
+    simple("nascar-body", all.nascar.rec, function (s) { var ten = s.calls10 || s.trackTarget, five = s.calls5 || s.dominator;
+        return [{ v: wl(s.overall.w, s.overall.n), l: "All targets", s: rate(s.overall.w, s.overall.n) + " · " + D.plural(s.races, "race") }, { v: wl(ten.w, ten.n), l: "Top-10 calls" }, { v: wl(five.w, five.n), l: "Top-5 calls" }]
+        .concat(s.rating ? [{ v: wl(s.rating.w, s.rating.n), l: "Since the 2027 rebuild", s: "we said " + D.pct(s.rating.said, 0) + " on average" }] : [], hat(s), fades(s, "called to miss the top 10")); },
+      (function () { var out = []; ((all.nascar.rec || {}).recent || []).forEach(function (e) { (e.leans || []).forEach(function (l) { out.push({ res: l.hit ? "w" : "l", title: esc(l.who) + ' <span class="dim">' + (l.side === "FADE" ? "fade, " : "") + done(l) + "</span>", sub: esc(e.race) + " · " + esc(dayLab(e.date)) + (l.side === "FADE" ? " · called to miss the top " : " · needed top-") + l.bar, right: D.isNum(l.p) ? D.pct(l.p, 0) : "" }); }); }); return out; })());
     free(r[1]);
   });
 });

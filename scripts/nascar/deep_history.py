@@ -5,10 +5,10 @@ Cup Series race results 2018-present from ESPN's public scoreboard API,
 mapped to tracks and track types, plus race-day heat rebuilt from the
 Open-Meteo archive so races can be tagged HOT (slick track) or not.
 
-What this feeds (scripts/pro/nascar_build.py):
-  * track history   — every driver's finishes at this week's track
-  * track-type form — driver form on this track's TYPE, Next Gen era (2022+)
-  * heat edge       — drivers who over/under-perform when the track runs hot
+What this feeds:
+  * the rating behind the PRO race board (scripts/nascar/rating.py): recent
+    form, moved for the kind of track and for the track itself
+  * track history on the PRO board and in the Venue Atlas
 
 Points races only — Clash / All-Star / Duels are exhibition and excluded.
 Heat lookups cached in data/nascar/wx_cache.json.
@@ -16,11 +16,14 @@ Heat lookups cached in data/nascar/wx_cache.json.
 No third-party dependencies.
 """
 import functools, json, os, re, sys, time, unicodedata, urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime
 
 print = functools.partial(print, flush=True)
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import wx as W
+
 OUT = os.path.join(ROOT, "data", "nascar", "deep.json")
 WX_CACHE = os.path.join(ROOT, "data", "nascar", "wx_cache.json")
 
@@ -38,7 +41,7 @@ EXHIBITION = re.compile(r"clash|all[- ]star|duel|qualif|exhibition|open\b", re.I
 TRACKS = [
     (r"daytona",              "daytona",     "SS",    29.185, -81.070, "America/New_York"),
     (r"talladega",            "talladega",   "SS",    33.566, -86.066, "America/Chicago"),
-    (r"atlanta",              "atlanta",     "SS",    33.387, -84.316, "America/New_York"),
+    (r"atlanta|echopark",     "atlanta",     "SS",    33.387, -84.316, "America/New_York"),
     (r"las vegas|south point|pennzoil", "vegas", "INT", 36.272, -115.010, "America/Los_Angeles"),
     (r"kansas",               "kansas",      "INT",   39.116, -94.831, "America/Chicago"),
     (r"charlotte|coca-cola 600|coke 600", "charlotte", "INT", 35.352, -80.683, "America/New_York"),
@@ -69,7 +72,7 @@ TRACKS = [
     (r"chicago street|grant park", "chicago-st", "ROAD", 41.876, -87.624, "America/Chicago"),
     (r"road america",         "road-america","ROAD",  43.798, -87.990, "America/Chicago"),
     (r"mexico",               "mexico-city", "ROAD",  19.406, -99.093, "America/Mexico_City"),
-    (r"san diego|coronado",   "san-diego",   "ROAD",  32.678, -117.161, "America/Los_Angeles"),
+    (r"san diego|coronado",   "san-diego",   "ROAD",  32.699, -117.215, "America/Los_Angeles"),
 ]
 
 # ESPN titles every race "NASCAR Cup Series at <place>", so a road course is
@@ -125,8 +128,8 @@ def day_high(lat, lon, tz, d, cache):
     if _WX_FAILS[0] >= 6:          # archive API unresponsive — skip for this run
         return None
     try:
-        j = get_json(ARC_URL.format(lat=lat, lon=lon, d=d,
-                                    tz=tz.replace("/", "%2F")), tries=1, timeout=20)
+        j = get_json(W.om(ARC_URL.format(lat=lat, lon=lon, d=d,
+                                         tz=tz.replace("/", "%2F"))), tries=1, timeout=20)
         v = ((j.get("daily") or {}).get("temperature_2m_max") or [None])[0]
         cache[ck] = round(v) if v is not None else None
         _WX_FAILS[0] = 0
@@ -169,7 +172,10 @@ def main():
             comps = ev.get("competitions") or []
             if not comps:
                 continue
-            rows = comps[0].get("competitors") or []
+            # Drivers who failed to qualify are listed too, first and without a
+            # finishing place. Counting them by list position gave J.J. Yeley
+            # four Daytona 500 wins he never had.
+            rows = [c for c in comps[0].get("competitors") or [] if c.get("order")]
             if len(rows) < 20:
                 continue
             done = ((ev.get("status") or {}).get("type") or {}).get("completed")
@@ -185,17 +191,14 @@ def main():
             races.append(dict(y=y, d=date, track=key, type=ttype, n=n,
                               hi=hi, hot=hot))
             n_pts += 1
-            for i, c in enumerate(rows):
+            for c in rows:
                 ath = (c.get("athlete") or {}).get("displayName")
-                if not ath:
-                    continue
-                pos = c.get("order") or (i + 1)
-                drivers.setdefault(norm_driver(ath), []).append(
-                    [key, y, int(pos), n, hot])
+                if ath:                # the last number is the race's place in `races`
+                    drivers.setdefault(norm_driver(ath), []).append(
+                        [key, y, int(c["order"]), n, hot, len(races) - 1])
         print(f"season {y}: {n_pts} points races mapped")
 
-    drivers = {p: sorted(rows, key=lambda r: r[1])
-               for p, rows in drivers.items() if len(rows) >= 8}
+    drivers = {p: rows for p, rows in drivers.items() if len(rows) >= 8}
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(dict(built=datetime.utcnow().strftime("%Y-%m-%d"),

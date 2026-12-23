@@ -24,6 +24,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build parks_history.json (Retrosheet + Open-Meteo archive)
+        env:
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
         run: python scripts/build_history.py
       - name: Commit dataset
         run: bash scripts/ci/commit_push.sh "Rebuild historical dataset" data/parks_history.json "?data/umps_history.json"

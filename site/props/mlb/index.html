@@ -229,7 +229,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("ct-hr").textContent = rows.filter(function (r) { return D.validOdds(r.price); }).length;
     document.getElementById("ct-k").textContent = ks.filter(function (k) { return isNum(k.line); }).length;
     document.getElementById("ct-env").textContent = env.length;
-    document.getElementById("ct-intel").textContent = (pd.intel || []).length;
+    document.getElementById("ct-intel").textContent = dark ? "" : (pd.intel || []).length;
   }
 
   function renderUmps() {
@@ -254,8 +254,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function renderIntel() {
-    var pd = S.pd, el = document.getElementById("b-intel"), items = pd.intel || [];
-    if (!S.member) { el.innerHTML = '<div class="tbl-wrap">' + D.lockbar({ title: D.plural(items.length, "intel note") + " for tonight — unlock with PRO", sub: "The slate's standout spots in plain English: top HR environments, weather swings, umpire-and-park combos." }) + "</div>"; return; }
+    var pd = S.pd, el = document.getElementById("b-intel"), items = pd.games.length ? pd.intel || [] : [];
+    if (!S.member && items.length) { el.innerHTML = '<div class="tbl-wrap">' + D.lockbar({ title: D.plural(items.length, "intel note") + " for tonight — unlock with PRO", sub: "The slate's standout spots in plain English: top HR environments, weather swings, umpire-and-park combos." }) + "</div>"; return; }
     el.innerHTML = items.length ? '<div class="watch">' + items.map(function (x) {
       return '<a href="#" onclick="return false" style="cursor:default"><span class="ic" aria-hidden="true">' + D.emo(x.icon) + '</span><span><span class="w" style="display:block;margin:0 0 4px">' + esc(x.tag || "") + (x.game ? " · " + esc(x.game) : "") +
         '</span><span class="t" style="display:block">' + esc(x.title) + '</span><span class="s" style="display:block">' + esc(x.text || "") + "</span></span></a>";
@@ -271,8 +271,9 @@ document.addEventListener("DOMContentLoaded", function () {
     var card = P.topCard({ sportLabel: "MLB · home run · " + p.game, player: p.player, side: "YES",
       sub: p.team + " · " + p.why,
       nums: [{ v: p.oursTxt, l: "Our chance", cls: "cyan" }, { v: p.priceTxt, l: "Books' price" }, { v: isNum(p.edge) ? D.signed(p.edge, 1) : "—", l: "Edge (pts)", cls: p.edge >= 2 ? "good" : p.edge <= -2 ? "bad" : "" }],
-      why: "Books imply " + (isNum(p.implied) ? D.pct(p.implied) : "—") + (isNum(p.fair) ? " (" + D.pct(p.fair) + " without their margin)" : "") + ". " +
-        (p.value ? "Clears our value bar." : "Top of our board, but not a value flag — the books agree with us on this one."),
+      why: !isNum(p.implied) ? "The best home run chance on our board. No book had posted a price when this went up, so there is no edge to show yet." :
+        "Books imply " + D.pct(p.implied) + (isNum(p.fair) ? " (" + D.pct(p.fair) + " without their margin)" : "") + ". " +
+        (p.value ? "Clears our value bar." : p.edge >= 2 ? "We're higher than the books, but not by enough for a value flag." : p.edge <= -2 ? "Top of our board, but the books are higher still, so it isn't a value flag." : "Top of our board, but not a value flag — the books agree with us on this one."),
       chips: chips });
     var second = S.member && picks[1] ? P.topCard({ sportLabel: "MLB · home run · #2 · " + picks[1].game, player: picks[1].player, side: "YES", sub: picks[1].team + " · " + picks[1].why,
       nums: [{ v: picks[1].oursTxt, l: "Our chance", cls: "cyan" }, { v: picks[1].priceTxt, l: "Books' price" }, { v: isNum(picks[1].edge) ? D.signed(picks[1].edge, 1) : "—", l: "Edge (pts)" }] }, { tag: "PRO", pro: true, plain: true })
@@ -334,6 +335,14 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("date").textContent = D.longDate(pd.date);
     var f = D.fresh(document.getElementById("fresh"), { built: pd.oddsGenerated || pd.generated, stale: pd.stale, status: pd.status, maxAgeH: 9, forDate: pd.date });
     if (f && f.level === "warn") { var st = document.getElementById("stale"); st.hidden = false; D.banner(st, f.text + ".", f.why); }
+    var ss = D.sport("mlb").season;
+    if (!pd.games.length && !ss.on) {
+      document.getElementById("date").textContent = "Off-season";
+      document.querySelector(".ph__title").textContent = "MLB props are back " + D.longDate(ss.date).replace(/^\w+, /, "");
+      document.querySelector(".ph__lede").textContent = "Home run and strikeout boards return on Opening Day: our number beside the books' for every hitter and starter on the slate.";
+      document.getElementById("boards").innerHTML = D.between("mlb");
+      return;
+    }
     var rows = hrRows(pd);
     var priced = rows.filter(function (x) { return D.validOdds(x.price); }).length;
     document.getElementById("meta-chips").innerHTML = !pd.games.length ? '<span class="chip">No games today</span>' :

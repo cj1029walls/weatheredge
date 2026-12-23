@@ -1,35 +1,37 @@
 #!/usr/bin/env python3
-"""DFSRADAR PRO — PGA weekly board -> site/pro/pga.json
+"""DFSRADAR PRO — golf board -> site/pro/pga.json
 
-This week's tournament with the layers the leaderboard doesn't show:
-  * COURSE HISTORY — every relevant player's past finishes at this event
-    (field-percentile based, 2018-present, from data/pga/deep.json)
-  * WIND PEDIGREE — how each player's results hold up in WINDY editions vs
-    calm ones; activated as a lean section when this week forecasts wind
-  * RECENT FORM — last-5-start percentile trend
-  * WAVE WATCH — carries the free radar's AM/PM wave splits forward so the
-    draw edge and player edges live on one card
+This week's tournament, player by player:
+  * THE FIELD — every golfer's chance of a top-20 finish, from recent form with
+    a light nudge for his results at this course (scripts/pga/rating.py, which
+    also holds the season-by-season test of the method)
+  * TARGETS — the five best chances: archived, locked when round 1 starts and
+    graded in public on a top-20 finish
+  * COURSE HISTORY — who has played well HERE: the same course, wherever the
+    event itself was played (scripts/pga/courses.py)
+  * WAVE WATCH — the free radar's AM/PM splits, carried onto the card
 
-Field list: ESPN's scoreboard for the current season includes this week's
-event with its field once ESPN posts it (usually early in the week). Until
-then the board shows course-history horses from the full player pool with a
-note. All leans archived to data/pro/pga_predictions/ for public grading
-against the final leaderboard.
+The field comes from ESPN's scoreboard once it is posted, usually the Friday or
+Monday before. Until then there are no targets: a name that isn't in the field
+is not a call.
 
-Percentile: pos/field, lower is better — 1st of 156 = 0.6%, 30th of 30 = 100%.
-Course/wind scores are shrunk toward the 50% field median (k=4 starts) so a
-one-start wonder can't top the board.
+Two kinds of call ended on Dec 23, 2026. "Course horses" ranked players by course
+history alone, which finds a top-20 finisher 35% of the time against 49% for the
+rating. "Wind week" calls leaned on a golfer's record in wind, which turned out
+to be chance.
 
 No third-party dependencies.
 """
-import functools, json, os, re, sys, time, unicodedata, urllib.request
-from datetime import datetime, timedelta, timezone
+import functools, json, os, sys
+from datetime import datetime, timedelta
 from archive import save_locked
 
 print = functools.partial(print, flush=True)
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "scripts", "pga"))
+import rating
+from courses import played_here
 from deep_history import canon_key, norm_player, get_json, SB_URL
 from schedule import EVENTS
 
@@ -39,54 +41,32 @@ OUT = os.path.join(ROOT, "site", "pro", "pga.json")
 ARCH = os.path.join(ROOT, "data", "pro", "pga_predictions")
 
 from zoneinfo import ZoneInfo
-ET = ZoneInfo("America/New_York")  # real Eastern time: a fixed UTC-4 is an hour off from Nov 1 (DST ends)
-SHRINK_K = 4          # starts of shrinkage toward field median
-WINDY_FC = 12         # forecast round avg wind ≥ this -> wind week
+ET = ZoneInfo("America/New_York")
+TARGETS = 5
 
 
-def pctile(pos, n):
-    return round(100 * pos / max(n, 1), 1)
+def day(s):
+    return datetime.strptime(s, "%Y-%m-%d").date()
 
 
-def shrunk_avg(pcts, k=SHRINK_K, prior=50.0):
-    n = len(pcts)
-    if not n:
-        return None
-    return round((sum(pcts) + prior * k) / (n + k), 1)
-
-
-def current_event():
-    # Team match-play weeks (Presidents/Ryder Cup) are skipped: stroke-play
-    # course-horse and field-percentile wind leans mean nothing there, and a
-    # 24-man "top-20 finish" grade would inflate the public record.
-    #
-    # The board belongs to the event being played or the next one up: once an
-    # event's final round is behind us it moves on, the same day the free
-    # radar does. It used to hold a finished event one more day (end + 1), so
-    # every Monday -- and Tuesday until that day's build -- the desk and the
-    # home page's free golf pick still showed last week's tournament.
-    today = datetime.now(ET).date()
-    live = [e for e in EVENTS if not e.get("team")
-            and datetime.strptime(e["end"], "%Y-%m-%d").date() >= today]
+def current_event(today):
+    """The event being played or the next one up. Cups and two-man teams have no
+    board: an individual top-20 means nothing there."""
+    live = [e for e in EVENTS if not e.get("team") and not e.get("pairs") and day(e["end"]) >= today]
     return min(live, key=lambda e: e["r1"]) if live else None
 
 
-def team_week():
-    """The team match-play event (Presidents/Ryder Cup) being played this week, if any."""
-    today = datetime.now(ET).date()
+def team_week(today):
+    """The cup or two-man-team event being played this week, if any."""
     for e in EVENTS:
-        if not e.get("team"):
-            continue
-        r1 = datetime.strptime(e["r1"], "%Y-%m-%d").date()
-        end = datetime.strptime(e["end"], "%Y-%m-%d").date()
-        if r1 - timedelta(days=4) <= today <= end:
+        if (e.get("team") or e.get("pairs")) and day(e["r1"]) - timedelta(days=4) <= today <= day(e["end"]):
             return e
     return None
 
 
 def _days_apart(a, b):
     try:
-        return abs((datetime.strptime(a, "%Y-%m-%d") - datetime.strptime(b, "%Y-%m-%d")).days)
+        return abs((day(a) - day(b)).days)
     except ValueError:
         return 99
 
@@ -99,7 +79,7 @@ def fetch_field(ev_key, year, r1=None):
         print(f"field: espn unavailable ({e})")
         return []
     evs = sb.get("events") or []
-    hit = next((e for e in evs if canon_key(e.get("name") or "") == ev_key), None)
+    hit = next((e for e in evs if canon_key(e.get("name") or "", year) == ev_key), None)
     if hit is None and r1:
         # Name drift must not silently zero the field (Sept 2026: ESPN's
         # "Biltmore Championship Asheville" keyed differently from ours and the
@@ -120,28 +100,40 @@ def fetch_field(ev_key, year, r1=None):
             for c in (rows or []) if (c.get("athlete") or {}).get("displayName")]
 
 
+def place(n):
+    return "won" if n == 1 else f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def why(rows, here):
+    last = rows[-5:]
+    top = sum(1 for r in last if r[2] <= rating.TOP)
+    latest = "won his latest" if last[-1][2] == 1 else "missed his latest cut" if last[-1][4:] == [1] else f"latest {place(last[-1][2])}"
+    out = f"Top-20 in {top} of his last {len(last)} starts, {latest}"
+    if here:
+        best = min(r[2] for r in here)
+        out += f" · {len(here)} start{'s' if len(here) != 1 else ''} here, " + ("won it" if best == 1 else f"best {place(best)}")
+    return out
+
+
 def main():
     deep = json.load(open(DEEP)) if os.path.exists(DEEP) else {}
-    players = deep.get("players") or {}
-    events = deep.get("events") or {}
+    players, events = deep.get("players") or {}, deep.get("events") or {}
     print(f"deep layer: {len(events)} events · {len(players)} players")
+    now = datetime.now(ET)
+    today = now.date()
 
-    ev = current_event()
+    ev = current_event(today)
     if not ev:
-        json.dump(dict(updated=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),
-                       event=None, seasonComplete=True,
-                       note=f"Season complete — the PRO board returns with the first "
-                            f"{int(EVENTS[-1]['end'][:4]) + 1} event in January."),
+        json.dump(dict(updated=now.strftime("%Y-%m-%d %H:%M ET"), event=None, seasonComplete=True, test=rating.summary(),
+                       note="The season is complete. The board returns with the first event of the new one."),
                   open(OUT, "w"))
         print("no event — wrote empty board")
         return
-    key = canon_key(ev["name"])
     year = int(ev["r1"][:4])
-    print(f"event: {ev['name']} -> key {key}")
-
-    # windy edition lookup for THIS event key
-    ev_hist = events.get(key) or {}
-    editions = ev_hist.get("editions") or {}
+    key = canon_key(ev["name"], year)
+    here = played_here(ev, key)
+    editions = sorted({(e["d"][:4], k) for k, x in events.items() for y, e in x["editions"].items() if here(k, y)})
+    print(f"event: {ev['name']} -> key {key} · {len(editions)} edition(s) at {ev['course']} on file")
 
     free = {}
     if os.path.exists(FREE):
@@ -149,145 +141,91 @@ def main():
             free = json.load(open(FREE))
         except Exception:
             free = {}
-    # The free radar's rounds belong to ITS current event. In a team-event week
-    # this board is already on the next stroke-play event, so the free rounds
-    # (the Presidents Cup's forecast) must not be read as this event's.
+    # The free radar's rounds belong to ITS current event: in a team week this
+    # board is already on the next stroke-play event.
     same_event = ((free.get("event") or {}).get("name") == ev["name"])
     rounds = (free.get("rounds") or []) if same_event else []
-    fc_winds = [r.get("wind") for r in rounds if r.get("inWindow") and r.get("wind") is not None]
-    wind_week = any(w >= WINDY_FC for w in fc_winds)
     waves = [dict(name=r.get("name"), am=r.get("am"), pm=r.get("pm"))
              for r in rounds if r.get("inWindow") and r.get("am")]
 
     field = fetch_field(key, year, ev["r1"])
-    field_set = set(field)
-    print(f"field: {len(field)} players posted · wind week: {wind_week}")
+    print(f"field: {len(field)} players posted")
 
-    def rows_of(p):
-        return players.get(p) or []
+    def past(p):
+        return [r for r in players.get(p) or [] if r[0] not in rating.SKIP]
 
-    pool = field if field else list(players.keys())
+    def result(r):
+        e = events[r[0]]
+        return dict(ev=e["editions"][str(r[1])].get("name") or e["names"][-1], y=r[1], pos=r[2], n=r[3], **({"mc": 1} if r[4:] == [1] else {}))
 
-    # ---- course history board
+    board = []
+    for p, s, c in rating.field_board(players, field, len(field), year, here) if field else []:
+        rows = past(p)
+        h = [r for r in rows if here(r[0], r[1])]
+        board.append(dict(player=p, p20=round(100 * c, 1), starts=sum(1 for r in rows if r[1] >= year - rating.SEASONS),
+                          last=[result(r) for r in rows[-5:]][::-1],
+                          here=dict(n=len(h), avg=round(sum(r[2] for r in h) / len(h), 1), best=min(r[2] for r in h)) if h else None))
+    unrated = sorted(p for p in field if p not in {b["player"] for b in board})
+
+    # who has done it here before: this field once it is out, active players until then
+    active = {p for p, rs in players.items() if rs and rs[-1][1] >= year - 1}
     course = []
-    for p in pool:
-        here = [r for r in rows_of(p) if r[0] == key]
-        if len(here) < 2:
+    for p in field or sorted(active):
+        h = [r for r in past(p) if here(r[0], r[1])]
+        if len(h) < min(2, len(editions)):
             continue
-        pcts = [pctile(r[2], r[3]) for r in here]
-        course.append(dict(
-            player=p, starts=len(here),
-            score=shrunk_avg(pcts),
-            best=min(r[2] for r in here),
-            avgFin=round(sum(r[2] for r in here) / len(here), 1),
-            last=[dict(y=r[1], pos=r[2], n=r[3]) for r in here[-4:]][::-1],
-            inField=(p in field_set) if field else None))
-    course.sort(key=lambda c: c["score"])
-    course = course[:25]
+        course.append(dict(player=p, starts=len(h), avgFin=round(sum(r[2] for r in h) / len(h), 1), best=min(r[2] for r in h),
+                           top20=sum(1 for r in h if r[2] <= rating.TOP), last=[result(r) for r in h[-4:]][::-1]))
+    course.sort(key=lambda c: (-c["top20"] / (c["starts"] + 2), c["avgFin"]))
+    course = course[:30]
 
-    # ---- wind pedigree (across all weather-tagged events)
-    wind_rows = []
-    for p in pool:
-        wp, cp = [], []
-        for r in rows_of(p):
-            ed = (events.get(r[0]) or {}).get("editions", {}).get(str(r[1]))
-            if not ed or ed.get("wind") is None:
-                continue
-            (wp if ed.get("windy") else cp).append(pctile(r[2], r[3]))
-        if len(wp) >= 6 and len(cp) >= 6:
-            ws, cs = shrunk_avg(wp, k=2), shrunk_avg(cp, k=2)
-            wind_rows.append(dict(player=p, windStarts=len(wp), calmStarts=len(cp),
-                                  windScore=ws, calmScore=cs,
-                                  delta=round(cs - ws, 1),
-                                  inField=(p in field_set) if field else None))
-    wind_rows.sort(key=lambda w: -w["delta"])
-    wind_proof = wind_rows[:12]
-    wind_fade = sorted(wind_rows, key=lambda w: w["delta"])[:8]
-
-    # ---- recent form
-    form = []
-    for p in pool:
-        rows = rows_of(p)
-        recent = rows[-5:]
-        if len(recent) < 3:
-            continue
-        pcts = [pctile(r[2], r[3]) for r in recent]
-        form.append(dict(player=p, starts=len(recent),
-                         score=round(sum(pcts) / len(pcts), 1),
-                         last=[dict(ev=r[0], y=r[1], pos=r[2], n=r[3])
-                               for r in recent][::-1],
-                         inField=(p in field_set) if field else None))
-    form.sort(key=lambda f: f["score"])
-    form = form[:20]
-
-    # ---- leans
     leans = []
-    form_rank = {f["player"]: i for i, f in enumerate(form)}
-    for c in course[:8]:
-        if field and not c["inField"]:
-            continue
-        if c["score"] > 42:            # worse than ~field median even shrunk — no target
-            continue
-        why = (f"{c['starts']} starts here · avg finish {c['avgFin']} · best {c['best']}"
-               + (f" · top-20 recent form" if form_rank.get(c["player"], 99) < 20 else ""))
-        leans.append(dict(k="COURSE HORSE", side="TARGET", who=c["player"], why=why,
-                          score=c["score"]))
-        if len([l for l in leans if l["k"] == "COURSE HORSE"]) >= 5:
-            break
-    if wind_week:
-        for w in wind_proof[:5]:
-            if field and not w["inField"]:
-                continue
-            leans.append(dict(k="WIND WEEK", side="TARGET", who=w["player"],
-                why=f"finishes {w['delta']} pts better (field pctile) in windy editions · {w['windStarts']} windy starts"))
-        for w in wind_fade[:3]:
-            if field and not w["inField"]:
-                continue
-            if w["delta"] <= -6:
-                leans.append(dict(k="WIND WEEK", side="FADE", who=w["player"],
-                    why=f"finishes {abs(w['delta'])} pts worse in windy editions · {w['windStarts']} windy starts"))
+    for b in board[:TARGETS]:
+        rows = past(b["player"])
+        leans.append(dict(k="TOP 20", side="TARGET", who=b["player"], p20=b["p20"],
+                          why=why(rows, [r for r in rows if here(r[0], r[1])])))
 
+    path = os.path.join(ARCH, f"{year}-{key}.json")
+    kept = json.load(open(path)).get("leans") if os.path.exists(path) else None
     notes = []
-    tw = team_week()
-    if tw and tw is not ev:
-        notes.append(f"{tw['name']} week is team match play — no stroke-play board. This is "
-                     f"next week's {ev['name']} board, posted early; its tee-time forecast "
-                     f"joins once round 1 is inside the radar's window.")
-    elif not same_event:
+    tw = team_week(today)
+    if tw:
+        notes.append(f"{tw['name']} week is {'team match play' if tw.get('team') else 'played in two-man teams'}, so there is "
+                     f"no board for it. This is the next one: {ev['name']}.")
+    if not field and kept:
+        notes.append("The field list couldn't be read today, so the board is short. The targets are the ones already posted.")
+    elif not field:
+        notes.append("Targets post when the field is out, usually the Friday or Monday before round 1.")
+    elif not same_event or not waves:
         notes.append("Tee-time forecast joins once round 1 is inside the radar's window.")
-    if not field:
-        notes.append("ESPN hasn't posted this week's field yet — boards show the "
-                     "full player pool; they filter to the field when it posts.")
-    if not wind_week and fc_winds:
-        notes.append(f"Calm forecast (round winds {min(fc_winds)}–{max(fc_winds)} mph) — "
-                     "wind-pedigree leans activate at 12+ mph.")
-    ed_tagged = sum(1 for e2 in editions.values() if e2.get("wind") is not None)
-    hist_note = (f"{len(editions)} past editions on file ({ed_tagged} weather-tagged)"
-                 if editions else "First year on file for this event — course history builds from here.")
+    if editions:
+        ys = [y for y, _ in editions]
+        hist = f"{len(editions)} edition{'s' if len(editions) != 1 else ''} at this course on file ({ys[0]}–{ys[-1]})." if len(ys) > 1 \
+            else f"One edition at this course on file ({ys[0]})."
+    else:
+        hist = "No TOUR event at this course on file yet: this week starts its history."
 
-    out = dict(
-        updated=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),
-        event=dict(name=ev["name"], course=ev["course"], city=ev["city"],
-                   r1=ev["r1"], end=ev["end"], key=key, histNote=hist_note),
-        windWeek=wind_week, fcWinds=fc_winds, waves=waves,
-        fieldN=len(field), course=course, wind=dict(proof=wind_proof, fade=wind_fade),
-        form=form, leans=leans, note=" ".join(notes))
     try:
         from market import attach_outright_prices
-        attach_outright_prices(out.get("leans", []), "golf")
+        attach_outright_prices(leans, "golf")
     except Exception as e:
         print(f"outright join skipped ({e})")
-    json.dump(out, open(OUT, "w"))
-    print(f"wrote {OUT}: {len(course)} course rows · {len(leans)} leans")
 
-    # Once the tournament has started, the first archived card is final —
-    # a later refresh must not reshuffle picks the grader will score.
-    started = bool(ev.get("r1") and
-                   str(ev["r1"])[:10] <= datetime.now(ET).strftime("%Y-%m-%d"))
-    save_locked(os.path.join(ARCH, f"{year}-{key}.json"),
-                dict(built=out["updated"], event=ev["name"], key=key, year=year,
-                     leans=leans),
-                started, label="PGA archive")
+    # Once round 1 is under way the card archived before it is final, and it is
+    # the one the page shows: withdrawals must not reshuffle calls being graded.
+    started = day(ev["r1"]) <= today
+    updated = now.strftime("%Y-%m-%d %H:%M ET")
+    # A day when ESPN has no field to give must not empty it either.
+    if not leans or not save_locked(path, dict(built=updated, event=ev["name"], key=key, year=year, rule="rating", leans=leans),
+                                    started, label="PGA archive"):
+        leans = kept or leans
+
+    out = dict(updated=updated,
+               event=dict(name=ev["name"], course=ev["course"], city=ev["city"], r1=ev["r1"], end=ev["end"], key=key, histNote=hist),
+               started=started, waves=waves, fieldN=len(field), board=board, unrated=unrated, course=course,
+               leans=leans, test=rating.summary(), note=" ".join(notes))
+    json.dump(out, open(OUT, "w"), separators=(",", ":"), ensure_ascii=False)
+    print(f"wrote {OUT}: {len(board)} rated · {len(unrated)} not rated · {len(course)} course rows · {len(leans)} targets")
 
 
 if __name__ == "__main__":

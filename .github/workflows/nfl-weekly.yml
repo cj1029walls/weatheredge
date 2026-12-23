@@ -35,6 +35,7 @@ jobs:
         continue-on-error: true
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
         run: python scripts/nfl/weekly_build.py
       - name: Mark free slate stale
         if: steps.free.outcome == 'failure'

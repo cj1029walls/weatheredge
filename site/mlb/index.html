@@ -240,6 +240,14 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("date").textContent = d.dateLabel || D.longDate(d.date);
     var f = D.fresh(document.getElementById("fresh"), { built: d.generated, stale: d.stale, status: d.status, maxAgeH: 9, forDate: d.date });
     if (f && f.level === "warn") { var st = document.getElementById("stale"); st.hidden = false; D.banner(st, f.text + ".", f.why); }
+    var ss = D.sport("mlb").season;
+    if (!d.games.length && !ss.on) {
+      document.getElementById("date").textContent = "Off-season";
+      document.querySelector(".ph__title").textContent = "Baseball is back " + D.longDate(ss.date).replace(/^\w+, /, "");
+      document.getElementById("lede").textContent = "Every ballpark's forecast returns on Opening Day. Until then, the Atlas shows what the weather does at each of them, from every game since 2015.";
+      document.getElementById("slate-sec").innerHTML = D.between("mlb");
+      return;
+    }
     if (!d.games.length) {
       document.getElementById("lede").textContent = d.note || "No MLB games today.";
       document.getElementById("games").innerHTML = '<div class="empty card" style="grid-column:1/-1"><h3>No games today</h3><p>' + esc(d.note || "Check back tomorrow morning.") + "</p></div>";

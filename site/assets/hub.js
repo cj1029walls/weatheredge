@@ -62,12 +62,12 @@
     } else if (k === "pga") {
       r.head = w.event ? w.event.name : "No event this week";
       r.sub = w.event ? w.event.course + " · " + (w.event.dates || "") : (w.brief || "");
-      r.idle = !w.event;
+      r.idle = !w.event || !!w.waiting;
       r.fresh = { built: w.generated, stale: w.stale, status: w.status, maxAgeH: 30 };
     } else if (k === "nascar") {
       r.head = w.race ? w.race.name : "No race this week";
-      r.sub = w.race ? w.race.track + " · " + w.race.day.split(",")[0] + " " + w.race.time : (w.brief || "");
-      r.idle = !w.race;
+      r.sub = w.race ? w.race.track + " · " + w.race.day.split(",")[0] + (w.race.tba ? ", time TBA" : " " + w.race.time) : (w.brief || "");
+      r.idle = !w.race || !!w.waiting;
       r.fresh = { built: w.generated, stale: w.stale, status: w.status, maxAgeH: 30 };
     }
     var ss = sp.season || {};
@@ -106,14 +106,15 @@
     }
     if (k === "pga") {
       var G = F.pga.picks(pro);
-      if (!G.length) return none("No golf targets this week.");
-      return window.P.topCard({ sportLabel: "Golf · top-20 · " + (pro.event ? pro.event.name : ""), player: G[0].player, side: "TARGET", sub: G[0].why,
-        nums: [{ v: isNum(G[0].raw.score) ? G[0].raw.score.toFixed(1) : "—", l: "Course score", cls: "cyan" }, { v: D.validOdds(G[0].price) ? D.odds(G[0].price) : "—", l: "Books · to win" }], href: href, hrefLabel: "All golf targets" });
+      if (!G.length) return none(pro.event ? "Golf targets post when the field is out." : "No golf targets this week.");
+      return window.P.topCard({ sportLabel: "Golf · top-20 · " + (pro.event ? pro.event.name : ""), player: G[0].player, side: G[0].side, sub: G[0].why,
+        nums: [{ v: isNum(G[0].chance) ? D.pct(G[0].chance, 0) : "—", l: "Our top-20 chance", cls: "cyan" }, { v: D.validOdds(G[0].price) ? D.odds(G[0].price) : "—", l: "Books · to win" }], href: href, hrefLabel: "All golf targets" });
     }
     if (k === "nascar") {
       var R = F.nascar.picks(pro);
-      if (!R.length) return none("No race targets this week.");
-      return window.P.topCard({ sportLabel: "NASCAR · " + R[0].market.toLowerCase() + " · " + (pro.race ? pro.race.track : ""), player: R[0].player, side: "TARGET", sub: R[0].why, href: href, hrefLabel: "All race targets" });
+      if (!R.length) return none(pro.race ? "Race targets post the week of the race." : "No race targets this week.");
+      return window.P.topCard({ sportLabel: "NASCAR · " + R[0].market.toLowerCase() + " · " + (pro.race ? pro.race.track : ""), player: R[0].player, side: R[0].side, sub: R[0].why,
+        nums: isNum(R[0].chance) ? [{ v: D.pct(R[0].chance, 0), l: "Our top-10 chance", cls: "cyan" }] : [], href: href, hrefLabel: "All race targets" });
     }
     return "";
   }
@@ -222,15 +223,15 @@
       }
     }
     var R = all.nascar && all.nascar.wx, rc = R && R.race;
-    if (rc && rc.shape && /^(oval|flat|paperclip|bullring|trioval|quadoval|dshape|egg|dogleg)$/.test(rc.shape.kind || "")) {
+    if (rc && !R.waiting && rc.shape && /^(oval|flat|paperclip|bullring|trioval|quadoval|dshape|egg|dogleg)$/.test(rc.shape.kind || "")) {
       var raceDay = rc.day === D.longDate(today);
-      out.push({ k: "nascar", s: (raceDay ? 14 : rc.inWindow ? 5 : 1) + (rc.wind || 0) * 0.4, spec: { sport: "nascar", g: rc }, venue: rc.track, match: rc.name + " · " + String(rc.day || "").split(",")[0] + " " + (rc.time || ""),
+      out.push({ k: "nascar", s: (raceDay ? 14 : rc.inWindow ? 5 : 1) + (rc.wind || 0) * 0.4, spec: { sport: "nascar", g: rc }, venue: rc.track, match: rc.name + " · " + String(rc.day || "").split(",")[0] + (rc.tba ? "" : " " + (rc.time || "")),
         chips: rc.inWindow ? [tempChip(rc.temp, rc.temp >= 88 ? "· hot track" : "at the green flag"), '<span class="chip">' + D.wx("wind") + rc.wind + " mph, gusts " + rc.gust + "</span>", rainChip(rc.rain)].filter(Boolean) : ['<span class="chip">Race-day forecast not in range yet</span>'],
         cap: "Drawn from the track's layout, length and banking. The forecast has no wind direction, so wind shows in the flag.", href: D.u("/nascar/"),
         label: "3D view of " + rc.track });
     }
     var P = all.pga && all.pga.wx, ev = P && P.event;
-    if (ev && ev.hole) {
+    if (ev && ev.hole && !P.waiting) {
       var rd = null, r1 = /^(\d{4})-(\d{2})-(\d{2})/.exec(ev.r1 || "");
       (P.rounds || []).forEach(function (r, i) {
         if (rd || !r.inWindow || !r1) return;

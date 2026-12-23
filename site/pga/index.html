@@ -51,9 +51,9 @@
     <div class="card card--flat" id="hole-box" style="overflow:hidden"><div class="v3d-launch" data-flat id="hole-launch"></div></div>
   </section>
 
-  <section class="sec">
+  <section class="sec" id="rounds-sec">
     <div class="sec__h"><div><h2 class="sec__title">Round by round</h2>
-      <p class="sec__sub">The day's conditions, the morning wave against the afternoon wave, and the hours in between.</p></div></div>
+      <p class="sec__sub" id="rounds-sub">The day's conditions, the morning wave against the afternoon wave, and the hours in between.</p></div></div>
     <div class="grid g2" id="rounds" style="align-items:start"><div class="skel"></div><div class="skel"></div></div>
   </section>
 
@@ -62,11 +62,16 @@
     <div class="grid g3" id="deck"></div>
   </section>
 
+  <section class="sec" id="between-sec" hidden>
+    <div class="sec__h"><div><h2 class="sec__title">Until then</h2></div></div>
+    <div id="between"></div>
+  </section>
+
   <section class="band" id="props-band" hidden>
     <div class="wrap" style="padding:0">
       <div class="sec__h"><div><div class="ph__eyebrow" style="margin-bottom:8px">Weather → props</div>
-        <h2 class="sec__title">Golf targets: course horses and wind players</h2>
-        <p class="sec__sub">Players who keep finishing near the top at this course, and players whose game holds up when it blows — graded on a top-20 finish.</p></div>
+        <h2 class="sec__title">Every golfer's top-20 chance</h2>
+        <p class="sec__sub">Recent form against the whole field, with a small nudge for how he has played this course. The five best chances are our targets, graded on a top-20 finish.</p></div>
         <a class="btn btn--cyan" href="../props/pga/">Open golf props</a></div>
       <div class="grid g2" id="props-cards"></div>
     </div>
@@ -80,7 +85,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var D = DR, FP = F.pga, esc = D.esc, isNum = D.isNum;
   D.shell({ section: "weather", sport: "pga" });
 
-  var TEAM = false, R1 = null;
+  var TEAM = false, SMALL = false, R1 = null;
   function roundDate(i) {
     if (!R1) return null;
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(R1); if (!m) return null;
@@ -100,10 +105,10 @@ document.addEventListener("DOMContentLoaded", function () {
       tile('<span class="ico" aria-hidden="true">' + DR.wx("wind") + "</span>", r.wind + "<small>mph</small>", "Gusts to " + r.gust, r.wind >= 12 || r.gust >= 25 ? "warn" : "") +
       tile('<span class="ico" aria-hidden="true">' + DR.wx("drop") + "</span>", r.rain + "%", "Rain chance", r.rain >= 45 ? "warn" : "") +
       (TEAM ? tile('<span class="ico" aria-hidden="true">' + DR.wx("flag") + "</span>", r.pm ? r.pm.temp + "°" : "—", "Afternoon high") :
-        tile('<span class="ico" aria-hidden="true">' + DR.wx("flag") + "</span>", r.am && r.pm ? (r.pm.wind - r.am.wind > 0 ? "AM" : r.pm.wind - r.am.wind < 0 ? "PM" : "Even") : "—", r.am && r.pm ? "Calmer wave" : "Waves")) +
+        tile('<span class="ico" aria-hidden="true">' + DR.wx("flag") + "</span>", r.am && r.pm ? (r.pm.wind - r.am.wind > 0 ? "AM" : r.pm.wind - r.am.wind < 0 ? "PM" : "Even") : "—", r.am && r.pm ? (SMALL ? "Calmer half" : "Calmer wave") : "Waves")) +
       "</div>" +
-      (r.am || r.pm ? '<div class="gc__impact"><div class="grid g2" style="gap:10px">' + wave(TEAM ? "Morning" : "Morning wave", r.am) + wave(TEAM ? "Afternoon" : "Afternoon wave", r.pm) + "</div>" +
-        (r.waveEdge ? '<div class="note note--cyan">' + D.IC.info + "<div><b>Wave edge:</b> " + esc(r.waveEdge.txt) + ".</div></div>" : "") + "</div>" : "") +
+      (r.am || r.pm ? '<div class="gc__impact"><div class="grid g2" style="gap:10px">' + wave(TEAM || SMALL ? "Morning" : "Morning wave", r.am) + wave(TEAM || SMALL ? "Afternoon" : "Afternoon wave", r.pm) + "</div>" +
+        (r.waveEdge ? '<div class="note note--cyan">' + D.IC.info + "<div><b>" + (SMALL ? "Tee-time edge" : "Wave edge") + ":</b> " + esc(r.waveEdge.txt) + ".</div></div>" : "") + "</div>" : "") +
       D.hourly((r.hourly || []).map(function (h) { return { lab: h.lab, t: h.t, w: h.w, rain: h.rain }; }), [
         { k: "Wind", f: function (h) { return isNum(h.w) ? h.w : null; } },
         { k: "Temp", f: function (h) { return isNum(h.t) ? h.t + "°" : null; } },
@@ -148,11 +153,22 @@ document.addEventListener("DOMContentLoaded", function () {
     } else {
       document.getElementById("dates").textContent = ev.dates || "";
       document.getElementById("h1").textContent = ev.name + " at " + ev.course;
-      TEAM = !!ev.team; R1 = ev.r1;
+      TEAM = !!ev.team; SMALL = !!ev.small; R1 = ev.r1;
+      if (ev.tz) document.getElementById("rounds-sub").textContent = (TEAM ? "The day's conditions, and the hours in between." : SMALL ? "The day's conditions, early tee times against late ones, and the hours in between." : document.getElementById("rounds-sub").textContent) +
+        " Hours are " + (ev.tz === "local" ? "local time at the course." : "course time (" + ev.tz + ").");
+      if (d.waiting) {
+        document.getElementById("dates").textContent = "Next: " + ev.dates;
+        document.getElementById("h1").textContent = "Golf is back " + D.longDate(ev.r1).replace(/^\w+, /, "");
+      }
       document.getElementById("lede").textContent = ev.team ? "Team match play this week, so there's no morning-versus-afternoon wave edge — but wind and rain still shape every match." : (d.brief || "");
-      document.getElementById("meta-chips").innerHTML = '<span class="chip">' + esc(ev.city || "") + "</span>" + (ev.hole ? '<span class="chip">Signature hole: No. ' + ev.hole.n + " · par " + ev.hole.par + " · " + ev.hole.yds + " yds" + (ev.hole.water ? " · water " + esc(ev.hole.water) : "") + "</span>" : "");
+      document.getElementById("meta-chips").innerHTML = '<span class="chip">' + esc(ev.city || "") + "</span>" + (ev.pairs ? '<span class="chip">Two-man teams</span>' : "") + (ev.hole ? '<span class="chip">Signature hole: No. ' + ev.hole.n + " · par " + ev.hole.par + " · " + ev.hole.yds + " yds" + ({ front: " · water in front", left: " · water left", right: " · water right" }[ev.hole.water] || "") + "</span>" : "");
       document.getElementById("rounds").innerHTML = (d.rounds || []).map(roundCard).join("") || '<div class="empty card" style="grid-column:1/-1"><p>No rounds in the forecast window yet.</p></div>';
       if (ev.hole) hole(ev, d.rounds || []);
+    }
+    if (!ev || d.waiting) {
+      document.getElementById("rounds-sec").hidden = !!d.waiting || !!d.seasonComplete;
+      document.getElementById("between-sec").hidden = false;
+      document.getElementById("between").innerHTML = D.between("pga");
     }
     var w = FP.watch(d);
     document.getElementById("watch-sec").hidden = !w.length;
@@ -162,7 +178,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (d.onDeck && d.onDeck.length) {
       document.getElementById("deck-sec").hidden = false;
       document.getElementById("deck").innerHTML = d.onDeck.map(function (e) {
-        return '<div class="card card--pad card--flat"><div class="label">' + esc(e.dates || "") + '</div><div style="font:700 17px/1.3 var(--display);margin-top:8px">' + esc(e.name) + '</div><div class="small dim mt8">' + esc(e.course) + " · " + esc(e.city) + "</div></div>";
+        return '<' + (e.atlas ? 'a href="' + D.u("/atlas/" + e.atlas + "/") + '"' : "div") + ' class="card card--pad card--flat"><div class="label">' + esc(e.dates || "") + '</div><div style="font:700 17px/1.3 var(--display);margin-top:8px">' + esc(e.name) + '</div><div class="small dim mt8">' + esc(e.course) + " · " + esc(e.city) + "</div></" + (e.atlas ? "a" : "div") + ">";
       }).join("");
     }
     var picks = FP.picks(pro);
@@ -170,12 +186,12 @@ document.addEventListener("DOMContentLoaded", function () {
       document.getElementById("props-band").hidden = false;
       var p = picks[0];
       var mk = function (p, free) {
-        return P.topCard({ sportLabel: "Golf · top-20 · " + pro.event.name, player: p.player, side: "TARGET", sub: p.factor,
-          nums: [{ v: D.validOdds(p.price) ? D.odds(p.price) : "—", l: "Books · to win" }, { v: isNum(p.raw.score) ? p.raw.score.toFixed(1) : "—", l: "Course score" }],
+        return P.topCard({ sportLabel: "Golf · top-20 · " + pro.event.name, player: p.player, side: p.side, sub: p.factor,
+          nums: [{ v: isNum(p.chance) ? D.pct(p.chance, 0) : "—", l: "Our top-20 chance", cls: "cyan" }, { v: D.validOdds(p.price) ? D.odds(p.price) : "—", l: "Books · to win" }],
           why: esc(p.why), href: "../props/pga/", hrefLabel: "All golf targets" }, free ? {} : { tag: "PRO", pro: true, plain: true });
       };
       D.gate.on(function (st) {
-        document.getElementById("props-cards").innerHTML = mk(p, true) + (st === "member" && picks[1] ? mk(picks[1], false) : P.lockedCard("Golf · " + D.plural(picks.length - 1, "more target"), picks.length - 1, "Course horses, wind players, form and the wave board."));
+        document.getElementById("props-cards").innerHTML = mk(p, true) + (st === "member" && picks[1] ? mk(picks[1], false) : P.lockedCard("Golf · " + D.plural(picks.length - 1, "more target"), picks.length - 1, "The whole field's top-20 chances, and course history."));
       });
     }
   });

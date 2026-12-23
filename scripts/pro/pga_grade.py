@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""DFSRADAR PRO — PGA course-horse grading.
+"""DFSRADAR PRO — golf grading.
 
 Grades every archived event board (data/pro/pga_predictions/<year>-<key>.json)
 against ESPN's final leaderboard once the event completes.
 
 The bar is stated, fixed, and the same one the page advertises:
-  * a COURSE HORSE TARGET hits on a top-20 finish
-  * a missed cut is a loss (ESPN orders cut players behind the field)
+  * a TARGET hits on a top-20 finish, ties included (T20 counts)
+  * a missed cut is a loss (cut players rank behind the field)
 Nothing is graded until ESPN reports the event completed, and a player who
 never teed off (WD before round 1, no leaderboard row) is left ungraded
 rather than counted as a loss.
+
+The headline record is targets only. A FADE (2026 only) wins when a player
+finishes OUTSIDE the top 20, which most of any field does, so fades are listed
+beside it, never inside it. even is what five names out of a hat would have
+done in the same fields.
 
 Outputs:
   data/pro/pga_results.json     (committed — full graded history)
@@ -17,33 +22,28 @@ Outputs:
 
 Runs in the PGA weekly workflow before the board build. No third-party deps.
 """
-import functools, json, os, re, unicodedata, urllib.request
+import functools, json, os, re, sys, unicodedata
 from datetime import date
 
 print = functools.partial(print, flush=True)
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
+sys.path.insert(0, os.path.join(ROOT, "scripts", "pga"))
+from deep_history import SB_URL, get_json, positions
+
 ARCH = os.path.join(ROOT, "data", "pro", "pga_predictions")
 RESULTS = os.path.join(ROOT, "data", "pro", "pga_results.json")
 RECORD = os.path.join(ROOT, "site", "pro", "pga_record.json")
 
-SB_URL = "https://site.web.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard?dates={y}"
+TOP_N = 20
+V = 2                 # 2 = ties share a place (an event graded before that is placed again)
 
-TOP_N = 20          # a COURSE HORSE hits on a top-20 finish
-
-
-def get_json(url, tries=4, timeout=90):
-    last = None
-    for _ in range(tries):
-        try:
-            req = urllib.request.Request(
-                url, headers={"User-Agent": "dfsradar-grade/1.0",
-                              "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return json.loads(r.read())
-        except Exception as e:
-            last = e
-    raise last
+# Changes made to the published record, newest first. Shown on the site.
+CORRECTIONS = [
+    dict(date="2026-12-23", was="28–33", now="23–32",
+         why=("Fades are listed separately now. A fade wins whenever a player misses the top 20, which most of "
+              "any field does, so counting six of them (5–1) with the targets flattered the record.")),
+]
 
 
 def norm_player(s):
@@ -80,16 +80,7 @@ def season_results(year, _cache={}):
         rows = comps[0].get("competitors") or []
         if len(rows) < 20:
             continue
-        board = {}
-        for i, c in enumerate(rows):
-            ath = (c.get("athlete") or {}).get("displayName")
-            if not ath:
-                continue
-            pos = c.get("order") or (i + 1)
-            try:
-                board[norm_player(ath)] = int(pos)
-            except (TypeError, ValueError):
-                continue
+        board = {norm_player(who): pos for who, pos, _ in positions(rows)}
         if board:
             out[norm_event(name)] = dict(name=name, n=len(rows), board=board,
                                          date=(ev.get("date") or "")[:10])
@@ -113,6 +104,10 @@ def find_event(results, archived_name, key):
     return None
 
 
+def even_chance(n):
+    return min(1, TOP_N / n)
+
+
 def main():
     if not os.path.isdir(ARCH):
         print("no archived PGA boards yet — nothing to grade")
@@ -126,7 +121,8 @@ def main():
         if not fn.endswith(".json"):
             continue
         akey = fn[:-5]
-        if akey in results["events"]:
+        old = results["events"].get(akey)
+        if old and old.get("v") == V:
             continue
         pred = json.load(open(os.path.join(ARCH, fn)))
         year, leans = pred.get("year"), pred.get("leans") or []
@@ -146,47 +142,49 @@ def main():
         for ln in leans:
             side = ln.get("side")
             pos = ev["board"].get(norm_player(ln.get("who")))
-            # a FADE hits when the player finishes outside the bar
-            hit = None if pos is None else (pos > TOP_N if side == "FADE"
-                                            else pos <= TOP_N)
-            graded.append(dict(k=ln.get("k"), side=side,
-                               who=ln.get("who"), why=ln.get("why"),
-                               pos=pos, field=ev["n"], hit=hit))
+            hit = None if pos is None else (pos > TOP_N if side == "FADE" else pos <= TOP_N)
+            g = dict(k=ln.get("k"), side=side, who=ln.get("who"), why=ln.get("why"),
+                     pos=pos, field=ev["n"], hit=hit)
+            if ln.get("p20") is not None:
+                g["p20"] = ln["p20"]
+            graded.append(g)
         done = [g for g in graded if g["hit"] is not None]
-        results["events"][akey] = dict(event=ev["name"], date=ev.get("date"),
-                                       field=ev["n"], leans=graded)
-        print(f"  {akey}: graded {len(done)}/{len(graded)} leans — "
-              f"{sum(1 for g in done if g['hit'])}W {sum(1 for g in done if not g['hit'])}L")
+        results["events"][akey] = dict(event=ev["name"], date=ev.get("date"), field=ev["n"], v=V, leans=graded)
+        print(f"  {akey}: graded {len(done)}/{len(graded)} calls — "
+              f"{sum(1 for g in done if g['hit'])}W {sum(1 for g in done if not g['hit'])}L"
+              + (" (placed again: ties share a place)" if old else ""))
         new += 1
 
-    allg = [x for e in results["events"].values() for x in e["leans"]
-            if x["hit"] is not None]
+    allg = [x for e in results["events"].values() for x in e["leans"] if x["hit"] is not None]
+    targets = [x for x in allg if x["side"] != "FADE"]
+    rated = [x for x in targets if x["k"] == "TOP 20"]
 
     def rec(rows):
         return dict(n=len(rows), w=sum(1 for r in rows if r["hit"]))
 
-    wins = [x["pos"] for x in allg if x["pos"]]
+    places = sorted(x["pos"] for x in targets if x["pos"])
     results["summary"] = dict(
-        events=len(results["events"]), bar=f"top-{TOP_N} finish",
-        overall=rec(allg),
-        courseHorse=rec([x for x in allg if x["k"] == "COURSE HORSE"]),
-        avgFinish=round(sum(wins) / len(wins), 1) if wins else None,
-        wins=sum(1 for x in allg if x["pos"] == 1),
-        top5=sum(1 for x in allg if x["pos"] and x["pos"] <= 5))
+        events=len({k for k, e in results["events"].items() if e["leans"]}), bar=f"top-{TOP_N} finish",
+        overall=rec(targets), fades=rec([x for x in allg if x["side"] == "FADE"]),
+        courseHorse=rec([x for x in targets if x["k"] == "COURSE HORSE"]),
+        windWeek=rec([x for x in targets if x["k"] == "WIND WEEK"]),
+        rating=dict(rec(rated), said=round(sum(x["p20"] for x in rated) / len(rated), 1)) if rated else None,
+        even=round(sum(even_chance(x["field"]) for x in targets), 1),
+        medFinish=places[len(places) // 2] if places else None,
+        wins=sum(1 for x in targets if x["pos"] == 1),
+        top5=sum(1 for x in targets if x["pos"] and x["pos"] <= 5))
     os.makedirs(os.path.dirname(RESULTS), exist_ok=True)
-    json.dump(results, open(RESULTS, "w"), separators=(",", ":"))
+    json.dump(results, open(RESULTS, "w"), separators=(",", ":"), ensure_ascii=False)
 
     recent = []
-    for k in sorted(results["events"],
-                    key=lambda k: results["events"][k].get("date") or "",
-                    reverse=True)[:4]:
+    for k in sorted(results["events"], key=lambda k: results["events"][k].get("date") or "", reverse=True)[:4]:
         e = results["events"][k]
         recent.append(dict(event=e["event"], date=e.get("date"), field=e.get("field"),
                            leans=[x for x in e["leans"] if x["hit"] is not None]))
     os.makedirs(os.path.dirname(RECORD), exist_ok=True)
-    json.dump(dict(summary=results["summary"], recent=recent),
-              open(RECORD, "w"), separators=(",", ":"))
-    print(f"graded {new} new event(s) · record: {results['summary']}")
+    json.dump(dict(summary=results["summary"], recent=recent, corrections=CORRECTIONS),
+              open(RECORD, "w"), separators=(",", ":"), ensure_ascii=False)
+    print(f"graded {new} event(s) · record: {results['summary']}")
 
 
 if __name__ == "__main__":

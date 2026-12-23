@@ -28,6 +28,8 @@ jobs:
       - name: Build site/nascar/data.json
         id: free
         continue-on-error: true
+        env:
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
         run: python scripts/nascar/weekly_build.py
       - name: Mark free page stale
         if: steps.free.outcome == 'failure'
@@ -35,7 +37,13 @@ jobs:
       - name: Refresh deep history (results + archive weather)
         id: deep
         continue-on-error: true
+        env:
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
         run: python scripts/nascar/deep_history.py
+      - name: Replay past seasons with the board's method (shown on the page)
+        id: test
+        continue-on-error: true
+        run: python scripts/nascar/rating.py
       - name: Grade PRO leans (completed races)
         id: grade
         continue-on-error: true
@@ -72,3 +80,4 @@ jobs:
           "NASCAR PRO board=${{ steps.pro.outcome }}"
           -- "NASCAR deep history=${{ steps.deep.outcome }}"
           "NASCAR grading=${{ steps.grade.outcome }}"
+          "NASCAR method test=${{ steps.test.outcome }}"

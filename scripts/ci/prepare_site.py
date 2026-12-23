@@ -10,8 +10,10 @@ with everything else.
            used to be edited by hand on every page, and was forgotten once)
   sitemap  the dates search engines read: pages that carry forecasts, props or
            the record changed today; the rest keep the date in the file
+  log      every graded call of every sport in one file, for the record page's
+           "show every call" (the pages' own feeds carry only the latest few)
 """
-import glob, hashlib, os, re, sys
+import glob, hashlib, json, os, re, sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -63,7 +65,60 @@ def sitemap():
     return f"dates refreshed for {n} addresses"
 
 
-JOBS = [stamp, sitemap]
+def graded(name):
+    with open(os.path.join(ROOT, "data", "pro", name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def odds(p):
+    return "" if p is None else f"+{p}" if p > 0 else str(p)
+
+
+def nth(n):
+    return "won" if n == 1 else f"finished {n}" + ("th" if 10 < n % 100 < 14 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th"))
+
+
+def log():
+    """{sport: [[date or week, 1 hit / 0 miss, call, detail, right-hand note]]}, newest first."""
+    out = {}
+    rows = []
+    for d, x in sorted(graded("results.json")["days"].items(), reverse=True):
+        day = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+        for i, t in enumerate(x.get("targets") or []):
+            if t.get("hit") is None or not (i == 0 or t.get("value")):
+                continue
+            kind = " and ".join([w for w, on in (("free pick", i == 0), ("value flag", t.get("value"))) if on])
+            rows.append([day, int(t["hit"]), f"{t['player']} home run", f"{kind} · {t['game']} · we said {t['prob']}%", odds(t.get("price"))])
+    out["mlb"] = rows
+    rows = []
+    for w, x in sorted(graded("nfl_results.json")["weeks"].items(), key=lambda t: int(t[0].split("-w")[1]), reverse=True):
+        for l in x["leans"]:
+            if l.get("hit") is not None:
+                rows.append([w, int(l["hit"]), f"{l['who']} · {l['side'].lower()}" + (f" {l['line']}" if l.get("line") is not None else "") + (f" {l['prop']}" if l.get("prop") else ""),
+                             l["game"] + (f" · actual {l['act']:g}" if l.get("act") is not None else ""), odds(l.get("price"))])
+    out["nfl"] = rows
+    rows = []
+    for w, x in sorted(graded("cfb_results.json")["weeks"].items(), key=lambda t: int(t[0].split("-w")[1]), reverse=True):
+        for l in x["leans"]:
+            if l.get("hit") is not None:
+                rows.append([w, int(l["hit"]), f"{l['who']} · {l['side'].lower()}",
+                             l["game"] + (f" · {l['act']['ypc']} yards a carry, week's median {x['medYpc']}" if l.get("act") else ""), ""])
+    out["cfb"] = rows
+    for sport, name, top, label in (("pga", "pga_results.json", "events", "event"), ("nascar", "nascar_results.json", "races", "race")):
+        rows = []
+        for x in sorted(graded(name)[top].values(), key=lambda e: e.get("date") or "", reverse=True):
+            for l in x["leans"]:
+                if l.get("hit") is not None:
+                    fade = l["side"] == "FADE"
+                    rows.append([x["date"], int(l["hit"]), l["who"] + (" · fade" if fade else ""),
+                                 f"{x[label]} · {nth(l['pos'])}, " + ("called to miss" if fade else "needed") + f" the top {l.get('bar', 20)}",
+                                 f"{l.get('p20', l.get('p'))}%" if l.get("p20", l.get("p")) is not None else ""])
+        out[sport] = rows
+    write(os.path.join(SITE, "record", "log.json"), json.dumps(out, separators=(",", ":"), ensure_ascii=False))
+    return ", ".join(f"{k} {len(v)}" for k, v in out.items())
+
+
+JOBS = [stamp, sitemap, log]
 
 
 def main():

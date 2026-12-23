@@ -80,9 +80,13 @@ def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
 
+def years(a, b):
+    return str(a) if str(a) == str(b) else f"{a}–{b}"
+
+
 def span(games):
     ys = sorted({str(g["d"])[:4] for g in games})
-    return ys[0] + "–" + ys[-1] if ys else ""
+    return years(ys[0], ys[-1]) if ys else ""
 
 
 def by_month(games, order, key="t"):
@@ -258,44 +262,54 @@ def cfb():
 
 
 # ------------------------------------------------------------------ golf
-# The golf history is kept by event. An event that moved keeps only the
-# editions played at its current course; one that moves every year keeps none.
-PGA_SINCE = {"El Cardonal at Diamante": 2023}
-PGA_ROTATES = {"BMW Championship", "Presidents Cup", "PGA Championship", "U.S. Open", "The Open Championship"}
-
-
 def pga():
-    events = mod("scripts/pga/schedule.py", "pga_schedule").EVENTS
+    """One page per course. The history is filed by event, so courses.py decides
+    which editions were really played on it."""
+    sched = mod("scripts/pga/schedule.py", "pga_schedule").EVENTS
+    sys.path.insert(0, os.path.join(ROOT, "scripts", "pga"))
     canon = mod("scripts/pga/deep_history.py", "pga_deep").canon_key
+    played_here = mod("scripts/pga/courses.py", "pga_courses").played_here
     deep = load("data/pga/deep.json")
-    out, seen = [], set()
-    for e in events:
-        if e.get("team") or e["course"] in seen:
-            continue
-        seen.add(e["course"])
-        ed = ((deep.get("events") or {}).get(canon(e["name"])) or {}).get("editions") or {}
-        if e["name"] in PGA_ROTATES:
-            ed = {}
-        winds = [(y, x.get("wind")) for y, x in sorted(ed.items())
-                 if x.get("wind") is not None and int(y) >= PGA_SINCE.get(e["course"], 0)]
-        h = e["hole"]
+    windy_at = deep.get("windyMph") or 12
+    by = {}
+    for e in sched:
+        if not e.get("team"):
+            by.setdefault(e["course"], []).append(e)
+    out = []
+    for course, es in by.items():
+        last = max(e["r1"][:4] for e in es)
+        now = [e for e in es if e["r1"][:4] == last]
+        ed = {}
+        for e in es:
+            here = played_here(e, canon(e["name"], e["r1"][:4]))
+            for k, x in (deep.get("events") or {}).items():
+                for y, z in x["editions"].items():
+                    if here(k, y):
+                        ed[z["d"]] = z
+        winds = [(d[:4], x["wind"]) for d, x in sorted(ed.items()) if x.get("wind") is not None]
+        h = now[0]["hole"]
         tiles = [["Signature hole", f"No. {h['n']}", f"par {h['par']}, {h['yds']} yards"]]
         notes = []
         if winds:
-            windy = [y for y, w in winds if w >= (deep.get("windyMph") or 12)]
+            windy = [y for y, w in winds if w >= windy_at]
             tiles += [["Tournament wind", f"{avg([w for _, w in winds]):.1f} mph", "average across editions"],
-                      ["Windy editions", f"{len(windy)} of {len(winds)}", f"{deep.get('windyMph') or 12}+ mph average"]]
+                      ["Windy editions", f"{len(windy)} of {len(winds)}", f"{windy_at}+ mph average"]]
             notes.append(f"{len(winds)} edition{'s' if len(winds) != 1 else ''} played here on file "
-                         f"({winds[0][0]}–{winds[-1][0]}). "
-                         + (f"The wind averaged {deep.get('windyMph') or 12}+ mph in {', '.join(windy)}."
-                            if windy else "None of them averaged 12+ mph of wind."))
+                         f"({years(winds[0][0], winds[-1][0])}). "
+                         + (f"The wind averaged {windy_at}+ mph in {', '.join(windy)}."
+                            if windy else f"None of them averaged {windy_at}+ mph of wind."))
         else:
             notes.append("No edition at this course on file yet: its weather history builds from here.")
-        out.append(dict(id="pga-" + slug(e["course"]), sport="pga", name=e["course"],
-                        sub=f"{e['name']} · {e['city']}", roof=None, n=len(winds), unit="editions",
-                        span=(winds[0][0] + "–" + winds[-1][0]) if winds else "", tiles=tiles,
+        if len({e["name"] for e in now}) > 1:
+            notes.append("In " + last + " it hosts " + " and ".join(e["name"] for e in now) + ".")
+        rows = {}
+        for y, w in winds:
+            rows.setdefault(y, []).append(w)
+        out.append(dict(id="pga-" + slug(course), sport="pga", name=course,
+                        sub=f"{now[0]['name']} · {now[0]['city']}", roof=None, n=len(winds), unit="editions",
+                        span=years(winds[0][0], winds[-1][0]) if winds else "", tiles=tiles,
                         bars=dict(title="Average wind by edition", unit=" mph",
-                                  rows=[[y, round(w, 1), 1] for y, w in winds]) if len(winds) > 1 else None,
+                                  rows=[[y, round(statistics.mean(ws), 1), len(ws)] for y, ws in rows.items()]) if len(rows) > 1 else None,
                         notes=notes,
                         model=f"Hole {h['n']} drawn from its par, yardage, dogleg and water — a sketch of how "
                               f"it plays, not a survey of the course.",
@@ -304,44 +318,48 @@ def pga():
 
 
 # ---------------------------------------------------------------- NASCAR
+OVALS = {"oval", "flat", "paperclip", "bullring", "trioval", "quadoval", "dshape", "egg", "dogleg"}   # the 3D track draws these
+
+
 def nascar():
     races = mod("scripts/nascar/schedule.py", "nascar_schedule").RACES
-    track_of = mod("scripts/nascar/deep_history.py", "nascar_deep").track_of
     deep = load("data/nascar/deep.json")
-    kinds = dict(SS="Superspeedway", INT="Intermediate", SHORT="Short track", ST="Short track",
-                 ROAD="Road course", FLAT="Flat track")
+    kinds = dict(SS="Superspeedway", INT="Intermediate", SHORT="Short track", ROAD="Road course", FLAT="Flat track")
     out, seen = [], set()
     for r in races:
-        if r["track"] in seen:
+        if r["key"] in seen:
             continue
-        seen.add(r["track"])
-        hit = track_of(r["track"]) or track_of(r["name"])
-        key = hit[0] if hit else None
-        past = [x for x in deep.get("races") or [] if x.get("track") == key and x.get("hi") is not None]
+        seen.add(r["key"])
+        past = [x for x in deep.get("races") or [] if x.get("track") == r["key"] and x.get("hi") is not None]
         sh = r["shape"]
-        kind = kinds.get(hit[1] if hit else "", "")
-        tiles = [["Track", f"{sh['mi']} mi", f"{sh.get('bank', 0)}° banking" + (f" · {kind}" if kind else "")]]
+        kind = kinds.get(((deep.get("tracks") or {}).get(r["key"]) or {}).get("type"), "")
+        turns = "left and right turns" if sh["kind"] == "road" else f"{sh.get('bank', 0)}° banking"
+        tiles = [["Track", f"{sh['mi']} mi", turns + (f" · {kind}" if kind else "")]]
         notes = []
         if past:
             hot = [x for x in past if x.get("hot")]
             tiles += [["Race-day high", f"{avg([x['hi'] for x in past], 0):.0f}°", "average"],
                       ["Hot races", f"{len(hot)} of {len(past)}", f"{deep.get('hotF') or 88}°+ highs"]]
             hi, lo = max(past, key=lambda x: x["hi"]), min(past, key=lambda x: x["hi"])
-            notes.append(f"{len(past)} Cup races here on file ({past[0]['y']}–{past[-1]['y']}). Hottest: "
-                         f"{hi['hi']}° on {hi['d']}. Coolest: {lo['hi']}° on {lo['d']}.")
+            notes.append(f"{len(past)} Cup race{'s' if len(past) != 1 else ''} here on file ({years(past[0]['y'], past[-1]['y'])})."
+                         + (f" Hottest: {hi['hi']}° on {hi['d']}. Coolest: {lo['hi']}° on {lo['d']}." if len(past) > 1 else ""))
         else:
             notes.append("No Cup race here in our history sample yet.")
+        if sh["kind"] == "road":
+            notes.append("A road course: Cup cars race on in the rain here, on wet-weather tires.")
         rows = []
         for y in sorted({x["y"] for x in past}):
             ys = [x["hi"] for x in past if x["y"] == y]
             rows.append([str(y), round(statistics.mean(ys)), len(ys)])
         out.append(dict(id="nascar-" + slug(r["track"]), sport="nascar", name=r["track"], sub=r["city"],
-                        roof=None, n=len(past), unit="races", span=(f"{past[0]['y']}–{past[-1]['y']}" if past else ""),
+                        roof=None, n=len(past), unit="races", span=years(past[0]["y"], past[-1]["y"]) if past else "",
                         tiles=tiles,
                         bars=dict(title="Race-day high by season", unit="°", rows=rows) if len(rows) > 1 else None,
                         notes=notes,
-                        model="The track's shape class, length and banking are right; the grandstands are generic.",
-                        spec=dict(sport="nascar", g=dict(shape=sh, time="3:00 PM ET", sky="Clear"))))
+                        model="The track as it lies on the ground, north up." if sh.get("path") else
+                              "The track's shape class, length and banking are right; the grandstands are generic.",
+                        outline=dict(kind=sh["kind"], path=sh["path"]) if sh.get("path") else None,
+                        spec=dict(sport="nascar", g=dict(shape=sh, time="3:00 PM ET", sky="Clear")) if sh["kind"] in OVALS else None))
     return out
 
 

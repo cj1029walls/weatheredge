@@ -159,13 +159,13 @@
      sports lead every list on the site; the rest follow, soonest back first.
      A sport counts as in season from a week before its first event, which is
      when its first forecast appears. Add next year's dates when the schedules
-     are announced (MLB 2027 is the announced Opening Day; fall golf is not out). */
+     are announced. */
   var SEASON = {
     mlb: [["2026-03-25", "2026-10-28"], ["2027-03-25", "2027-10-31", "Opening Day"]],
     nfl: [["2026-09-09", "2027-02-14"], ["2027-09-09", "2028-02-13", "Kickoff"]],
     cfb: [["2026-08-29", "2027-01-25"], ["2027-08-28", "2028-01-24", "Week 0"]],
-    pga: [["2026-01-01", "2026-11-22"], ["2027-01-21", "2027-08-29", "The American Express"]],
-    nascar: [["2026-02-15", "2026-11-08"], ["2027-02-21", "2027-11-14", "Daytona 500"]]
+    pga: [["2026-01-01", "2026-11-22"], ["2027-01-21", "2027-11-21", "The American Express"]],
+    nascar: [["2026-02-15", "2026-11-08"], ["2027-02-13", "2027-11-14", "Daytona Speedweeks"]]
   };
   function season(k) {
     var t = todayET(), w = SEASON[k] || [], i, a;
@@ -185,6 +185,41 @@
     if (a.season.on || a.season.date === b.season.date) return a.i - b.i;
     return a.season.date < b.season.date ? -1 : 1;
   });
+
+  /* a track from above: its traced outline when we have one, a stylized oval of
+     the right family when we don't, nothing for a road course we can't draw */
+  function trackSVG(sh, label) {
+    sh = sh || {};
+    var lab = ' role="img" aria-label="' + esc(label || "Track outline") + '"';
+    if (sh.path && sh.path.length > 8) {
+      var xs = sh.path.map(function (p) { return p[0]; }), ys = sh.path.map(function (p) { return -p[1]; });
+      var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys), w = Math.max.apply(null, xs) - x0, h = Math.max.apply(null, ys) - y0;
+      var k = 300 / Math.max(w, h * 1.5), P = 16;
+      var d = sh.path.map(function (p, i) { return (i ? "L" : "M") + ((p[0] - x0) * k + P).toFixed(1) + " " + ((-p[1] - y0) * k + P).toFixed(1); }).join(" ") + " Z";
+      return '<svg viewBox="0 0 ' + (w * k + 2 * P).toFixed(0) + " " + (h * k + 2 * P).toFixed(0) + '" width="100%" style="max-width:420px;max-height:300px"' + lab + '><path d="' + d + '" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="10" stroke-linejoin="round"/>' +
+        '<path d="' + d + '" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linejoin="round"/></svg>';
+    }
+    if (sh.kind === "road" || sh.kind === "triangle") return "";
+    var path = sh.kind === "trioval" ? "M80 150 C30 150 30 50 80 50 L240 50 C290 50 290 150 240 150 L170 150 L160 162 L150 150 Z" : "M80 150 C30 150 30 50 80 50 L240 50 C290 50 290 150 240 150 Z";
+    return '<svg viewBox="0 0 320 190" width="100%" style="max-width:360px"' + lab + '><path d="' + path + '" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="22" stroke-linejoin="round"/>' +
+      '<path d="' + path + '" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 7" opacity=".85"/>' +
+      '<text x="160" y="104" text-anchor="middle" font-size="15" font-weight="700" fill="#EFF1F7" font-family="Sora,sans-serif">' + (sh.mi ? sh.mi + " mi" : "") + "</text>" +
+      (sh.bank ? '<text x="160" y="124" text-anchor="middle" font-size="11.5" fill="#A9B2C5" font-family="Ubuntu,sans-serif">' + sh.bank + "° banking</text>" : "") + "</svg>";
+  }
+
+  /* between seasons: what is worth a look until a sport is back */
+  function between(k) {
+    var sp = sport(k), one = { mlb: "ballpark", nfl: "stadium", cfb: "stadium", pga: "course", nascar: "track" }[k];
+    var live = SPORTS.filter(function (s) { return s.season.on && s.k !== k; }).slice(0, 2);
+    var card = function (href, lab, t, s) {
+      return '<a class="card card--pad" href="' + u(href) + '" style="display:flex;flex-direction:column;gap:8px"><span class="label" style="color:var(--cyan2)">' + lab +
+        '</span><span style="font:700 18px/1.3 var(--display)">' + t + ' →</span><span class="small dim">' + s + "</span></a>";
+    };
+    return '<div class="grid g' + (live.length ? 3 : 2) + '">' +
+      card("/atlas/#" + k, "Venue Atlas", "Every " + one + " in 3D", "What the weather usually is there, and what it has done to the games.") +
+      card("/record/#" + k, "The record", "How the season graded", "Every " + sp.name + " call we made, hits and misses.") +
+      (live.length ? card(live[0].weather, "In season now", live.map(function (s) { return s.name; }).join(" and ") + " weather", "This week's games, forecast by forecast.") : "") + "</div>";
+  }
 
   /* ---------------------------------------------------------------- shell */
   var NAV = [
@@ -674,6 +709,11 @@
       return o;
     } catch (e) { return {}; }
   }
+  function ordinal(n) { var t = n % 100; return n + (t > 10 && t < 14 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th"); }
+  function shortDate(iso) {                 // "2026-09-25" -> "Sep 25"
+    var d = new Date(String(iso || "").slice(0, 10) + "T12:00:00Z");
+    return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  }
   function longDate(iso) {                  // "2026-09-25" -> "Friday, September 25"
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
     if (!m) return "";
@@ -798,10 +838,10 @@
   window.DR = {
     BASE: BASE, u: u, esc: esc, $: $, $$: $$, isNum: isNum, fixed: fixed, signed: signed, pct: pct, odds: odds, validOdds: validOdds,
     implied: implied, payout: payout, plural: plural, tone: tone, MINUS: MINUS,
-    get: get, IC: IC, wx: wx, emo: emo, sky: sky, SPORTS: SPORTS, sport: sport, season: season, shell: shell, gate: gate, lockbar: lockbar, fakeRows: fakeRows,
+    get: get, IC: IC, wx: wx, emo: emo, sky: sky, SPORTS: SPORTS, sport: sport, season: season, between: between, trackSVG: trackSVG, shell: shell, gate: gate, lockbar: lockbar, fakeRows: fakeRows,
     fresh: fresh, banner: banner, sheet: { open: openSheet, close: closeSheet }, hashParam: hashParam, setHash: setHash,
     hourly: hourly, rainCls: rainCls, compass: compass, parkWind: parkWind, parkWindBig: parkWindBig, fieldWindBig: fieldWindBig, fieldWind: fieldWind, compassWind: compassWind,
-    impact: impact, tabs: tabs, longDate: longDate, todayET: todayET, etParts: etParts, etMs: etMs, phase: phase, phaseChip: phaseChip, PHASE: PHASE, compassWord: compassWord,
+    impact: impact, tabs: tabs, longDate: longDate, shortDate: shortDate, ordinal: ordinal, todayET: todayET, etParts: etParts, etMs: etMs, phase: phase, phaseChip: phaseChip, PHASE: PHASE, compassWord: compassWord,
     view3d: view3d, stage3d: stage3d, btn3d: btn3d, auto3d: auto3d, hasGL: hasGL, load3d: load3d
   };
 })();

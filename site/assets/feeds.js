@@ -316,7 +316,7 @@
   }
   function pgaPick(l) {
     var mk = l.market || {};
-    return { sport: "pga", k: l.k, market: "Top-20 finish", factor: "Course history", side: "TARGET", player: l.who, game: "", why: l.why, score: -(l.score || 0),
+    return { sport: "pga", k: l.k, market: "Top-20 finish", factor: "Form and course", side: l.side || "TARGET", player: l.who, game: "", why: l.why, chance: l.p20, score: l.p20 || 0,
       price: mk.price, implied: mk.implied, raw: l };
   }
   function pgaPicks(pro) { return pro && pro.leans ? pro.leans.map(pgaPick) : []; }
@@ -328,16 +328,18 @@
     var R = [];
     var dl = r.delay && r.delay.level && r.delay.level !== "clear";
     if (dl || (r.rain || 0) >= 30) R.push({ sev: r.delay && (r.delay.level === "likely" || r.delay.level === "severe") ? 4 : 2, icon: D.wx("rain"), tone: "warn",
-      title: "Rain risk: " + Math.max(r.rain || 0, (r.delay && r.delay.pct) || 0) + "%", sub: "Ovals don't race wet — a delay or a shortened race changes strategy.", short: "rain" });
+      title: "Rain risk: " + Math.max(r.rain || 0, (r.delay && r.delay.pct) || 0) + "%", sub: r.road ? "Road courses race on in the wet, on rain tires: grip changes, the race doesn't stop." : "Ovals don't race wet — a delay or a shortened race changes strategy.", short: "rain" });
     if (isNum(r.temp) && r.temp >= 88) R.push({ sev: 2, icon: D.wx("hot"), tone: "warn", title: "Hot track: " + r.temp + "°", sub: "Slick, greasy track — tire wear and handling decide it.", short: r.temp + "°" });
     if (isNum(r.gust) && r.gust >= 25) R.push({ sev: 1, icon: D.wx("wind"), tone: "cool", title: "Gusts to " + r.gust + " mph", sub: "Crosswinds unsettle cars in the corners.", short: "gusts" });
     if (!R.length) return out;
     R.sort(function (a, b) { return b.sev - a.sev; });
     var t = R[0];
-    out.push({ sport: "nascar", id: "race", game: r.name, when: r.day + " " + r.time, sev: t.sev, icon: t.icon, tone: t.tone, title: t.title, sub: t.sub, also: R.slice(1).map(function (x) { return x.short; }) });
+    out.push({ sport: "nascar", id: "race", game: r.name, when: r.day + (r.tba ? "" : " " + r.time), sev: t.sev, icon: t.icon, tone: t.tone, title: t.title, sub: t.sub, also: R.slice(1).map(function (x) { return x.short; }) });
     return out;
   }
-  function nascarPick(l) { return { sport: "nascar", k: l.k, market: l.k === "DOMINATOR" ? "Top-5 finish" : "Top-10 finish", factor: "Track history", side: "TARGET", player: l.who, game: "", why: l.why, raw: l }; }
+  function nascarPick(l) {
+    return { sport: "nascar", k: l.k, market: l.k === "TOP 5" || l.k === "DOMINATOR" ? "Top-5 finish" : "Top-10 finish", factor: "Form and track", side: l.side || "TARGET", player: l.who, game: "", why: l.why, chance: l.p, raw: l };
+  }
   function nascarPicks(pro) { return pro && pro.leans ? pro.leans.map(nascarPick) : []; }
 
   window.F = {

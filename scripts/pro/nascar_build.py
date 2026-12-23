@@ -1,31 +1,35 @@
 #!/usr/bin/env python3
-"""DFSRADAR PRO — NASCAR weekly board -> site/pro/nascar.json
+"""DFSRADAR PRO — NASCAR race board -> site/pro/nascar.json
 
-This week's race with the layers the entry list doesn't show:
-  * TRACK HISTORY — every driver's finishes at this track (2018-present,
-    from data/nascar/deep.json), with the Next Gen era (2022+) split out —
-    the car changed in 2022 and old-car track records mislead
-  * TRACK-TYPE FORM — driver form on this track's TYPE (superspeedway /
-    intermediate / short / flat / road), last 10 such races since 2022
-  * HEAT EDGE — drivers who over/under-perform when the track runs hot
-    (race-day high ≥ 88° = slick track), activated when the forecast is hot
-  * DELAY CONTEXT — carries the free radar's rain/delay outlook forward
+The next points race, driver by driver:
+  * THE FIELD — every regular's chance of a top-10 and a top-5 finish, from
+    recent form moved for the kind of track and for the track itself
+    (scripts/nascar/rating.py, which also holds the race-by-race test)
+  * TARGETS — the five best top-10 chances and the best top-5 chance: archived,
+    locked on race day and graded in public
+  * TRACK HISTORY — finishes at this track, the current car (2022-) split out
+  * DELAY CONTEXT — the free radar's rain outlook, carried onto the card
 
-All leans archived to data/pro/nascar_predictions/ for public grading
-against the finishing order.
+Two kinds of call ended on Dec 23, 2026: targets ranked by track history alone
+(48% top-10 over 2023-2026, against 55% for the rating) and "heat edge" calls,
+which turned out to be chance.
+
+There is no entry list to read before a race weekend, so the field is whoever
+started one of the last three points races.
 
 No third-party dependencies.
 """
-import functools, json, os, re, sys
-from datetime import datetime, timedelta, timezone
+import functools, json, os, sys
+from datetime import datetime
 from archive import save_locked
 
 print = functools.partial(print, flush=True)
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "scripts", "nascar"))
-from deep_history import track_of
-from schedule import RACES
+import rating
+from deep_history import TRACKS
+from schedule import NOT_BACK, RACES, TRACKS as PLACES
 
 DEEP = os.path.join(ROOT, "data", "nascar", "deep.json")
 FREE = os.path.join(ROOT, "site", "nascar", "data.json")
@@ -33,40 +37,47 @@ OUT = os.path.join(ROOT, "site", "pro", "nascar.json")
 ARCH = os.path.join(ROOT, "data", "pro", "nascar_predictions")
 
 from zoneinfo import ZoneInfo
-ET = ZoneInfo("America/New_York")  # real Eastern time: a fixed UTC-4 is an hour off from Nov 1 (DST ends)
-NG_YEAR = 2022        # Next Gen car era
-HOT_FC = 88           # forecast high ≥ this -> heat leans active
+ET = ZoneInfo("America/New_York")
+NG_YEAR = 2022        # the current car
+TARGETS, RECENT = 5, 3
+EARLY = 10            # days before a race its targets post; the field's chances show earlier
+OTHER = {"roval": "Charlotte Roval", "chicago-st": "Chicago street course", "indy-rc": "Indianapolis road course",
+         "daytona-rc": "Daytona road course"}        # layouts no longer raced
+KIND = dict(SS="superspeedways", INT="intermediate tracks", SHORT="short tracks", FLAT="flat tracks", ROAD="road courses")
+
+
+def track_name(key):
+    return PLACES[key]["track"] if key in PLACES else OTHER.get(key) or key.replace("-", " ").title()
 
 
 def avg(v):
     return round(sum(v) / len(v), 1) if v else None
 
 
+def regulars(deep, season):
+    """Drivers who started one of the last few points races on file."""
+    last = len(deep.get("races") or []) - RECENT
+    return {d for d, rows in (deep.get("drivers") or {}).items()
+            if rows[-1][5] >= last and not (d in NOT_BACK and rows[-1][1] < season)}
+
+
 def main():
     deep = json.load(open(DEEP)) if os.path.exists(DEEP) else {}
-    drivers = deep.get("drivers") or {}
-    tracks = deep.get("tracks") or {}
-    print(f"deep layer: {len(drivers)} drivers · "
-          f"{len(deep.get('races') or [])} races")
+    drivers, tracks, races = deep.get("drivers") or {}, deep.get("tracks") or {}, deep.get("races") or []
+    print(f"deep layer: {len(drivers)} drivers · {len(races)} races")
+    now = datetime.now(ET)
+    today = now.date()
 
-    today = datetime.now(ET).date()
-    nxt = None
-    for r in RACES:
-        d = datetime.strptime(r["date"], "%Y-%m-%d").date()
-        if d >= today:
-            nxt = r
-            break
+    nxt = next((r for r in RACES if not r.get("exhibition") and r["date"] >= today.isoformat()), None)
     if not nxt:
-        json.dump(dict(updated=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),
-                       race=None, seasonComplete=True,
-                       note=f"Season complete — the PRO board returns for the "
-                            f"{int(RACES[-1]['date'][:4]) + 1} Daytona 500."),
+        json.dump(dict(updated=now.strftime("%Y-%m-%d %H:%M ET"), race=None, seasonComplete=True, test=rating.summary(),
+                       note="The season is complete. The board returns for the Daytona 500."),
                   open(OUT, "w"))
         print("no race — wrote empty board")
         return
-
-    tk = track_of(nxt["track"]) or track_of(nxt["name"])
-    key, ttype = (tk[0], tk[1]) if tk else (None, None)
+    key = nxt["key"]
+    ttype = next(t[2] for t in TRACKS if t[1] == key)
+    season = int(nxt["date"][:4])
     print(f"race: {nxt['name']} at {nxt['track']} -> {key} ({ttype})")
 
     free = {}
@@ -76,125 +87,81 @@ def main():
         except Exception:
             free = {}
     fr = free.get("race") or {}
-    fc_temp = fr.get("temp")
-    hot_fc = fc_temp is not None and fc_temp >= HOT_FC
-    delay = fr.get("delay")
+    fr = fr if fr.get("date") == nxt["date"] else {}      # an exhibition week's forecast is not this race's
 
-    # ---- track history (active = raced in the current season on file)
-    cur_season = max((r["y"] for r in (deep.get("races") or [])), default=NG_YEAR)
+    names = regulars(deep, season)
+    type_of = lambda k: (tracks.get(k) or {}).get("type")
     board = []
-    for drv, rows in drivers.items():
+    for d, s, c10, c5 in rating.field_board(drivers, names, ttype, key, type_of):
+        rows = drivers[d]
+        here = [r[2] for r in rows if r[0] == key and r[1] >= NG_YEAR]
+        kind = [r[2] for r in rows if r[1] >= NG_YEAR and type_of(r[0]) == ttype][-10:]
+        board.append(dict(driver=d, p10=round(100 * c10, 1), p5=round(100 * c5, 1),
+                          last=[dict(t=track_name(r[0]), y=r[1], pos=r[2]) for r in rows[-5:]][::-1],
+                          kind=dict(n=len(kind), avg=avg(kind)) if kind else None,
+                          here=dict(n=len(here), avg=avg(here), best=min(here)) if here else None))
+    unrated = sorted(names - {b["driver"] for b in board})
+
+    hist = []
+    for d in names:
+        rows = drivers[d]
         here = [r for r in rows if r[0] == key]
-        recent_any = [r for r in rows if r[1] >= NG_YEAR]
-        if len(here) < 2 or len(recent_any) < 10:
-            continue                      # drivers with a real track sample
-        if not any(r[1] >= cur_season for r in rows):
-            continue                      # retired / not racing this season
-        ng = [r for r in here if r[1] >= NG_YEAR]
+        if len(here) < 2:
+            continue
         fins = [r[2] for r in here]
-        ngf = [r[2] for r in ng]
-        board.append(dict(
-            driver=drv, starts=len(here),
-            avgFin=avg(fins), best=min(fins),
-            top5=sum(1 for f in fins if f <= 5),
-            ngStarts=len(ng), ngAvg=avg(ngf),
-            last=[dict(y=r[1], pos=r[2]) for r in here[-4:]][::-1]))
-    board.sort(key=lambda b: (b["ngAvg"] if b["ngAvg"] is not None else b["avgFin"]))
-    board = board[:26]
+        ng = [r[2] for r in here if r[1] >= NG_YEAR]
+        hist.append(dict(driver=d, starts=len(here), avgFin=avg(fins), best=min(fins), top5=sum(1 for f in fins if f <= 5),
+                         ngStarts=len(ng), ngAvg=avg(ng), last=[dict(y=r[1], pos=r[2]) for r in here[-4:]][::-1]))
+    hist.sort(key=lambda b: (b["ngAvg"] if b["ngAvg"] is not None else b["avgFin"] + 5))
+    hist = hist[:30]
 
-    # ---- track-type form (Next Gen era, last 10 of this type)
-    tform = []
-    for drv, rows in drivers.items():
-        if not any(r[1] >= cur_season for r in rows):
-            continue
-        typ = [r for r in rows
-               if r[1] >= NG_YEAR and (tracks.get(r[0]) or {}).get("type") == ttype]
-        if len(typ) < 6:
-            continue
-        last10 = typ[-10:]
-        tform.append(dict(driver=drv, n=len(last10),
-                          avgFin=avg([r[2] for r in last10]),
-                          top5=sum(1 for r in last10 if r[2] <= 5)))
-    tform.sort(key=lambda t: t["avgFin"])
-    tform = tform[:20]
+    def why(b):
+        last = b["last"]
+        out = f"Top-10 in {sum(1 for x in last if x['pos'] <= 10)} of his last {len(last)} races"
+        if b["kind"] and b["kind"]["n"] >= 3:
+            out += f" · {b['kind']['avg']} average finish in his last {b['kind']['n']} on {KIND[ttype]}"
+        if b["here"]:
+            out += f" · {b['here']['avg']} here in the current car ({b['here']['n']} start{'s' if b['here']['n'] != 1 else ''})"
+        return out
 
-    # ---- heat edge (all tracks, hot vs not)
-    heat = []
-    for drv, rows in drivers.items():
-        recent_any = [r for r in rows if r[1] >= NG_YEAR]
-        if len(recent_any) < 10 or not any(r[1] >= cur_season for r in rows):
-            continue
-        hot = [r[2] for r in rows if r[4] == 1]
-        cool = [r[2] for r in rows if r[4] == 0]
-        if len(hot) >= 8 and len(cool) >= 8:
-            d = round(avg(cool) - avg(hot), 1)   # positive = better when hot
-            heat.append(dict(driver=drv, hotN=len(hot), hotAvg=avg(hot),
-                             coolAvg=avg(cool), delta=d))
-    heat.sort(key=lambda h: -h["delta"])
-    heat_up = heat[:10]
-    heat_dn = sorted(heat, key=lambda h: h["delta"])[:8]
+    early = (datetime.strptime(nxt["date"], "%Y-%m-%d").date() - today).days > EARLY
+    leans = [] if early else [dict(k="TOP 10", side="TARGET", who=b["driver"], p=b["p10"], why=why(b)) for b in board[:TARGETS]]
+    if leans:
+        leans.append(dict(k="TOP 5", side="TARGET", who=board[0]["driver"], p=board[0]["p5"], why=why(board[0])))
 
-    # ---- leans
-    leans = []
-    tf_rank = {t["driver"]: i for i, t in enumerate(tform)}
-    for b in board[:6]:
-        eff = b["ngAvg"] if b["ngAvg"] is not None else b["avgFin"]
-        if eff > 12:                   # back-half average — not a target
-            continue
-        why = (f"{b['avgFin']} avg finish here ({b['starts']} starts, {b['top5']} top-5s)"
-               + (f" · {b['ngAvg']} avg in the Next Gen car" if b["ngAvg"] is not None else "")
-               + (f" · top-10 {ttype} form" if tf_rank.get(b["driver"], 99) < 10 else ""))
-        leans.append(dict(k="TRACK TARGET", side="TARGET", who=b["driver"], why=why))
-        if len(leans) >= 5:
-            break
-    dom = sorted(board, key=lambda b: -b["top5"])[:1]
-    if dom and dom[0]["top5"] >= 3:
-        b = dom[0]
-        leans.append(dict(k="DOMINATOR", side="TARGET", who=b["driver"],
-            why=f"{b['top5']} top-5s in {b['starts']} starts here · best finish {b['best']}"))
-    if hot_fc:
-        for h in heat_up[:4]:
-            if h["delta"] >= 2:
-                leans.append(dict(k="HEAT EDGE", side="TARGET", who=h["driver"],
-                    why=f"forecast {fc_temp}° · finishes {h['delta']} spots better in hot races ({h['hotN']} hot starts)"))
-        for h in heat_dn[:3]:
-            if h["delta"] <= -2:
-                leans.append(dict(k="HEAT EDGE", side="FADE", who=h["driver"],
-                    why=f"forecast {fc_temp}° · finishes {abs(h['delta'])} spots worse in hot races ({h['hotN']} hot starts)"))
+    past = [r for r in races if r.get("track") == key]
+    notes = [f"{len(past)} past race{'s' if len(past) != 1 else ''} at this track on file (since {min(r['y'] for r in past)})."
+             if past else "First Cup race at this track: form and the kind of track carry the board."]
+    if ttype == "SS":
+        notes.append("Superspeedway: one crash can take out half the field, so our top-10 calls hit 37% here in testing "
+                     "against 59% everywhere else. The chances already allow for it.")
+    if early:
+        notes.append("Targets post in the week before the race.")
+    if not any(r["y"] == season for r in races):
+        notes.append("The board starts from the drivers who finished last season; new rides join after their first start.")
 
-    notes = []
-    hist_n = len([r for r in (deep.get("races") or []) if r.get("track") == key])
-    if hist_n:
-        notes.append(f"{hist_n} past races at this track on file (2018-present).")
-    else:
-        notes.append("First race at this track on file — the board leans on track-type form.")
-    if not hot_fc and fc_temp is not None:
-        notes.append(f"Forecast high {fc_temp}° — heat leans activate at {HOT_FC}°+.")
-
-    out = dict(
-        updated=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),
-        race=dict(name=nxt["name"], track=nxt["track"], city=nxt["city"],
-                  date=nxt["date"], time=nxt.get("et"), key=key, type=ttype,
-                  playoff=bool(nxt.get("playoff"))),
-        fcTemp=fc_temp, hotFc=hot_fc, delay=delay,
-        board=board, tform=tform,
-        heat=dict(up=heat_up, dn=heat_dn),
-        leans=leans, note=" ".join(notes))
     try:
         from market import attach_outright_prices
-        attach_outright_prices(out.get("leans", []), "nascar")
+        attach_outright_prices(leans, "nascar")
     except Exception as e:
         print(f"outright join skipped ({e})")
-    json.dump(out, open(OUT, "w"))
-    print(f"wrote {OUT}: {len(board)} board rows · {len(leans)} leans")
 
-    # Once the green flag is out, the first archived card is final.
-    started = bool(nxt.get("date") and
-                   str(nxt["date"])[:10] <= datetime.now(ET).strftime("%Y-%m-%d"))
-    save_locked(os.path.join(ARCH, f"{nxt['date']}-{key}.json"),
-                dict(built=out["updated"], race=nxt["name"], key=key,
-                     date=nxt["date"], leans=leans),
-                started, label="NASCAR archive")
+    # On race day the card archived before it is final, and it is the one the page shows.
+    path = os.path.join(ARCH, f"{nxt['date']}-{key}.json")
+    started = nxt["date"] <= today.isoformat()
+    updated = now.strftime("%Y-%m-%d %H:%M ET")
+    kept = json.load(open(path)).get("leans") if os.path.exists(path) else None
+    if not leans or not save_locked(path, dict(built=updated, race=nxt["name"], key=key, date=nxt["date"], rule="rating", leans=leans),
+                                    started, label="NASCAR archive"):
+        leans = kept or leans
+
+    out = dict(updated=updated,
+               race=dict(name=nxt["name"], track=nxt["track"], city=nxt["city"], date=nxt["date"], time=fr.get("time"),
+                         key=key, type=ttype, chase=bool(nxt.get("chase"))),
+               started=started, delay=fr.get("delay"), temp=fr.get("temp"), board=board, unrated=unrated, history=hist,
+               leans=leans, test=rating.summary(), note=" ".join(notes))
+    json.dump(out, open(OUT, "w"), separators=(",", ":"), ensure_ascii=False)
+    print(f"wrote {OUT}: {len(board)} rated · {len(unrated)} not rated · {len(hist)} with track history · {len(leans)} calls")
 
 
 if __name__ == "__main__":

@@ -37,6 +37,7 @@ jobs:
       - name: Build today's data.json (schedule + forecasts + history match)
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
         run: python scripts/daily_build.py
       # Everything below is best-effort: a failure is annotated, the last good
       # output is used (carried forward from the live site when it isn't

@@ -5,7 +5,8 @@
  *   P.topCard(pick, opt)   the featured free pick
  *   P.recordStrip(items)   the record tiles every desk opens with
  *
- * spec = { cols:[{k,label,num,cls,sm,html(row,i),sort(row)}],   (sm: false hides the column on phones)
+ * spec = { cols:[{k,label,num,cls,sm,lo,html(row,i),sort(row)}],   (sm: false hides the column on phones;
+ *                 lo: true = the sort key is negated because lower is better, so say the order the reader sees)
  *          rows:[], key(row), expand(row) -> html,
  *          free: 1 (rows shown to non-members), member: bool, lock:{what, title, sub},
  *          sort:{k, dir}, last(row) -> true to keep a row at the bottom, empty:"…", foot:"…" }
@@ -76,7 +77,7 @@
     var cols = sp.cols, member = !!sp.member;
     var head = "<tr>" + cols.map(function (c) {
       var sm = c.sm === false ? " hide-sm" : "";                          // a column phones can do without
-      var s = c.sort && member ? ' class="sortable' + (c.num ? " num" : "") + sm + '" data-sort="' + c.k + '" tabindex="0"' + (sp.state.k === c.k ? ' aria-sort="' + (sp.state.dir === "asc" ? "ascending" : "descending") + '"' : "")
+      var s = c.sort && member ? ' class="sortable' + (c.num ? " num" : "") + sm + '" data-sort="' + c.k + '" tabindex="0"' + (sp.state.k === c.k ? ' aria-sort="' + ((sp.state.dir === "asc") !== !!c.lo ? "ascending" : "descending") + '"' : "")
         : (c.num || sm ? ' class="' + ((c.num ? "num" : "") + sm).trim() + '"' : "");
       return "<th" + s + (c.w ? ' style="width:' + c.w + '"' : "") + ">" + c.label + "</th>";
     }).join("") + "</tr>";
@@ -162,6 +163,23 @@
     }).join("");
   }
 
+  /* a method and its test: what it would have done season by season, against
+     names out of a hat and the rule it replaced -- and whether a 30% chance
+     happens about 30% of the time. t is `summary()` from the sport's rating.py */
+  function tested(t, o) {
+    if (!t) return "";
+    var pc = function (x) { return D.pct(x.w / x.n * 100, 0); };
+    return recordStrip([
+      { v: pc(t), cls: "cyan", l: o.hit, s: t.w.toLocaleString() + " of " + t.n.toLocaleString() + " calls, " + esc(t.years) },
+      { v: D.pct(t.even, 0), l: "Names out of a hat", s: "same fields, same number of calls" },
+      { v: pc(t.old), l: "The rule it replaced", s: esc(o.old) }]) +
+      '<div class="card card--pad card--flat mt16"><div class="label">When we say 30%, does it happen 30% of the time?</div>' +
+      '<div class="cal mt12">' + t.bands.map(function (b, i) {
+        return '<div class="cal__r"><span>' + (i === t.bands.length - 1 ? b.lo + "%+" : (b.lo || "0") + "–" + (b.lo + 10) + "%") + '</span><span class="meter" aria-hidden="true"><i class="said" style="width:' + b.said + '%"></i><i style="width:' + b.hit + '%"></i></span>' +
+          '<span class="num"><span class="dim">said</span> ' + D.pct(b.said, 0) + ' <span class="dim">·</span> <b class="cyan">' + D.pct(b.hit, 0) + '</b> <span class="dim">did</span></span><span class="num dim cal__n">' + b.n.toLocaleString() + "</span></div>";
+      }).join("") + "</div></div>";
+  }
+
   /* graded list rows: [{res:'w'|'l'|'p', title, sub, right}] */
   function results(list) {
     if (!list.length) return '<div class="empty"><p>Nothing graded yet.</p></div>';
@@ -185,5 +203,5 @@
   }
 
   window.P = { board: board, refresh: refresh, sideTag: sideTag, edgeHtml: edgeHtml, priceHtml: priceHtml, bookTag: bookTag, topCard: topCard,
-    lockedCard: lockedCard, recordStrip: recordStrip, corrections: corrections, results: results, units: units };
+    lockedCard: lockedCard, recordStrip: recordStrip, corrections: corrections, tested: tested, results: results, units: units };
 })();

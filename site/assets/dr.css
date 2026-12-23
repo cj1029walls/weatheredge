@@ -388,6 +388,13 @@ body.no-scroll{overflow:hidden}
 .rec-big{font:700 clamp(30px,4vw,44px)/1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .meter{height:8px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden}
 .meter i{display:block;height:100%;border-radius:8px;background:var(--cyan)}
+/* said against did, one band per row */
+.cal__r{display:grid;grid-template-columns:72px 1fr 150px 56px;gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--line2);font-size:13.5px}
+.cal__r:first-child{border-top:0}
+.cal .meter{position:relative;height:14px;border-radius:5px}
+.cal .meter i{position:absolute;left:0;bottom:0;height:6px;border-radius:5px}
+.cal .meter i.said{top:0;bottom:auto;background:var(--dim)}
+@media (max-width:560px){.cal__r{grid-template-columns:62px 1fr 128px;gap:10px}.cal__n{display:none}}
 .res{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 7px;border-radius:6px;font:700 11px/1 var(--font);letter-spacing:.06em}
 .res--w{background:var(--good-bg);color:var(--good2)} .res--l{background:var(--bad-bg);color:var(--bad2)} .res--p{background:rgba(255,255,255,.07);color:var(--muted)}
 

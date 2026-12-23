@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 25
     env:
       CFBD_API_KEY: ${{ secrets.CFBD_API_KEY }}
+      OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
