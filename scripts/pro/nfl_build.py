@@ -29,7 +29,7 @@ No third-party dependencies.
 """
 import functools, json, os, re, sys, unicodedata
 from archive import save_merged
-from nfl_grade import bet
+from nfl_grade import bet, letters
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -294,17 +294,15 @@ def attach_prices(leans, props):
         m = MKT.get(ln.get("prop"))
         if not m or not ln.get("who"):
             continue
-        nm = norm_name(ln["who"].split("(")[0])
-        rows = props.get((ln["game"], m, nm))
+        name = ln["who"].split("(")[0]
+        # his own line or none: a surname is not enough (Elijah Moore once went up
+        # at DJ Moore's number), and two who share an initial need the full name
+        rows = [r for r in props.get((ln["game"], m, norm_name(name))) or []
+                if letters(r.get("who"))[:1] == letters(name)[:1]]
+        if len({letters(r.get("who")) for r in rows}) > 1:
+            rows = [r for r in rows if letters(r.get("who")) == letters(name)]
         if not rows:
             continue
-        if len({r.get("who") for r in rows}) > 1:
-            # two players share this surname in this game (A.J. Brown / Amon-Ra
-            # St. Brown): his full name settles it, never a blend of their lines
-            full = re.sub(r"[^a-z]", "", ln["who"].split("(")[0].lower())
-            rows = [r for r in rows if re.sub(r"[^a-z]", "", (r.get("who") or "").lower()) == full]
-            if not rows:
-                continue
         side = "Under" if ln["side"] == "UNDER" else "Over"
         pick = [r for r in rows if r["side"] == side] or rows
         # the line most books hang, priced from those books only, in

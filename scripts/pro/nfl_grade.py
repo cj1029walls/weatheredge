@@ -77,6 +77,12 @@ def norm_name(s):
     return parts[-1].lower() if parts else ""
 
 
+def letters(s):
+    """"D.J. Moore" -> "djmoore": a full name as one comparable word."""
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z]", "", s.lower())
+
+
 def row_team(r):
     for col in ("recent_team", "team", "team_abbr", "posteam"):
         v = (r.get(col) or "").strip().upper()
@@ -90,19 +96,20 @@ def pkey(team, last):
 
 
 def week_stats(season, week):
-    """((team|last name) -> {passYds, rushYds, rec, kickPts}) for one week.
+    """((team|last name) -> {full name: {passYds, rushYds, rec, kickPts}}) for one week.
 
-    Keyed by TEAM AND surname, never surname alone: a league has several
-    Smiths, and pooling them grades a receiver's 3 catches against every
-    Smith's combined total. `_last` carries a surname->keys index so a lean
-    whose team abbreviation doesn't match the feed can still resolve, but
-    only when the surname is unique that week."""
+    Keyed by TEAM AND surname, never surname alone, and teammates who share a
+    surname each keep their own line: Buffalo's Allens and Atlanta's Robinsons
+    have both run the ball in the same game. `_last` carries a surname->keys
+    index so a lean whose team abbreviation doesn't match the feed can still
+    resolve, but only when one man fits that week."""
     out, by_last = {}, {}
 
-    def bucket(team, last):
+    def bucket(team, name):
+        last = norm_name(name)
         k = pkey(team, last)
         by_last.setdefault(last, set()).add(k)
-        return out.setdefault(k, {})
+        return out.setdefault(k, {}).setdefault(letters(name), {})
 
     rows, errs = None, []
     for url in STATS_URLS:
@@ -126,8 +133,8 @@ def week_stats(season, week):
     for r in rows:
         if str(r.get("week")) != str(week):
             continue
-        nm = norm_name(r.get("player_display_name") or r.get("player_name"))
-        if not nm:
+        nm = r.get("player_display_name") or r.get("player_name")
+        if not norm_name(nm):
             continue
         e = bucket(row_team(r), nm)
         for k, col in (("passYds", "passing_yards"), ("rushYds", "rushing_yards"),
@@ -144,8 +151,8 @@ def week_stats(season, week):
         for r in read_csv_gz(fetch(KICK_URL.format(season=season))):
             if str(r.get("week")) != str(week):
                 continue
-            nm = norm_name(r.get("player_display_name") or r.get("player_name"))
-            if not nm:
+            nm = r.get("player_display_name") or r.get("player_name")
+            if not norm_name(nm):
                 continue
             try:
                 fgm = float(r.get("fg_made") or 0)
@@ -163,21 +170,30 @@ def week_stats(season, week):
 def player_stat(stats, who, stat_key):
     """Actual stat for the player a lean names, or None if we can't be certain.
 
-    `who` is archived as "Name (TEAM)". We resolve on (team, surname); if that
-    misses we accept a surname match only when it is unique in the week."""
+    `who` is archived as "Name (TEAM)". We resolve on team, surname and first
+    name (or initial: older calls say "J.Love"). A named player with no line that
+    week did not play, and his call has no result: it is never graded on a
+    teammate's. (Week 3 of 2026 predates this. "E.Moore (BUF)" was graded on DJ
+    Moore's catches; the line it was posted at was DJ's too, so the loss stands.)"""
     if not stats or not who:
         return None
     m = re.search(r"\(([A-Za-z]{2,4})\)\s*$", who.strip())
     team = m.group(1).upper() if m else ""
-    last = norm_name(who.split("(")[0])
+    name = who.split("(")[0]
+    last, full = norm_name(name), letters(name)
     if not last:
         return None
-    hit = stats.get(pkey(team, last))
-    if hit is None:
-        cands = (stats.get("_last") or {}).get(last) or []
-        if len(cands) != 1:
-            return None                     # ambiguous surname — leave ungraded
-        hit = stats.get(cands[0])
+
+    def him(key):
+        same = stats.get(key) or {}
+        fits = [same[full]] if full in same else [v for n, v in same.items() if n[0] == full[0]]
+        return fits[0] if len(fits) == 1 else None
+
+    if any(k.startswith(team + "|") for k in stats):
+        hit = him(pkey(team, last))
+    else:                                   # the feed spells this team differently
+        fits = [h for k in (stats.get("_last") or {}).get(last) or [] if (h := him(k)) is not None]
+        hit = fits[0] if len(fits) == 1 else None
     return (hit or {}).get(stat_key)
 
 
