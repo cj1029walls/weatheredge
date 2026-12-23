@@ -315,6 +315,7 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 
 /* weather watch list */
 .watch{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+@media (max-width:1140px){.watch:has(> :nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}   /* four cards: two rows of two, not three and one */
 .watch a{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-radius:14px;background:var(--panel);border:1px solid var(--line);color:inherit;
   transition:border-color .15s,transform .15s var(--ease)}
 .watch a:hover{border-color:var(--line3);transform:translateY(-1px);color:inherit}
@@ -495,3 +496,15 @@ main > .band:last-child{margin-bottom:-72px}
 main.wrap > .band{border:1px solid var(--line2);border-radius:var(--r-lg);padding:32px 28px}
 main.wrap > .band:last-child{margin-bottom:0}
 @media (max-width:640px){main.wrap > .band{padding:24px 18px}}
+
+/* Sign-up, log-in and account windows. Memberstack draws them; these are its own theme
+   variables (it sets the dashboard's on the overlay itself, so ours go one level in), plus
+   our mark where it shows its placeholder. */
+#msOverlay .ms-modal{--ms-color-bg:#323A4A;--ms-color-surface:#2A303D;--ms-color-text:#EFF1F7;--ms-color-title:#EFF1F7;--ms-color-subtitle:#C7CEDC;--ms-color-muted:#A9B2C5;--ms-color-border:#57627A;--ms-color-link:#67e8f9;
+  --ms-color-primary:#22d3ee;--ms-color-primary-hover:#67e8f9;--ms-color-primary-disabled:#3f7d89;--ms-color-primary-text:#06232a;--ms-radius-modal:18px;--ms-radius-button:12px;--ms-radius-input:10px;--ms-radius-card:14px;--ms-shadow-modal:var(--lift-hi);color-scheme:dark}
+#msOverlay#msOverlay{font-family:var(--font);background-color:rgba(16,18,25,.72)}
+#msOverlay #SignupModal{--ms-color-primary:#F08A3C;--ms-color-primary-hover:#FFA868;--ms-color-primary-disabled:#93643f;--ms-color-primary-text:#1B1206}
+#msOverlay .ms-modal__title{font-family:var(--display);letter-spacing:-.02em}
+#msOverlay .ms-form__input::placeholder{color:var(--dim)}
+#msOverlay .ms-modal__figure:not(.ms-modal__figure--profile):not(:has(img)) > svg{display:none}
+#msOverlay .ms-modal__figure:not(.ms-modal__figure--profile):not(:has(img))::before{content:"";width:46px;height:46px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none'%3E%3Ccircle cx='22' cy='22' r='20' stroke='%2322d3ee' stroke-width='1.8'/%3E%3Ccircle cx='22' cy='22' r='13.5' stroke='%2367e8f9' opacity='.7'/%3E%3Ccircle cx='22' cy='22' r='7' stroke='%2367e8f9' opacity='.5'/%3E%3Cpath d='M22 22V2.6' stroke='%23EFF1F7' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='29.5' cy='13.5' r='2.4' fill='%23F08A3C'/%3E%3Ccircle cx='22' cy='22' r='1.7' fill='%23EFF1F7'/%3E%3C/svg%3E") center/contain no-repeat}
