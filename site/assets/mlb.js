@@ -122,7 +122,8 @@
       statTile((isNum(g.wind) ? g.wind : "—") + "<small>mph</small>", "Wind", g.dome ? "Roof closed" : esc(F.cap(FM.wind(g.windLabel))) + (g.dir ? " (from " + esc(g.dir) + ")" : "") + (gusty(g) ? ", gusts " + g.gust : "")) +
       statTile((isNum(g.rain) ? g.rain : "—") + "<small>%</small>", "Rain chance", g.delay && FM.delay[g.delay.level] ? FM.delay[g.delay.level][0] + (isNum(g.delay.pct) ? " — peaks " + g.delay.pct + "% in the game window" : "") : "No delay concern") +
       statTile((isNum(g.dew) ? g.dew : "—") + "°", "Dew point", isNum(g.rh) ? g.rh + "% humidity" : "") +
-      statTile((isNum(g.pres) ? g.pres : "—") + "<small>hPa</small>", "Pressure", isNum(g.cloud) ? g.cloud + "% cloud cover" : "") +
+      (isNum(g.pres) ? statTile(g.pres + "<small>hPa</small>", "Pressure", isNum(g.cloud) ? g.cloud + "% cloud cover" : "") :
+        isNum(g.cloud) ? statTile(g.cloud + "<small>%</small>", "Cloud cover", "") : "") +     // the National Weather Service forecasts no pressure
       "</div></div>");
 
     /* wind + 3D */

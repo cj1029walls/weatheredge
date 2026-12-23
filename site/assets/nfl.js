@@ -79,7 +79,7 @@
       statTile((isNum(g.wind) ? g.wind : "—") + "<small>mph</small>", "Wind", esc(F.cap(FN.axis(g))) + (isNum(g.gust) && g.gust > g.wind ? ", gusts to " + g.gust : "")) +
       statTile((isNum(g.rain) ? g.rain : "—") + "<small>%</small>", F.wetWord(g) + " chance", FN.delayOf(g) ? FN.delayOf(g)[0] + (isNum(g.delay.pct) ? " — up to " + g.delay.pct + "%" : "") : g.dome ? "" : "Dry") +
       statTile((isNum(g.dew) ? g.dew : "—") + "°", "Dew point", isNum(g.rh) ? g.rh + "% humidity" : "") +
-      statTile((isNum(g.pres) ? g.pres : "—") + "<small>hPa</small>", "Pressure", "") + "</div></div>");
+      (isNum(g.pres) ? statTile(g.pres + "<small>hPa</small>", "Pressure", "") : "") + "</div></div>");     // the National Weather Service forecasts none
 
     if (!g.dome) {
       var end = F.windEnd(g), from = F.windFrom(g);

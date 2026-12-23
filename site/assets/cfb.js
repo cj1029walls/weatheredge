@@ -63,7 +63,7 @@
       statTile((isNum(g.wind) ? g.wind : "—") + "<small>mph</small>", "Wind", (g.windDir != null ? windTxt(g) : "") + (isNum(g.gust) && g.gust > g.wind ? ", gusts to " + g.gust : "")) +
       statTile((isNum(g.rain) ? g.rain : "—") + "<small>%</small>", F.wetWord(g) + " chance", g.delay && g.delay.level && g.delay.level !== "clear" ? "Up to " + g.delay.pct + "% in the game window" : "") +
       statTile((isNum(g.dew) ? g.dew : "—") + "°", "Dew point", isNum(g.rh) ? g.rh + "% humidity" : "") +
-      statTile((isNum(g.pres) ? g.pres : "—") + "<small>hPa</small>", "Pressure", "") + "</div></div>");
+      (isNum(g.pres) ? statTile(g.pres + "<small>hPa</small>", "Pressure", "") : "") + "</div></div>");     // the National Weather Service forecasts none
     if (!g.dome) {
       var stad = venue(g), calm = !isNum(g.wind) || g.wind < 3, end = F.windEnd(g);
       var how = calm ? "Barely a breeze." : g.wind + " mph" + (g.windDir != null ? " from the " + D.compassWord(g.windDir) : "") + (isNum(g.gust) && g.gust > g.wind ? ", gusting to " + g.gust : "");
