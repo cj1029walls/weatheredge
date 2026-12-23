@@ -161,9 +161,9 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("feature-sec").hidden = !feat.length;
     document.getElementById("feature").innerHTML = feat.map(function (g) { return C.card(g, { d: d }); }).join("");
     var pn = document.getElementById("props-note");
-    if (pro && pro.over) document.getElementById("props-band").hidden = true;      // regular season only: nothing to open in bowl season
-    if (pro && (pro.paused || pro.stale)) pn.innerHTML = '<div class="note note--warn">' + D.IC.warn + "<div><b>The trench board is paused this week.</b> " + esc((pro.status && pro.status.reason) || "Our college data source isn't answering.") + " The record and the wind study are still up.</div></div>";
-    else if (pro && pro.leans && pro.leans.length) pn.innerHTML = '<div class="note note--cyan">' + D.IC.info + "<div><b>" + D.plural(pro.leans.length, "rushing lean") + "</b> on the board this week. The top one is free.</div></div>";
+    if (pro && pro.over) document.getElementById("props-band").hidden = true;      // nothing on the board to open
+    if (pro && pro.paused) pn.innerHTML = '<div class="note note--warn">' + D.IC.warn + "<div><b>The trench board is paused.</b> Our college data source isn't answering right now. The record and the wind study are still up.</div></div>";
+    else if (pro && pro.leans && pro.leans.length) pn.innerHTML = '<div class="note note--cyan">' + D.IC.info + "<div><b>" + D.plural(pro.leans.length, "rushing call") + "</b> on the board" + (pro.stage ? " for the bowls ahead" : " this week") + ". The top one is free.</div></div>";
     renderAll(); route();
   });
 });

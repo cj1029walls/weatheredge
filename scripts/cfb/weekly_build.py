@@ -216,6 +216,8 @@ def venue_meta(vid):
     global _VENUES
     if _VENUES is None:
         _VENUES = {v["id"]: v for v in cfbd.get("/venues")}
+        for vid_, place in venues.PLACE.items():
+            _VENUES[vid_] = dict(_VENUES.get(vid_) or {}, id=vid_, **place)
     return _VENUES.get(vid)
 
 
@@ -397,17 +399,17 @@ def main():
             pts.append((meta["latitude"], meta["longitude"]))
     prefetch_forecasts(pts)
 
-    games, skipped = [], 0
+    games, skipped = [], []
     for g in upcoming:
         home, away = gv(g, "homeTeam", "home_team"), gv(g, "awayTeam", "away_team")
         vid = gv(g, "venueId", "venue_id")
         if not home or not away or not vid:
-            skipped += 1
+            skipped.append(f"{away} at {home} (no venue yet)")
             continue
         hist = hist_all.get(str(vid))
         meta = venue_meta(vid)
         if not meta or gv(meta, "latitude") is None:
-            skipped += 1
+            skipped.append(f"{away} at {home}, {gv(g, 'venue')} (venue {vid} has no location: add it to PLACE in scripts/cfb/venues.py)")
             continue
         lat, lon = meta["latitude"], meta["longitude"]
         tz = gv(meta, "timezone") or "America/New_York"
@@ -428,7 +430,7 @@ def main():
         want = utc.strftime("%Y-%m-%dT%H")
         idx = next((i for i, t in enumerate(h["time"]) if t.startswith(want)), None)
         if idx is None:
-            skipped += 1
+            skipped.append(f"{away} at {home} (no forecast for its kickoff)")
             continue
         temp = round(h["temperature_2m"][idx]); dew = round(h["dew_point_2m"][idx])
         wind = round(h["wind_speed_10m"][idx])
@@ -530,7 +532,7 @@ def main():
         games.append(base)
 
     if skipped:
-        print(f"skipped {skipped} games (no venue/coords/forecast slot)")
+        print(f"::warning title=CFB games missing from the page::{'; '.join(skipped)}")
 
     parts = []
     live = [g for g in games if not g["dome"]]

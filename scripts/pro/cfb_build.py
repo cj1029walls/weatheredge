@@ -11,6 +11,10 @@ heaviest fifth of weight edges did 53%. Flags: RUSH EDGE / RUSH FADE, and
 STACKED when a big edge meets a windy (run-script) forecast. No ATS or totals
 claims — the first backtest said no, so we don't.
 
+Bowls and the playoff go up as one long "week" (99), rated on the whole regular
+season: on the bowls of 2021-2025 the same edge went 64-18 against the season's
+median yards per carry.
+
 Data: CollegeFootballData.com (CFBD_API_KEY — already a repo secret), read
 through scripts/cfb/cfbd_cache.py. Almost everything the board needs is
 season-static (FBS list, rosters, last season's stats, the season schedule), so
@@ -53,6 +57,7 @@ OL_POS = {"OL", "OT", "OG", "C", "G", "T"}
 DL_POS = {"DL", "DT", "DE", "NT", "EDGE"}
 RB_POS = {"RB", "FB", "HB", "TB"}       # a rush-prop lean must name an actual back
 WINDY = 15
+BOWLS = 99          # the week number the bowls and the playoff share
 BRAND = {}
 
 
@@ -205,8 +210,8 @@ def attach_rush_props(leans):
         away, home = [x.strip() for x in game.split("@")]
         for ev in events:
             ea, eh = ev.get("away_team") or "", ev.get("home_team") or ""
-            if eh.startswith(home) and ea.startswith(away):
-                return ev
+            if (eh.startswith(home) and ea.startswith(away)) or (eh.startswith(away) and ea.startswith(home)):
+                return ev                               # books list a neutral-site game either way round
         return None
     used, priced = 0, 0
     for l in named:
@@ -256,7 +261,7 @@ def bt_summary(bt):
     """The backtest receipts the page shows, on a live board or an off-season one."""
     return dict(model="line", seasons=bt["seasons"], n=bt["n"], ladder=bt["ladder"],
                 targets=bt["targets"], fades=bt["fades"], ownNorm=bt["ownNorm"],
-                weightEdge=bt["weightEdge"])
+                weightEdge=bt["weightEdge"], bowls=bt.get("bowls"))
 
 
 def season_rows(season, hist, games, before_week=99, fetch=True):
@@ -311,13 +316,10 @@ def main():
     identity = rush_identity(season - 1)
     rbs = top_rushers(season - 1, roster_names, roster_backs)
 
+    def fbs(gs):
+        return [g for g in gs if (gv(g, "homeClassification", "home_division") or "").lower() == "fbs"
+                and (gv(g, "awayClassification", "away_division") or "").lower() == "fbs"]
     games = cfbd.get("/games", year=season, seasonType="regular")
-    fbs_games = []
-    for g in games:
-        hc = (gv(g, "homeClassification", "home_division") or "").lower()
-        ac = (gv(g, "awayClassification", "away_division") or "").lower()
-        if hc == "fbs" and ac == "fbs":
-            fbs_games.append(g)
 
     # the edge's scaling and cut-offs come from the backtested seasons
     model = json.load(open(LINE_MODEL))
@@ -340,27 +342,34 @@ def main():
             return datetime.fromisoformat(s.replace("Z", "+00:00"))
         except ValueError:
             return None
-    future = [g for g in fbs_games
-              if gv(g, "homePoints", "home_points") is None
-              and (d := gdate(g)) and d > now.astimezone(timezone.utc) - timedelta(hours=6)]
-    near = [g for g in future
-            if gdate(g) <= now.astimezone(timezone.utc) + timedelta(days=9)]
-    pool = near or future
+    def ahead(gs):
+        """(still to play, of those the ones in the next nine days)"""
+        utc = now.astimezone(timezone.utc)
+        out = [g for g in fbs(gs) if gv(g, "homePoints", "home_points") is None and (d := gdate(g)) and d > utc - timedelta(hours=6)]
+        return out, [g for g in out if gdate(g) <= utc + timedelta(days=9)]
+    future, near = ahead(games)
+    pool, stype, bowl = near or future, "regular", False
+    if not pool and now.month in (12, 1):
+        future, near = ahead(cfbd.get("/games", year=season, seasonType="postseason"))
+        future = pool = near or future
+        stype, bowl = "postseason", bool(pool)
     if not pool:
         json.dump(dict(updated=now.strftime("%Y-%m-%d %H:%M ET"), season=season,
                        week=None, games=[], leans=[], over=True, model="line",
                        backtest=bt_summary(bt),
-                       note=("Regular season complete. The trench board covers regular-season "
-                             "weeks only. Bowl and playoff weather is on the free college page; the "
-                             "board returns for Week 1." if now.month in (12, 1) else
-                             "No upcoming FBS games on the schedule.")),
+                       note="No college games on the schedule."),
                   open(OUT, "w"))
         print("no upcoming games — wrote empty board")
         return
-    week = min(gv(g, "week") for g in pool)
-    wk_games = sorted([g for g in future if gv(g, "week") == week],
+    week = BOWLS if bowl else min(gv(g, "week") for g in pool)
+    wk_games = sorted([g for g in future if bowl or gv(g, "week") == week],
                       key=lambda g: gv(g, "startDate", "start_date") or "")
-    print(f"target: {season} week {week} — {len(wk_games)} FBS games")
+    print(f"target: {season} {'bowls' if bowl else f'week {week}'} — {len(wk_games)} FBS games")
+    if bowl:                    # what the edge did in past bowls, against the season's median
+        bb, bench = bt["bowls"], "season's"
+        t_rate, f_rate, years = round(bb["targets"]["rate"] * 100), round(bb["fades"]["rate"] * 100), f"the {bb['since']}–{bb['through']} bowls"
+    else:
+        bench, years = "week's", f"our {years} backtest"
 
     # run-game form going into this week: this season's games before it,
     # pulled toward last season early on (scripts/cfb/linemodel.py)
@@ -379,8 +388,8 @@ def main():
     # response the free slate build already cached this run (no extra call)
     lines = {}
     try:
-        for L in cfbd.get("/lines", year=season, seasonType="regular"):
-            if gv(L, "week") not in (None, week):
+        for L in cfbd.get("/lines", year=season, seasonType=stype):
+            if not bowl and gv(L, "week") not in (None, week):
                 continue
             gid = gv(L, "id", "gameId")
             sp = [gv(x, "spread") for x in (L.get("lines") or []) if gv(x, "spread") is not None]
@@ -422,7 +431,7 @@ def main():
                         oppLy=round(p["d_ly"], 1))
         ae, he = edge(a, h, False), edge(h, a, True)
         entry = dict(
-            id=gid, away=a, home=h, week=week,
+            id=gid, away=a, home=h, week=week, neutral=neutral,
             day=(et_dt.strftime("%a %b %-d") if et_dt else "TBD"),
             time=(et_dt.strftime("%-I:%M %p ET") if et_dt else "TBD"),
             # ISO kickoff so the desk can tell a finished board from this week's
@@ -452,23 +461,23 @@ def main():
                         f"({e['oppSr']}%, {e['oppLy']})"
                         + (", early season, blended with last year's form" if e["games"] < 3 else ""))
             if e["cdiff"] >= t_cut:
-                why = (f"+{e['cdiff']} trench edge. {form_txt}. Edges this big beat the week's "
-                       f"median yards per carry {t_rate}% of the time in our {years} backtest")
+                why = (f"+{e['cdiff']} trench edge. {form_txt}. Edges this big beat the {bench} "
+                       f"median yards per carry {t_rate}% of the time in {years}.")
                 if windy_kick:
                     leans.append(dict(k="STACKED RUSH", side="TARGET", who=e["team"],
                         rush=ident, rb=rb,
-                        game=f"{a} @ {h}", cd=e["cdiff"],
-                        why=why + f" · {w['wind']} mph forecast leans the script run-heavy"))
+                        game=f"{a} @ {h}", neutral=neutral, cd=e["cdiff"],
+                        why=why + f" {w['wind']} mph in the forecast leans the script toward the run."))
                 else:
                     leans.append(dict(k="RUSH EDGE", side="TARGET", who=e["team"],
                         rush=ident, rb=rb,
-                                      game=f"{a} @ {h}", cd=e["cdiff"], why=why))
+                                      game=f"{a} @ {h}", neutral=neutral, cd=e["cdiff"], why=why))
             elif e["cdiff"] <= f_cut:
                 leans.append(dict(k="RUSH FADE", side="FADE", who=e["team"],
                         rush=ident, rb=rb,
-                    game=f"{a} @ {h}", cd=e["cdiff"],
+                    game=f"{a} @ {h}", neutral=neutral, cd=e["cdiff"],
                     why=(f"{e['cdiff']} trench edge. {form_txt}. Edges this low finished under "
-                         f"the week's median yards per carry {f_rate}% of the time in our {years} backtest")))
+                         f"the {bench} median yards per carry {f_rate}% of the time in {years}.")))
     # keep the board scannable: biggest edges first, targets and fades each capped
     # so one side never crowds the other off the board
     order = {"STACKED RUSH": 0, "RUSH EDGE": 1}
@@ -493,47 +502,46 @@ def main():
                      f"Board rebuilt from that cached data {now.strftime('%a %-I:%M %p ET')}.")
     if form is None:
         notes.append("⚠ Run-game form could not be loaded, so this build has no trench edges.")
-    elif thru < week - 1:
+    elif not bowl and thru < week - 1:
         notes.append(f"Run-game form is through week {thru}.")
     if fc_missing:
         notes.append(f"Forecasts join as kickoffs enter the free radar's window "
                      f"({fc_missing} of {len(out_games)} games still outside it).")
-    out = dict(updated=now.strftime("%Y-%m-%d %H:%M ET"), season=season, week=week,
-               model="line", formThru=thru, cuts=dict(target=t_cut, fade=f_cut, quintiles=qs),
-               games=out_games, leans=leans, backtest=backtest,
-               note=" ".join(notes))
-    if st:
-        out.update(stale=True, status=st)
-    json.dump(out, open(OUT, "w"), separators=(",", ":"))
-    print(f"wrote {OUT}: {len(out_games)} games · {len(leans)} leans")
-
+    built = now.strftime("%Y-%m-%d %H:%M ET")
     # A lean is final once its game kicks off (or leaves the board after it is
-    # played): keep the version archived before kickoff. Rewriting the whole
-    # file meant Saturday's post-kickoff refresh replaced graded leans, and
-    # Thursday/Friday leans vanished once those games finished.
+    # played): keep the version archived before kickoff, and never add one after
+    # it. Rewriting the whole file meant Saturday's post-kickoff refresh replaced
+    # graded leans, and Thursday/Friday leans vanished once those games finished.
     os.makedirs(ARCH, exist_ok=True)
     arch_path = os.path.join(ARCH, f"{season}-w{week}.json")
     utc_now = now.astimezone(timezone.utc)
     open_games = {f"{g2['away']} @ {g2['home']}" for g2, g in zip(out_games, wk_games)
                   if (d := gdate(g)) and d > utc_now}
-    arch_leans, arch_games = leans, [dict(id=g2["id"], away=g2["away"], home=g2["home"],
-                                          awayEdge=g2["awayEdge"], homeEdge=g2["homeEdge"])
-                                     for g2 in out_games]
     try:
-        prev = json.load(open(arch_path)) if os.path.exists(arch_path) else None
+        prev = json.load(open(arch_path)) if os.path.exists(arch_path) else {}
     except Exception:
-        prev = None
-    if prev and prev.get("week") == week:
-        frozen = [l for l in prev.get("leans") or [] if l.get("game") not in open_games]
-        arch_leans = frozen + [l for l in leans if l.get("game") in open_games]
-        seen = {g2["id"] for g2 in arch_games}
-        arch_games += [g2 for g2 in prev.get("games") or [] if g2.get("id") not in seen]
-        print(f"archive: {len(frozen)} lean(s) frozen at kickoff, "
-              f"{len(arch_leans) - len(frozen)} still open")
-    json.dump(dict(built=out["updated"], season=season, week=week, model="line",
-                   leans=arch_leans, games=arch_games),
+        prev = {}
+    if prev.get("week") != week:
+        prev = {}
+    frozen = [l for l in prev.get("leans") or [] if l.get("game") not in open_games]
+    arch_leans = frozen + [l for l in leans if l["game"] in open_games]
+    arch_games = [dict(id=g2["id"], away=g2["away"], home=g2["home"], neutral=g2["neutral"], kick=g2["kick"],
+                       awayEdge=g2["awayEdge"], homeEdge=g2["homeEdge"]) for g2 in out_games]
+    seen = {g2["id"] for g2 in arch_games}
+    arch_games += [g2 for g2 in prev.get("games") or [] if g2.get("id") not in seen]
+    json.dump(dict(built=built, season=season, week=week, model="line", leans=arch_leans, games=arch_games),
               open(arch_path, "w"), separators=(",", ":"))
-    print("archived predictions")
+    print(f"archive: {len(frozen)} lean(s) frozen at kickoff, {len(arch_leans) - len(frozen)} still open")
+
+    # the board shows what is archived: open calls, and the ones being played now
+    shown = {f"{g2['away']} @ {g2['home']}" for g2 in out_games}
+    out = dict(updated=built, season=season, week=week, model="line", stage="Bowl season" if bowl else None,
+               formThru=thru, cuts=dict(target=t_cut, fade=f_cut, quintiles=qs), games=out_games,
+               leans=[l for l in arch_leans if l["game"] in shown], backtest=backtest, note=" ".join(notes))
+    if st:
+        out.update(stale=True, status=st)
+    json.dump(out, open(OUT, "w"), separators=(",", ":"))
+    print(f"wrote {OUT}: {len(out_games)} games · {len(out['leans'])} leans")
 
 
 def _board_over(board, grace_hours=5):
@@ -571,8 +579,8 @@ def pause_finished_board(why):
     wk = board.get("week")
     board.update(games=[], leans=[], stale=True, paused=True,
                  note=(f"Board paused: our college data source stopped answering after the "
-                       f"{last} build. Week {wk} is final and grades on the Record tab; the next "
-                       f"Trench Edge board posts as soon as the source is back."))
+                       f"{last} build. {'Those bowls are' if wk == BOWLS else f'Week {wk} is'} final; the next "
+                       f"trench board posts as soon as the source is back."))
     json.dump(board, open(OUT, "w"), separators=(",", ":"))
     print(f"::warning title=CFB PRO board paused::Week {wk} board is final and the source is down — leans cleared")
 

@@ -36,7 +36,7 @@
   <section class="ph">
     <div class="ph__eyebrow"><span>CFB props</span><span class="faint">·</span><span id="wk">This week</span></div>
     <h1 class="ph__title">College props: weather totals and the trench board</h1>
-    <p class="ph__lede">When the forecast takes a real bite out of scoring, we call the total under, bowls included. In the regular season the trench board adds the rushing mismatches: each offensive line against the front it faces.</p>
+    <p class="ph__lede">When the forecast takes a real bite out of scoring, we call the total under. The trench board adds the rushing mismatches: each offensive line against the front it faces. Bowls included.</p>
     <div class="ph__meta"><span class="fresh-slot" id="fresh"></span><span class="chips" id="meta-chips"></span></div>
   </section>
   <div id="stale" class="mt24" hidden></div>
@@ -63,7 +63,7 @@
   </section>
 
   <section class="sec">
-    <div class="sec__h"><div><h2 class="sec__title">The CFB record</h2><p class="sec__sub">Trench calls graded on the team's actual yards per carry against the week's median; totals against the number posted with the call.</p></div>
+    <div class="sec__h"><div><h2 class="sec__title">The CFB record</h2><p class="sec__sub">Trench calls graded on the team's actual yards per carry against the week's median (in bowls, the season's); totals against the number posted with the call.</p></div>
       <a class="sec__more" href="../../record/#cfb">Full record →</a></div>
     <div id="rec"></div><div id="rec-recent" class="mt16"></div>
   </section>
@@ -78,8 +78,8 @@ document.addEventListener("DOMContentLoaded", function () {
   var S = { pro: null, wx: null, rec: null, tot: null, member: false };
 
   var COLS = [
-    { k: "who", label: "Team · rushing", html: function (p, i, free) { return '<div class="who">' + esc(p.player) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.game) + " · " + esc(F.cap(String(p.k).toLowerCase())) + "</small></div>"; } },
-    { k: "side", label: "Lean", html: function (p) { return P.sideTag(p.side); } },
+    { k: "who", label: "Team · rushing", html: function (p, i, free) { return '<div class="who">' + esc(p.player) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.game) + (p.when ? " · " + esc(p.when) : "") + " " + D.phaseChip(p.phase) + "</small></div>"; } },
+    { k: "side", label: "Call", html: function (p) { return P.sideTag(p.side); } },
     { k: "cd", label: "Trench edge", num: true, sort: function (p) { return Math.abs(p.cd || 0); }, html: function (p) { return isNum(p.cd) ? '<b class="' + (p.cd > 0 ? "good" : "cool") + '">' + D.signed(p.cd, 1) + "</b>" : "—"; } }
   ];
 
@@ -113,14 +113,14 @@ document.addEventListener("DOMContentLoaded", function () {
     var picks = FC.picks(S.pro), m = S.member;
     document.getElementById("ct-leans").textContent = picks.length;
     P.board(document.getElementById("b-leans"), { cols: COLS, rows: picks, key: function (p) { return p.player + p.game; }, member: m, free: 1, sort: { k: "cd", dir: "desc" },
-      lock: { what: "rushing lean" }, emptyTitle: S.pro && S.pro.over ? "That's a wrap on the regular season" : S.pro && S.pro.paused ? "The trench board is paused this week" : "No rushing leans this week",
-      empty: S.pro && S.pro.over ? "The trench board covers the regular season. It's back in Week 1, and every call from this season is in the record below." : S.pro && S.pro.paused ? esc((S.pro.status && S.pro.status.reason) || "") + " It resumes as soon as the data source answers." : "Leans post once the week's matchups are graded." });
+      last: function (p) { return p.phase !== "pre"; }, lock: { what: "rushing call" }, emptyTitle: S.pro && S.pro.over ? (D.sport("cfb").season.on ? "Between boards" : "That's a wrap on the season") : S.pro && S.pro.paused ? "The trench board is paused this week" : "No rushing calls right now",
+      empty: S.pro && S.pro.over ? (D.sport("cfb").season.on ? "The next bowl board posts when its matchups are set." : "The trench board is back in Week 1, and every call from this season is in the record below.") : S.pro && S.pro.stage ? "None of the bowls ahead has an edge big enough to call." : S.pro && S.pro.paused ? "Our college data source isn't answering right now. The board is back as soon as it does." : "Calls post once the week's matchups are rated." });
   }
   function rushCard(p, o) {
-    return P.topCard({ sportLabel: "CFB · team rushing · " + p.game, player: p.player, side: p.side, sub: F.cap(String(p.k).toLowerCase()), nums: [{ v: isNum(p.cd) ? D.signed(p.cd, 1) : "—", l: "Trench edge", cls: "cyan" }] }, o || {});
+    return P.topCard({ sportLabel: "CFB · team rushing · " + p.game, player: p.player, side: p.side, sub: F.cap(String(p.k).toLowerCase()) + (p.when ? " · " + p.when : ""), nums: [{ v: isNum(p.cd) ? D.signed(p.cd, 1) : "—", l: "Trench edge", cls: "cyan" }], why: o ? "" : esc(p.why) }, o || {});
   }
   function renderTop() {
-    var tc = FC.totals(S.pro, true), lc = FC.picks(S.pro);
+    var tc = FC.totals(S.pro, true), lc = FC.picks(S.pro).filter(function (p) { return p.phase === "pre"; });
     var all = tc.map(function (c) { return [function (x, o) { return P.cfbTotalCard(x, { why: true, pro: !!(o && o.pro) }); }, c]; }).concat(lc.map(function (p) { return [rushCard, p]; }));
     document.getElementById("top-sec").hidden = !all.length;
     if (!all.length) return;
@@ -161,6 +161,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return '<div class="imp" style="grid-template-columns:150px 1fr 70px"><span class="k">' + esc(q.label) + '</span><span class="bar" style="background:rgba(255,255,255,.05)"><i style="left:0;width:' + (q.ypc / max * 100).toFixed(1) + '%;background:var(--cyan)"></i></span><span class="v">' + q.ypc.toFixed(2) + "</span></div>";
       }).join("") + '<p class="small dim mt16">Every game was rated only from games played before it. ' +
       (bt.targets ? "Edges in the top tenth beat the week's median yards per carry <b>" + pc(bt.targets) + "</b> of the time (" + bt.targets.w + " of " + bt.targets.n + "); edges in the bottom tenth finished under it <b>" + pc(bt.fades) + "</b> of the time (" + bt.fades.w + " of " + bt.fades.n + "). " : "") +
+      (bt.bowls ? "It holds in bowls too, opt-outs and all: in the " + bt.bowls.since + "–" + bt.bowls.through + " bowls, targets beat the season's median <b>" + bt.bowls.targets.w + " of " + bt.bowls.targets.n + "</b> times and fades fell short of it <b>" + bt.bowls.fades.w + " of " + bt.bowls.fades.n + "</b>. " : "") +
       (bt.ownNorm ? "The matchup alone moves a team off its own form: against the softest tenth of run defenses, offenses beat their own season average " + pc(bt.ownNorm.soft) + " of the time; against the toughest tenth, " + pc(bt.ownNorm.tough) + ". " : "") +
       (bt.weightEdge ? "The roster-weight edge this board used through Week 10 of 2026 managed " + pc(bt.weightEdge.top) + " for its heaviest fifth on the same games, which is why it was rebuilt." : "") + "</p></div>";
   }
@@ -181,7 +182,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     (S.rec.recent || []).slice(0, 2).forEach(function (w) { (w.leans || []).forEach(function (l) {
       list.push({ res: l.hit ? "w" : "l", title: esc(l.who) + " · " + esc(String(l.side).toLowerCase()) + ' <span class="dim">' + D.signed(l.cd, 1) + "</span>",
-        sub: esc(F.weekKey(w.week)) + " · " + esc(l.game) + (l.act ? " · " + l.act.att + " carries, " + l.act.yds + " yds (" + l.act.ypc + " ypc vs " + w.medYpc + " median)" : "") });
+        sub: esc(F.weekKey(w.week)) + " · " + esc(l.neutral ? l.game.replace(" @ ", " vs ") : l.game) + (l.act ? " · " + l.act.att + " carries, " + l.act.yds + " yds (" + l.act.ypc + " ypc vs " + w.medYpc + " median)" : "") });
     }); });
     document.getElementById("rec-recent").innerHTML = list.length ? '<div class="label" style="margin:22px 0 12px">Recent weeks</div>' + P.results(list.slice(0, 14)) : "";
   }
@@ -189,14 +190,15 @@ document.addEventListener("DOMContentLoaded", function () {
   Promise.all([D.get(FC.proUrl), D.get(FC.wxUrl), D.get(FC.recUrl)]).then(function (r) {
     S.pro = r[0]; S.wx = r[1]; S.rec = r[2]; S.tot = S.pro && S.pro.totals;
     var pro = S.pro || {};
-    document.getElementById("wk").textContent = pro.over ? (S.wx && S.wx.label || "Off-season") : pro.week ? "Week " + pro.week : "This week";
+    document.getElementById("wk").textContent = pro.stage || (pro.over ? (S.wx && S.wx.label || "Off-season") : pro.week ? "Week " + pro.week : "This week");
     var f = D.fresh(document.getElementById("fresh"), { built: pro.updated, stale: pro.stale, status: pro.status, maxAgeH: 40 });
     if (pro.paused || (f && f.level === "warn")) {
       var st = document.getElementById("stale"); st.hidden = false;
-      D.banner(st, "The trench board is paused.", ((pro.status && pro.status.reason) || "Our college data source isn't answering") + ". Last good board: " + ((pro.status && pro.status.lastGood) || pro.updated || "—") + ". The wind study and the record below are unaffected.");
+      if (!pro.paused && pro.stale) D.banner(st, "Built from saved data.", String(pro.note || "").replace(/^⚠\s*/, ""));
+      else D.banner(st, "The trench board is paused.", "Our college data source isn't answering right now. Last good board: " + ((pro.status && pro.status.lastGood) || pro.updated || "—") + ". The wind study and the record below are unaffected.");
     }
-    document.getElementById("meta-chips").innerHTML = pro.over ? '<span class="chip">' + D.plural(totals().length, "weather total") + "</span>" : '<span class="chip">' + D.plural((pro.leans || []).length, "lean") + "</span>";
-    if (!totals().length && !pro.over && (pro.leans || []).length) document.querySelector('[data-tab="leans"]').setAttribute("aria-selected", "true");      // open on a tab with something in it
+    document.getElementById("meta-chips").innerHTML = '<span class="chip">' + D.plural(totals().length, "weather total") + '</span><span class="chip">' + D.plural(FC.picks(pro).length, "rushing call") + "</span>";
+    if (!totals().length && FC.picks(pro).length) document.querySelector('[data-tab="leans"]').setAttribute("aria-selected", "true");      // open on a tab with something in it
     renderRecord(); renderBt();
     D.tabs(document.getElementById("tabs"), null, "cfb-props-tab2");
     D.gate.on(function (st) { S.member = st === "member"; renderTop(); renderTotals(); renderLeans(); renderWind(); });

@@ -9,6 +9,8 @@ BEARING  compass direction of each field's long axis, 0-179 degrees. Measured
          4102, Fenway Park 4245), whose football layout isn't mapped, and
          Protective Stadium (7221) and Yulman Stadium (4729), not mapped yet.
 NAME     stadiums renamed since CFBD's list was last updated.
+PLACE    venues CFBD lists without a location, or not at all. A game at one used
+         to be dropped from the page without a word (four bowls in December 2026).
 """
 
 BEARING = {
@@ -36,6 +38,15 @@ NAME = {
     3619: "Casino Del Sol Stadium",      # Arizona Stadium until Nov 2025
     3652: "Acrisure Bounce House",       # FBC Mortgage Stadium until 2025
     3784: "Galaxy Stadium",              # Jones AT&T Stadium until 2026
+}
+
+PLACE = {
+    4882: dict(name="Hiram Bithorn Stadium", city="San Juan", state="PR", latitude=18.4158, longitude=-66.0737,
+               timezone="America/Puerto_Rico", dome=False),
+    5455: dict(name="Ford Center at The Star", city="Frisco", state="TX", latitude=33.1106, longitude=-96.8284,
+               timezone="America/Chicago", dome=True),
+    11946: dict(name="Juan Ramón Loubriel Stadium", city="Bayamón", state="PR", latitude=18.3934, longitude=-66.1509,
+                timezone="America/Puerto_Rico", dome=False),
 }
 
 P4 = {"SEC", "Big Ten", "Big 12", "ACC"}

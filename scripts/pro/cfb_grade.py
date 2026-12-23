@@ -12,6 +12,8 @@ The weekly-median benchmark is self-normalizing: a league-wide sloppy week
 can't fake wins or losses. A week with fewer than ten games (Army-Navy week)
 has no meaningful median of its own, so it is graded against the median of the
 season's weekly medians. Actual att/yds/ypc are stored with every lean.
+Bowls and the playoff are one long week (99) against that same season median,
+graded a few at a time as games finish.
 
 Outputs:
   data/pro/cfb_results.json     (committed — full graded history)
@@ -33,6 +35,7 @@ import cfbd_cache as cfbd       # noqa: E402
 ARCH = os.path.join(ROOT, "data", "pro", "cfb_predictions")
 RESULTS = os.path.join(ROOT, "data", "pro", "cfb_results.json")
 RECORD = os.path.join(ROOT, "site", "pro", "cfb_record.json")
+BOWLS = 99
 
 
 def gv(d, *names):
@@ -60,6 +63,16 @@ def week_final(season, week):
     return max(starts) <= datetime.now(timezone.utc) - timedelta(hours=5)
 
 
+def carries(t):
+    """{att, yds, ypc} from one team's box score, or None."""
+    stats = {gv(x, "category"): gv(x, "stat") for x in gv(t, "stats") or []}
+    try:
+        att, yds = float(stats.get("rushingAttempts")), float(stats.get("rushingYards"))
+    except (TypeError, ValueError):
+        return None
+    return dict(att=int(att), yds=int(yds), ypc=round(yds / att, 2)) if att >= 10 else None
+
+
 def week_rushing(season, week, final=None):
     """{team: {att, yds, ypc}} from the week's box scores; {} if not ready,
     None if CFBD could not be reached."""
@@ -75,18 +88,9 @@ def week_rushing(season, week, final=None):
         return None
     for g in rows:
         for t in (gv(g, "teams") or []):
-            name = gv(t, "school", "team")
-            stats = {}
-            for st in (gv(t, "stats") or []):
-                stats[gv(st, "category")] = gv(st, "stat")
-            try:
-                att = float(stats.get("rushingAttempts"))
-                yds = float(stats.get("rushingYards"))
-            except (TypeError, ValueError):
-                continue
-            if name and att >= 10:
-                out[name] = dict(att=int(att), yds=int(yds),
-                                 ypc=round(yds / att, 2))
+            name, act = gv(t, "school", "team"), carries(t)
+            if name and act:
+                out[name] = act
     return out
 
 
@@ -111,6 +115,30 @@ def week_order(key):
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
+def grade_bowls(pred, was, season, med):
+    """The bowl board so far: every call whose game is final, against the season's
+    median. By game, not by team: a playoff team plays more than once."""
+    games, box = {f"{g['away']} @ {g['home']}": g for g in pred.get("games") or []}, None
+    out, have = list(was), {(x["who"], x["game"]) for x in was}
+    for l in pred["leans"]:
+        g = games.get(l["game"]) or {}
+        if (l["who"], l["game"]) in have or not g.get("kick") or \
+                datetime.fromisoformat(g["kick"].replace("Z", "+00:00")) > datetime.now(timezone.utc) - timedelta(hours=5):
+            continue
+        if box is None:
+            try:
+                rows = cfbd.get("/games/teams", ttl=0, year=season, week=1, seasonType="postseason")
+            except cfbd.Unavailable as e:
+                print(f"::warning title=CFB grading skipped::{e.why}")
+                break
+            box = {(str(gv(x, "id", "gameId")), gv(t, "school", "team")): carries(t) for x in rows for t in gv(x, "teams") or []}
+        act = box.get((str(g["id"]), l["who"]))
+        if act:
+            out.append(dict(k=l["k"], side=l["side"], who=l["who"], game=l["game"], neutral=bool(g.get("neutral")), cd=l.get("cd"), act=act,
+                            hit=act["ypc"] > med if l["side"] == "TARGET" else act["ypc"] < med))
+    return out
+
+
 def main():
     if not os.path.isdir(ARCH):
         print("no archived boards yet — nothing to grade")
@@ -121,11 +149,20 @@ def main():
         if not f.endswith(".json"):
             continue
         key = f[:-5]                       # "<season>-w<week>"
-        if key in results["weeks"]:
+        if key in results["weeks"] and not key.endswith(f"-w{BOWLS}"):
             continue
         pred = json.load(open(os.path.join(ARCH, f)))
         season, week = pred.get("season"), pred.get("week")
         if not season or not week or not pred.get("leans"):
+            continue
+        season_med = [w["medYpc"] for k, w in results["weeks"].items() if k.startswith(f"{season}-") and k != f"{season}-w{BOWLS}"]
+        if week == BOWLS:
+            med, was = round(statistics.median(season_med), 2), (results["weeks"].get(key) or {}).get("leans") or []
+            done = grade_bowls(pred, was, season, med)
+            if len(done) > len(was):
+                results["weeks"][key] = dict(medYpc=med, nBox=len(done), leans=done, bench="season", model=pred.get("model") or "line")
+                new += 1
+            print(f"  {key}: {len(done)} of {len(pred['leans'])} bowl calls graded, {len(done) - len(was)} new")
             continue
         final = week_final(season, week)
         if final is False:
@@ -139,7 +176,6 @@ def main():
         # a finished week that was simply small (Army-Navy) is graded against
         # the season's median; it used to be retried forever
         small = bool(final) and len(rush) < 20 and len(played) == len(pred["leans"])
-        season_med = [w["medYpc"] for k, w in results["weeks"].items() if k.startswith(f"{season}-")]
         if small and not season_med:
             continue
         if not small and (len(rush) < 20 or len(played) < max(3, len(pred["leans"]) * 0.7)):

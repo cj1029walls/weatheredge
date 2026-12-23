@@ -94,7 +94,7 @@
     if (stale) {
       return { level: "warn", ageH: ageH,
                text: "Not refreshed since " + (lastT ? fmt(lastT, true) : "the last build"),
-               why: st.reason ? String(st.reason) : "The last update could not be completed." };
+               why: "The source behind this page isn't answering right now, so the last good numbers stay up." };
     }
     if (o.forDate && o.forDate !== todayET()) {
       return { level: "warn", ageH: ageH, text: "Last slate · " + dayLabel(o.forDate),

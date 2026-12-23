@@ -214,7 +214,7 @@
   var ROUND = { 19: "Wild Card weekend", 20: "Divisional round", 21: "Conference championships", 22: "Super Bowl" };
   function weekKey(k, nfl) {                   // "2026-w12" -> "2026 · week 12"; "2026-w19" -> "2026 · Wild Card weekend"
     var m = /^(\d{4})-w(\d+)$/.exec(k || "");
-    return m ? m[1] + " · " + (nfl && ROUND[m[2]] || "week " + m[2]) : String(k || "");
+    return m ? m[1] + " · " + (nfl && ROUND[m[2]] || (m[2] === "99" ? "bowls" : "week " + m[2])) : String(k || "");
   }
   function nflWeek(x) { return x && (x.stage || x.label) || (x && x.week ? "Week " + x.week : ""); }   // playoff rounds have names, not numbers
   function nflWatch(d) {
@@ -281,13 +281,16 @@
     out.sort(function (a, b) { return b.sev - a.sev; });
     return out;
   }
-  function cfbPick(l) {
-    return { sport: "cfb", k: l.k, market: "Team rushing", factor: "Trenches", side: l.side, player: l.who, team: "", game: l.game, cd: l.cd, why: l.why || "", raw: l,
-      score: Math.abs(l.cd || 0) };
+  function cfbPick(l, g) {
+    return { sport: "cfb", k: l.k, market: "Team rushing", factor: "Trenches", side: l.side, player: l.who, team: "", game: g ? pairing(g) : l.game, when: g ? g.day + ", " + g.time : "", phase: D.phase(g ? Date.parse(g.kick) : null, 4),
+      cd: l.cd, why: l.why || "", raw: l, score: Math.abs(l.cd || 0) };
   }
+  /* rushing calls still to play, biggest edge first; games being played go last */
   function cfbPicks(pro) {
-    if (!pro || !pro.leans) return [];
-    return pro.leans.map(cfbPick).sort(function (a, b) { return b.score - a.score; });
+    var at = {};
+    (pro && pro.games || []).forEach(function (g) { at[g.away + " @ " + g.home] = g; });
+    return (pro && pro.leans || []).map(function (l) { return cfbPick(l, at[l.game]); }).filter(function (p) { return p.phase !== "done"; })
+      .sort(function (a, b) { return (a.phase === "live") - (b.phase === "live") || b.score - a.score; });
   }
   /* weather totals still to play, the strongest forecast first */
   function cfbTotPhase(c) { return D.phase(Date.parse(c.sortTime), 4); }

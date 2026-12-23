@@ -14,7 +14,11 @@ their 10th.
 Also reported, because it is the part a matchup adds on top of team quality:
 how often an offense beats ITS OWN season average, by the run defense it faces.
 
-Reads  data/cfb/line_games.csv.gz, data/cfb/line_weights.json
+And the same edge on past bowls and playoff games, opt-outs and all: each team
+rated on its whole regular season, cut-offs from earlier seasons, measured
+against that regular season's median (known before the first bowl kicks off).
+
+Reads  data/cfb/line_games.csv.gz, data/cfb/line_bowls.csv.gz, data/cfb/line_weights.json
 Writes data/cfb/line_backtest.json (receipts for the page)
        data/cfb/line_model.json    (scaling + cut-offs the weekly board uses)
 No third-party dependencies.     python scripts/cfb/line_backtest.py
@@ -39,6 +43,26 @@ def rate(rows):
     return round(sum(rows) / len(rows), 3) if rows else None
 
 
+def bowls(rows, rated):
+    """Targets and fades in the bowls of every finished season."""
+    post, tg, fd, last = lm.load_csv(os.path.join(DATA, "line_bowls.csv.gz")), [], [], max(rated) - 1
+    for y in sorted(y for y in PREV if y <= last):
+        past = [x for s, v in rated.items() if s < y for x in v]
+        sd = lm.sds(past)
+        ps = [lm.score(x, sd) for x in past]
+        hi, lo = pct(ps, 0.9), pct(ps, 0.1)
+        cur, prior = [r for r in rows if r["season"] == y], [r for r in rows if r["season"] == PREV[y]]
+        form, med = lm.Form(cur, lm.season_avgs(prior), lm.league(prior)), statistics.median(r["ypc"] for r in cur)
+        for r in (r for r in post if r["season"] == y):
+            e, _ = form.edge(r["team"], r["opp"], 0.5 if r["neutral"] else r["home"], sd)
+            if e >= hi:
+                tg.append(r["ypc"] > med)
+            if e <= lo:
+                fd.append(r["ypc"] < med)
+    return dict(since=min(PREV), through=last, n=sum(1 for r in post if min(PREV) <= r["season"] <= last),
+                targets=dict(n=len(tg), w=sum(tg), rate=rate(tg)), fades=dict(n=len(fd), w=sum(fd), rate=rate(fd)))
+
+
 def main():
     rows = lm.load_csv(os.path.join(DATA, "line_games.csv.gz"))
     weights = json.load(open(os.path.join(DATA, "line_weights.json")))
@@ -55,7 +79,7 @@ def main():
         raw["wdiff"] = a[0] - b[1] if a and b and a[0] and b[1] else None
         rated.setdefault(r["season"], []).append(raw)
 
-    out, seasons, tg, fd, lad, own, wq = [], [], [], [], {}, {}, {}
+    seasons, tg, fd, lad, own, wq = [], [], [], {}, {}, {}
     for ts in TEST:
         past = [x for s, v in rated.items() if s < ts for x in v]
         sd = lm.sds(past)
@@ -99,10 +123,12 @@ def main():
                ownNorm=dict(soft=dict(n=len(own["soft"]), rate=rate(own["soft"])),
                             tough=dict(n=len(own["tough"]), rate=rate(own["tough"]))),
                weightEdge=dict(top=dict(n=len(wq["top"]), rate=rate(wq["top"])),
-                               bottom=dict(n=len(wq["bottom"]), rate=rate(wq["bottom"]))))
+                               bottom=dict(n=len(wq["bottom"]), rate=rate(wq["bottom"]))),
+               bowls=bowls(rows, rated))
     json.dump(res, open(os.path.join(DATA, "line_backtest.json"), "w"), indent=1)
     print(f"targets {res['targets']} · fades {res['fades']}")
     print(f"vs own average: {res['ownNorm']} · old weight edge: {res['weightEdge']}")
+    print(f"bowls: {res['bowls']}")
 
     # what the weekly board uses for the current season: everything known today
     done = [x for s, v in rated.items() if s < max(rated) for x in v]

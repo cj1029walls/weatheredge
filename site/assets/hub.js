@@ -95,10 +95,10 @@
       return window.P.nflCard(L[0], { href: href });
     }
     if (k === "cfb") {
-      var C = F.cfb.picks(pro), T = F.cfb.totals(pro, true);
+      var C = F.cfb.picks(pro).filter(function (p) { return p.phase === "pre"; }), T = F.cfb.totals(pro, true);
       if (T.length) return window.P.cfbTotalCard(T[0], { href: href });
-      if (!C.length) return none(pro.paused ? "Trench board paused: our college data source is down." : pro.over ? "No bowl forecast in the next few days is strong enough to call the total." : "No trench lean this week.");
-      return window.P.topCard({ sportLabel: "CFB · team rushing · " + C[0].game, player: C[0].player, side: C[0].side, sub: "Trench edge " + D.signed(C[0].cd, 1), href: href, hrefLabel: "The trench board" });
+      if (!C.length) return none(pro.paused ? "Trench board paused: our college data source is down." : pro.over ? (D.sport("cfb").season.on ? "The next bowl board posts when its matchups are set." : "That's a wrap on the college season.") : pro.stage ? "No bowl call on the board right now." : "No trench lean this week.");
+      return window.P.topCard({ sportLabel: "CFB · team rushing · " + C[0].game, player: C[0].player, side: C[0].side, sub: C[0].when, nums: [{ v: D.signed(C[0].cd, 1), l: "Trench edge", cls: "cyan" }], href: href, hrefLabel: "The trench board" });
     }
     if (k === "pga") {
       var G = F.pga.picks(pro);
@@ -138,10 +138,10 @@
       var all = F.nfl.numbers(p).filter(pre), wk = p.games[0].stage || "Week " + p.week;
       n = F.nfl.picks(p).filter(pre).length;
       r = { head: n ? D.plural(n, "call") : "No calls yet", sub: all.length ? D.plural(all.length, "number") + " for " + wk : "Quiet weather in " + wk };
-    } else if (k === "cfb" && (p.totals || (p.leans || []).length)) {
+    } else if (k === "cfb" && !p.over && (p.totals || (p.leans || []).length)) {
       var t = F.cfb.totals(p, true).length, tr = F.cfb.picks(p).filter(pre).length, w = ((p.totals || {}).watch || []).length;
       n = t + tr;
-      r = { head: n ? [t ? D.plural(t, "weather total") : "", tr ? D.plural(tr, "rushing call") : ""].filter(Boolean).join(", ") : "No calls yet", sub: w ? D.plural(w, "forecast") + " to watch" : p.over ? "Bowls and playoff" : "Posts through the week" };
+      r = { head: n ? [t ? D.plural(t, "weather total") : "", tr ? D.plural(tr, "rushing call") : ""].filter(Boolean).join(", ") : "No calls yet", sub: w ? D.plural(w, "forecast") + " to watch" : p.stage ? "Bowls and playoff" : "Posts through the week" };
     } else if ((k === "pga" && p.event || k === "nascar" && p.race) && F[k].picks(p).length) {
       n = F[k].picks(p).length;
       r = { head: D.plural(n, "target"), sub: (p.event || p.race).name };
