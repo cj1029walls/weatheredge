@@ -57,7 +57,11 @@
     } else if (k === "cfb") {
       var c = w.games || [];
       r.head = c.length ? (F.cfb.week(w) || "This week") + " · " + D.plural(c.length, "game") : "Between weeks";
-      r.sub = (w.counts && (w.counts.severe || w.counts.elevated) ? (w.counts.severe || 0) + " severe · " + (w.counts.elevated || 0) + " elevated" : "Inside the forecast window");
+      var cu = c.filter(function (x) { return F.cfb.phase(x) === "pre"; });
+      var lv = function (k) { return cu.filter(function (x) { return (x.edge || {}).level === k; }).length; }, sv = lv("severe"), el = lv("elevated");
+      r.sub = !c.length ? "Inside the forecast window" : !cu.length ? "Every game has kicked off" :
+        (cu.length < c.length ? cu.length + " still to play" : roofs(cu.filter(function (x) { return x.dome; }).length)) + " · " +
+        (sv || el ? [sv ? sv + " severe" : "", el ? el + " where weather matters" : ""].filter(Boolean).join(", ") : "no big weather yet");
       r.idle = !c.length;
       r.fresh = { built: w.generated, stale: w.stale, status: w.status, maxAgeH: 30 };
     } else if (k === "pga") {

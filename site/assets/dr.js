@@ -1,10 +1,10 @@
-/* DFSRADAR · shared page shell + helpers (every page under /next/).
+/* DFSRADAR · shared page shell + helpers, on every page.
  *
  *   DR.shell({section, sport})   header, sport switcher and footer, one source of truth
  *   DR.gate.on(fn)               fn(state) now and on every membership change
  *                                states: checking · member · billing · lapsed · loggedout · unreachable
  *   DR.get(url)                  JSON feed (revalidated, never stale-cached), null on failure
- *   DR.u(path)                   site link that works in the /next/ preview and after the switch
+ *   DR.u(path)                   site link, whatever folder the site is served from
  *   DR.sheet.open(title, html)   full-screen detail view (phone) / centred panel (desktop)
  *   formatters: DR.odds, DR.implied, DR.pct, DR.signed, DR.esc …
  *
@@ -17,8 +17,8 @@
   var me = document.currentScript && document.currentScript.src || "";
   var BASE = (function () {
     try {
-      var p = new URL(me, location.href).pathname;          // /next/assets/dr.js
-      return p.replace(/\/assets\/dr\.js$/, "");            // "/next" in preview, "" live
+      var p = new URL(me, location.href).pathname;          // "/assets/dr.js"
+      return p.replace(/\/assets\/dr\.js$/, "");            // "" on the live site
     } catch (e) { return ""; }
   })();
   function u(path) { return BASE + path; }

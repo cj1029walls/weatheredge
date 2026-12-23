@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Today's Posts · DFSRADAR</title>
+<meta name="description" content="Weather and free-pick posts written from the live numbers.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2E3240">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'><circle cx='22' cy='22' r='20' fill='%232E3440' stroke='%2322d3ee' stroke-width='2'/><circle cx='22' cy='22' r='11' fill='none' stroke='%2367e8f9' stroke-width='1.4'/><line x1='22' y1='22' x2='22' y2='3' stroke='%23EFF1F7' stroke-width='2'/><circle cx='29' cy='14' r='2.6' fill='%23F08A3C'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Sora:wght@600;700&display=swap">
+<link rel="stylesheet" href="../assets/dr.css?v=a7b89034">
+<script data-memberstack-app="app_cmos1ov2900kh0swuf8r49fo1" src="https://static.memberstack.com/scripts/v2/memberstack.js" type="text/javascript" async></script>
+<script src="/assets/fresh.js" defer></script>
+<script src="/pro/gate.js" defer></script>
+<script src="../assets/dr.js?v=a7b89034" defer></script>
+<script src="../assets/feeds.js?v=a7b89034" defer></script>
+<script src="../assets/props.js?v=a7b89034" defer></script>
+<script src="../assets/hub.js?v=a7b89034" defer></script>
+<style>
+.post{display:flex;flex-direction:column;gap:14px}
+.post__t{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel3);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:15.5px;line-height:1.5;color:var(--text)}
+.post__h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+</style>
+</head>
+<body>
+<header id="dr-top" class="dr-top"></header>
+<main class="wrap">
+  <section class="ph">
+    <div class="ph__eyebrow">Ready for X</div>
+    <h1 class="ph__title">Today's posts</h1>
+    <p class="ph__lede">Written from the live numbers each time this page opens. Copy one right before you post it, so the forecast and the price are current.</p>
+  </section>
+  <section class="sec">
+    <div class="grid g2" id="posts" style="align-items:start"><div class="skel" style="height:300px"></div><div class="skel" style="height:300px"></div></div>
+  </section>
+</main>
+<footer id="dr-foot"></footer>
+<script>
+/* Posts for X, built from the same feeds as the pages. Not linked from the site
+   or listed for search. Facts only: free picks (never the PRO board), the
+   forecast, and graded results. A blank line between lines, no links. */
+document.addEventListener("DOMContentLoaded", function () {
+  "use strict";
+  var D = window.DR, F = window.F, H = window.H, esc = D.esc, isNum = D.isNum, out = [];
+  D.shell({ section: "" });
+
+  function post(label, title, lines) { out.push({ label: label, text: [title.toUpperCase()].concat(lines.filter(Boolean)).join("\n\n") }); }
+  function clock(t) { return String(t || "").replace(":00 ", " "); }                         // "1:00 PM ET" -> "1 PM ET"
+  function when(g) { return String(g.day || "").split(" ")[0] + " " + clock(g.time); }
+  function price(p) { return D.validOdds(p) ? " (" + D.odds(p) + ")" : ""; }
+  function name(k, g) { var n = k === "nfl" ? F.nfl.name : String; return n(g.away) + " " + F.vs(g, true) + " " + n(g.home); }
+  function teams(k, game) {                   // "MIL @ LAD" -> "Brewers at Dodgers"
+    var t = String(game || "").split(/\s*@\s*/), n = k === "cfb" ? String : F[k].name;
+    return t.length === 2 ? n(t[0]) + " at " + n(t[1]) : t[0];
+  }
+  function sky(g) {
+    var ax = F.nfl.axis(g), wet = F.wetPct(g), b = [g.temp + "°"];
+    b.push(!isNum(g.wind) || g.wind < 4 ? "light wind" : g.wind + " mph " + (ax === "crosswind" ? ax : ax === "down the field" ? "wind down the field" : "wind"));
+    if (F.gusty(g)) b.push("gusts to " + g.gust);
+    if (wet >= 40) b.push(wet + "% chance of " + F.wetWord(g).toLowerCase());
+    return b.join(", ");
+  }
+  function find(d, hit) { return (d && d.games || []).filter(hit)[0]; }
+
+  /* ---- the forecast: up to four games, in kickoff order, and what the biggest one has meant */
+  function football(k, d) {
+    if (!d || !(d.games || []).length) return;
+    var gs = F[k].watch(d).slice(0, 4).map(function (x) { return find(d, function (g) { return g.id === x.id; }); }).filter(Boolean);
+    if (!gs.length) return;
+    var wk = F[k].week(k === "nfl" ? d.games[0] : d), fx = F.fxTxt(gs[0]);
+    post(D.sport(k).name + " · forecast", k === "nfl" ? "NFL " + wk + " weather" : /^Week/.test(wk) ? "College football " + wk + " weather" : wk + " weather",
+      gs.slice().sort(function (a, b) { return String(a.sortTime) < String(b.sortTime) ? -1 : 1; }).map(function (g) { return name(k, g) + ", " + when(g) + ": " + sky(g); })
+        .concat(fx ? "Weather like " + name(k, gs[0]) + " has meant " + fx : ""));
+  }
+  function mlbSky(g) { return g.temp + "°, " + (F.mlb.windKind(g) === "calm" ? "light wind" : g.wind + " mph " + F.mlb.wind(g.windLabel)); }
+  function baseball(d) {
+    if (!d || d.date !== D.todayET()) return;
+    var gs = F.mlb.watch(d).slice(0, 4).map(function (x) { return find(d, function (g) { return g.id === x.id; }); })
+      .filter(function (g) { return g && !F.mlb.started(d, g); });
+    if (gs.length) post("MLB · forecast", "MLB weather, " + D.longDate(d.date), gs.sort(function (a, b) { return a.sortTime - b.sortTime; }).map(function (g) {
+      return F.mlb.name(g.away) + " at " + F.mlb.name(g.home) + ", " + clock(g.time) + ": " + mlbSky(g) + (isNum(g.hr) && Math.abs(g.hr) >= 5 ? ", home runs " + D.signed(g.hr, 0, "%") : "") +
+        (g.delay && g.delay.pct >= 40 ? ", " + g.delay.pct + "% chance of rain" : "");
+    }));
+  }
+  function open(r) { return r.temp + "°, " + (isNum(r.wind) && r.wind >= 4 ? r.wind + " mph wind" : "light wind") + (isNum(r.gust) && r.gust >= 20 ? ", gusts to " + r.gust : "") + ((r.rain || 0) >= 30 ? ", " + r.rain + "% chance of rain" : ""); }
+  function golf(d) {
+    var rs = (d && d.event && d.rounds || []).filter(function (r) { return r.inWindow && isNum(r.temp); });
+    if (rs.length) post("Golf · forecast", d.event.name + " weather", rs.map(function (r) { return r.name + ": " + open(r); }));
+  }
+  function racing(d) {
+    var r = d && d.race;
+    if (r && r.inWindow && isNum(r.temp)) post("NASCAR · forecast", r.name + " weather", [r.track + ", " + r.day.split(",")[0] + (r.tba ? "" : " " + clock(r.time)), open(r)]);
+  }
+
+  /* ---- the free pick, one per sport: the same one the site gives away */
+  function nflPick(pro, d) {
+    var p = F.nfl.picks(pro).filter(function (x) { return x.phase === "pre" && isNum(x.line); })[0];
+    if (!p) return;
+    var g = find(d, function (x) { return x.away + "@" + x.home === p.game; }), nm = g ? name("nfl", g) : p.gameTxt, side = String(p.side).toLowerCase(), tot = p.k === "TOTAL";
+    var since = tot && /Since \d{4}, [^.]*?\(\d+%\)/.exec(p.why || "");
+    post("NFL · free pick", "NFL free pick", [(tot ? nm + " " + side + " " + p.line : p.player + " " + side + " " + p.line + " " + p.market.toLowerCase()) + price(p.price),
+      tot ? (g ? when(g) : "") : nm + (g ? ", " + when(g) : ""), isNum(p.ours) ? "Our number: " + p.ours : "", g ? "Forecast: " + sky(g) : "",
+      since ? since[0] : isNum(p.fx) && p.fx < 0 ? "Weather like this has taken about " + -p.fx + "% off " + p.market.toLowerCase() + " across the league" : ""]);
+  }
+  function cfbPick(pro) {
+    var t = F.cfb.totals(pro, true)[0], p = F.cfb.picks(pro).filter(function (x) { return x.phase === "pre"; })[0], title = (pro && pro.stage ? "Bowl" : "College football") + " free pick";
+    if (t) {
+      var since = /Since \d{4}, [^.]*?\(\d+%\)/.exec(t.why || "");
+      return post("CFB · free pick", title, [name("cfb", t) + " under " + t.line + price(t.price), when(t), "Forecast: " + sky(t), since ? since[0] : ""]);
+    }
+    if (!p) return;
+    var why = String(p.why).split(/;\s+|\.\s+(?=[A-Z])/).slice(1).map(function (s) { return F.cap(s.replace(/\.$/, "")); });
+    post("CFB · free pick", title, [p.player + "'s run game" + (p.side === "FADE" ? ", to be held down" : ""), teams("cfb", p.game) + ", " + clock(p.when)].concat(why));
+  }
+  function mlbPick(pro) {
+    var p = pro && pro.date === D.todayET() && F.mlb.picks(pro)[0];
+    if (p) post("MLB · free pick", "MLB free pick", [p.player + " to homer" + price(p.price), teams("mlb", p.game), F.cap(p.why), "Our chance: " + p.oursTxt + (isNum(p.implied) ? ". The price says " + p.impliedTxt : "")]);
+  }
+  function chancePick(k, pro, ev, title) {
+    var p = pro && ev && F[k].picks(pro)[0];
+    if (p) post(title.replace(" free", " · free"), title, [p.player + ", " + p.market.toLowerCase(), ev.name, isNum(p.chance) ? "Our chance: " + D.pct(p.chance, 0) : "", p.why]);
+  }
+
+  /* ---- graded results: the last slate, hits and misses alike, then the season */
+  function wl(n) { var w = n.filter(function (l) { return l.hit; }).length; return w + "–" + (n.length - w); }
+  function mark(l) { return (l.hit ? "Hit: " : "Missed: ") + F.nfl.name(String(l.who).replace(/\s*\([A-Z]{2,3}\)/, "")); }     // a bare "PHI" becomes Eagles
+  function lastWeek(k, rec, pro) {
+    var r = rec && (rec.recent || [])[0], w = r && +String(r.week).split("-w")[1], now = pro && +pro.week;
+    if (!r || !D.sport(k).season.on || !(w === now || now - w === 1) || !(r.leans || []).length) return;
+    var wk = F.weekKey(r.week, k === "nfl").split(" · ")[1];
+    post(D.sport(k).name + " · last week's calls", (k === "nfl" ? "NFL " : w === 99 ? "" : "College football ") + wk + " calls: " + wl(r.leans), r.leans.slice(0, 12).map(function (l) {
+      if (k === "nfl" && F.nfl.kinds[l.k] === "Game total") l = Object.assign({}, l, { who: teams(k, l.game), prop: "" });     // a game total belongs to the game, not a team
+      return k === "nfl" ? mark(l) + " " + String(l.side).toLowerCase() + " " + l.line + (l.prop ? " " + l.prop : "") + (isNum(l.act) ? ", finished with " + l.act : "")
+        : mark(l) + (l.side === "FADE" ? " held down" : "'s run game") + (l.act ? ", " + D.fixed(l.act.ypc, 1) + " a carry" : "");
+    }));
+  }
+  function lastEvent(sport, rec, key, bar) {
+    var r = rec && (rec.recent || [])[0];
+    if (!r || !(r.leans || []).length || (Date.now() - Date.parse(r.date + "T12:00:00Z")) > 8 * 864e5) return;
+    var ls = r.leans.filter(function (l) { return l.side !== "FADE"; });
+    post(sport + " · last event", r[key] + " targets: " + wl(ls), [bar].concat(ls.slice(0, 12).map(function (l) { return mark(l) + (l.pos ? ", " + (l.pos === 1 ? "won" : D.ordinal(l.pos)) : ""); })));
+  }
+  function season(all) {
+    var lab = { mlb: "MLB top home run pick", nfl: "NFL weather calls", cfb: "College football rushing calls", pga: "Golf, top-20 finish", nascar: "NASCAR, top-10 finish" };
+    var ls = D.SPORTS.map(function (s) { var v = H.recordLine(s.k, all[s.k]).v; return v === "—" ? "" : lab[s.k] + ": " + v; }).filter(Boolean);
+    if (ls.length) post("All sports · season record", "Every call graded", ls);
+  }
+
+  H.load(["wx", "pro", "rec"]).then(function (all) {
+    D.SPORTS.forEach(function (s) {
+      var k = s.k, a = all[k];
+      if (k === "nfl" || k === "cfb") football(k, a.wx);
+      if (k === "nfl") { nflPick(a.pro, a.wx); lastWeek(k, a.rec, a.pro); }
+      if (k === "cfb") { cfbPick(a.pro); lastWeek(k, a.rec, a.pro); }
+      if (k === "mlb") { baseball(a.wx); mlbPick(a.pro); }
+      if (k === "pga") { golf(a.wx); chancePick(k, a.pro, a.pro && a.pro.event, "Golf free pick"); lastEvent("Golf", a.rec, "event", "The bar: a top-20 finish"); }
+      if (k === "nascar") { racing(a.wx); chancePick(k, a.pro, a.pro && a.pro.race, "NASCAR free pick"); lastEvent("NASCAR", a.rec, "race", "The bar: a top-10 finish"); }
+    });
+    season(all);
+    document.getElementById("posts").innerHTML = out.map(function (p, i) {
+      return '<article class="card card--pad post"><div class="post__h"><h2 class="label" style="color:var(--cyan2)">' + esc(p.label) + '</h2><span class="small dim num">' + D.plural(p.text.length, "character") + "</span></div>" +
+        '<div class="post__t">' + esc(p.text) + '</div><button class="btn btn--cyan" type="button" data-copy="' + i + '">Copy</button></article>';
+    }).join("") || '<div class="empty card" style="grid-column:1/-1"><h3>The feeds didn\'t load</h3><p>Refresh in a minute.</p></div>';
+  });
+
+  document.getElementById("posts").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-copy]");
+    if (!b) return;
+    var t = out[+b.getAttribute("data-copy")].text;
+    var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1800); };
+    var older = function () {                  // no clipboard permission: select and copy the old way
+      var a = document.createElement("textarea");
+      a.value = t; a.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(a); a.select();
+      try { if (document.execCommand("copy")) done(); } catch (x) { /* the text is on the page to select by hand */ }
+      a.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, older); else older();
+  });
+});
+</script>
+</body>
+</html>

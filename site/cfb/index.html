@@ -141,7 +141,6 @@ document.addEventListener("DOMContentLoaded", function () {
       var st = document.getElementById("stale"); st.hidden = false;
       D.banner(st, f.text + ". Forecasts may have shifted since.", "Our college data source (CollegeFootballData) stopped answering, so this week's slate hasn't rebuilt. Forecasts older than a day or two can miss a change in the weather. Check back after the next refresh.");
     }
-    var c = d.counts || {};
     var ahead = d.games.filter(function (g) { return FC.phase(g) === "pre"; }), open = ahead.filter(function (g) { return !g.dome; });
     var windy = open.filter(function (g) { return g.wind >= 16; }).length, wet = open.filter(function (g) { return g.rain >= 50; }).length, roof = ahead.length - open.length;
     document.getElementById("lede").textContent = !d.games.length ? "No college games inside the forecast window right now." : !ahead.length ? "Every game on this slate has kicked off." :
@@ -149,7 +148,10 @@ document.addEventListener("DOMContentLoaded", function () {
       (windy ? D.plural(windy, "game") + " with 16+ mph wind" : "No big wind") + ", " + (wet ? wet + " with a better-than-even chance of rain or snow" : "no serious rain or snow") + "." +
       (roof ? " " + D.plural(roof, "game") + " indoors." : "");
     document.getElementById("meta-chips").innerHTML = '<span class="chip">' + D.plural(d.games.length, "game") + "</span>" +
-      (c.severe ? '<span class="chip chip--bad">' + c.severe + " severe</span>" : "") + (c.elevated ? '<span class="chip chip--warn">' + c.elevated + " elevated</span>" : "");
+      ["severe", "elevated"].map(function (k) {
+        var n = ahead.filter(function (g) { return (g.edge || {}).level === k; }).length;
+        return n ? '<span class="chip chip--' + (k === "severe" ? "bad" : "warn") + '">' + n + (k === "severe" ? " severe" : " where weather matters") + "</span>" : "";
+      }).join("");
     var w = FC.watch(d);
     document.getElementById("watch-sec").hidden = !w.length;
     document.getElementById("watch").innerHTML = w.slice(0, 8).map(function (x) {

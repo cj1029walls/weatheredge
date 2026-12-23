@@ -13,6 +13,7 @@ Part of the DFS Kitchen family.
 | `/atlas/` | Every venue in 3D with its weather history |
 | `/record/` | Every graded call, wins and losses |
 | `/pro/` | Membership ($15/mo, or DFS Kitchen All-Access) |
+| `/posts/` | Posts for X, written from the live numbers. Not linked or listed for search |
 
 Static GitHub Pages: plain HTML, one stylesheet (`site/assets/dr.css`) and a few shared
 scripts (`dr.js` shell and helpers, `feeds.js` one shape for every feed, `props.js` boards
