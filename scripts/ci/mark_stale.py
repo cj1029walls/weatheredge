@@ -24,6 +24,9 @@ import json, os, sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from redact import clean      # noqa: E402
+
 ET = ZoneInfo("America/New_York")
 
 
@@ -47,7 +50,7 @@ def mark(path, reason):
     last_good = (prev.get("lastGood") if was_stale else None) or \
         data.get("generated") or data.get("updated") or data.get("built")
     orig = prev.get("orig") if was_stale and "orig" in prev else data.get(field)
-    reason = reason.strip().rstrip(".")
+    reason = clean(reason).strip().rstrip(".")
     data["stale"] = True
     data["status"] = dict(ok=False, stale=True, reason=reason, lastGood=last_good,
                           checked=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),

@@ -84,7 +84,7 @@ def get_json(url, tries=5):
 
 
 def fetch_book_totals():
-    key = os.environ.get("ODDS_API_KEY")
+    key = (os.environ.get("ODDS_API_KEY") or "").strip()
     if not key:
         print("odds api: no key — no live totals")
         return {}

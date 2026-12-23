@@ -253,7 +253,7 @@ def fetch_props(week_rows, leans):
     such a lean, only before kickoff and only once books post (<= 4 days out).
     It used to buy all five markets for every game every run (~30-80 credits
     a run) while almost every board had no priceable lean at all."""
-    key = os.environ.get("ODDS_API_KEY")
+    key = (os.environ.get("ODDS_API_KEY") or "").strip()
     if not key:
         print("props: no ODDS_API_KEY — leans post without live prices")
         return {}

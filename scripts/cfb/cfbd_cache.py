@@ -34,12 +34,14 @@ Rules:
 Env: CFBD_API_KEY, CFBD_CACHE_DIR (default data/cfb/cache), CFBD_MIN_REMAINING.
 No third-party dependencies.
 """
-import hashlib, json, os, re, time, urllib.error, urllib.parse, urllib.request
+import hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 BASE = "https://api.collegefootballdata.com"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "scripts", "ci"))
+import redact      # noqa: E402
 CACHE_DIR = os.environ.get("CFBD_CACHE_DIR") or os.path.join(ROOT, "data", "cfb", "cache")
 INDEX = os.path.join(CACHE_DIR, "_index.json")
 ET = ZoneInfo("America/New_York")
@@ -450,7 +452,9 @@ def _refresh(path, params, key, label, ttl, cached):
         return str(e)
     except Exception as e:
         _STATS["netfail"] += 1
-        return f"CollegeFootballData request failed ({str(e)[:120]})"
+        # never the exception's own text: it can quote the request header, and
+        # this reason is published (Sept 25, 2026: it carried the API key)
+        return f"CollegeFootballData request failed ({redact.why(e)})"
     try:
         data = TRIM.get(path, lambda x: x)(data)
     except Exception as e:
@@ -512,7 +516,7 @@ def mark_stale(path, reason, field="note"):
         data.get("generated") or data.get("updated") or data.get("built")
     orig = prev.get("orig") if prev.get("ok") is False else data.get(field)
     data["stale"] = True
-    data["status"] = dict(ok=False, stale=True, reason=reason, lastGood=last_good,
+    data["status"] = dict(ok=False, stale=True, reason=redact.clean(reason), lastGood=last_good,
                           checked=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"),
                           run=os.environ.get("GITHUB_RUN_ID"), orig=orig)
     since = f" since {last_good}" if last_good else ""

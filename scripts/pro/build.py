@@ -455,7 +455,7 @@ def main():
                             prob=None, sp=sp_name,
                             note="under 50 AB in our 3-season sample"))
 
-        # ---- runs projection (partner's Combined page, our shrinkage) ----
+        # ---- runs projection (each offense vs tonight's starter, shrunk) ----
         runs_proj = None
         wx_runs = clamp(1 + ((g.get("mlb") or {}).get("runs", 0) or 0) / 100 * 0.5,
                         0.85, 1.18) if not g.get("dome") else 1.0

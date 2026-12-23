@@ -40,7 +40,7 @@ def _implied(price):
 def attach_outright_prices(leans, sport_hint, log=print):
     """Attach dict(price, implied) as lean['market'] where the outright market
     has the lean's `who`. Returns count priced."""
-    key = os.environ.get("ODDS_API_KEY")
+    key = (os.environ.get("ODDS_API_KEY") or "").strip()
     named = [l for l in leans if l.get("who")]
     if not key or not named:
         log(f"outrights: skipped (no key or no named leans)")

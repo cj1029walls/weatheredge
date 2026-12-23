@@ -168,7 +168,7 @@ def build_trench(year):
 
 
 def attach_rush_props(leans):
-    key = os.environ.get("ODDS_API_KEY")
+    key = (os.environ.get("ODDS_API_KEY") or "").strip()
     named = [l for l in leans if l.get("rb")]
     if not key or not named:
         print("rush props: skipped (no key or no named backs)")

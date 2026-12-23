@@ -72,7 +72,7 @@ def get_json(url, tries=4):
 
 
 def main():
-    key = os.environ.get("ODDS_API_KEY")
+    key = (os.environ.get("ODDS_API_KEY") or "").strip()
     if not key:
         sys.exit("ODDS_API_KEY not set")
     cap = int(os.environ.get("GAMES_CAP", "16"))

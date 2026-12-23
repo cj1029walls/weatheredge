@@ -44,6 +44,14 @@ if git diff --cached --quiet; then
   echo "no changes to commit"
   exit 0
 fi
+# This repo is published: never commit a line that carries an API key.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+git diff --cached -U0 | python3 "$here/redact.py" --scan
+case "${PIPESTATUS[1]}" in
+  0) ;;
+  3) git reset -q; exit 1 ;;
+  *) echo "::warning title=commit::the key check itself failed — committing without it" ;;
+esac
 git commit -q -m "$msg" || { echo "::error title=commit::git commit failed for '$msg'"; exit 1; }
 
 for i in 1 2 3 4 5; do

@@ -90,7 +90,7 @@ def fetch_book_lines():
     build_game keeps their pre-game line from today's earlier archive. A list
     per matchup because doubleheaders share AWAY@HOME.
     Missing key or any failure → {} (build falls back to sample-median estimates)."""
-    key = os.environ.get("ODDS_API_KEY")
+    key = (os.environ.get("ODDS_API_KEY") or "").strip()
     if not key:
         print("odds api: no ODDS_API_KEY set — using estimated totals")
         return {}
