@@ -67,7 +67,7 @@
   </section>
 
   <section class="wrap sec">
-    <div class="sec__h"><div><h2 class="sec__title">Today's free picks</h2><p class="sec__sub">The top of each props desk — free every day. The rest of every board is PRO.</p></div><a class="sec__more" href="props/">All props →</a></div>
+    <div class="sec__h"><div><h2 class="sec__title">Today's free picks</h2><p class="sec__sub">The top of each props desk, free every day. The rest of every board is PRO.</p></div><a class="sec__more" href="props/">All props →</a></div>
     <div class="grid g3" id="picks"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
   </section>
 
@@ -77,7 +77,7 @@
         <div><div class="ph__eyebrow" style="margin-bottom:8px;color:var(--pro2)">DFSRADAR PRO</div>
           <h2 class="sec__title" style="font-size:clamp(24px,3vw,32px)">The whole board, every sport</h2>
           <p class="muted mt12" style="max-width:52ch">Every call with our number beside the books', how each number tested, and the full record: NFL, college football, golf, NASCAR and MLB.</p>
-          <div class="row row--wrap mt24"><a class="btn btn--pro pay-cta" href="pro/">Get PRO — $15/mo</a><a class="btn btn--ghost" href="record/">See the record first</a></div></div>
+          <div class="row row--wrap mt24"><a class="btn btn--pro pay-cta" href="pro/">Get PRO · $15/mo</a><a class="btn btn--ghost" href="record/">See the record first</a></div></div>
         <div class="stats" id="rec-stats" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
       </div>
     </div>
@@ -150,7 +150,7 @@ document.addEventListener("DOMContentLoaded", function () {
         })() + "</a>";
     }).join("");
     watch.sort(function (a, b) { return b.sev - a.sev; });
-    document.getElementById("watch").innerHTML = watch.length ? watch.slice(0, 4).map(H.watchItem).join("") : '<div class="empty card" style="grid-column:1/-1"><p>A quiet day — nothing on the watch list.</p></div>';
+    document.getElementById("watch").innerHTML = watch.length ? watch.slice(0, 4).map(H.watchItem).join("") : '<div class="empty card" style="grid-column:1/-1"><p>A quiet day. Nothing on the watch list.</p></div>';
     H.pickRow(document.getElementById("picks"), all);
     var recs = ORDER.map(function (k) { return { k: k, r: H.recordLine(k, all[k]) }; }).filter(function (x) { return x.r.v !== "—"; });
     document.getElementById("rec-chips").innerHTML = recs.map(function (x) { return '<span class="chip">' + D.sport(x.k).name + " <b style=\"color:var(--text)\">" + x.r.v + "</b></span>"; }).join("") +

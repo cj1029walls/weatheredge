@@ -48,10 +48,10 @@ document.addEventListener("DOMContentLoaded", function () {
   var D = DR;
   D.shell({ section: "" });
   var L = [
-    ["Weather", "/weather/", "Today's forecast for every game, race and round — the watch list first."],
+    ["Weather", "/weather/", "Today's forecast for every game, race and round, the watch list first."],
     ["Props", "/props/", "Our number beside the books' for MLB, NFL, college football, golf and NASCAR."],
     ["The record", "/record/", "Every call we've made, graded in public."],
-    ["PRO", "/pro/", "Every board and every desk — $15/mo."]
+    ["PRO", "/pro/", "Every board and every desk, $15/mo."]
   ];
   document.getElementById("nf-links").innerHTML = L.map(function (x) {
     return '<a class="card card--pad" href="' + D.u(x[1]) + '"><div style="font:700 18px/1.3 var(--display)">' + x[0] + ' →</div><p class="small dim mt8">' + x[2] + "</p></a>";

@@ -98,7 +98,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var head = '<div class="gc__h"><div><div class="gc__teams">' + esc(r.name.split(" · ")[0]) + '</div><div class="gc__where">' + esc(r.date || "") + "</div></div>" +
       (r.delay && r.delay !== "clear" ? '<span class="chip chip--' + (r.delay === "watch" ? "warn" : "bad") + '">' + (r.delay === "watch" ? "Rain watch" : "Delay risk") + "</span>" : "") + "</div>";
     if (!r.inWindow) return '<article class="gc">' + head + '<div class="gc__impact" style="border-top:1px solid var(--line2)"><p class="small dim">' +
-      (played ? "Played — this round is in the books." : "The forecast for this round arrives as it gets inside our window — usually 3–5 days out.") + "</p></div></article>";
+      (played ? "Played. This round is in the books." : "The forecast for this round arrives as it gets inside our window, usually 3–5 days out.") + "</p></div></article>";
     var tile = function (ico, v, l, c) { return '<div class="gc__tile">' + ico + '<div><div class="v">' + v + '</div><div class="l ' + (c || "") + '">' + l + "</div></div></div>"; };
     var wave = function (lab, w) { return w ? '<div class="stat" style="padding:14px 16px;background:var(--panel3);border-radius:12px"><div class="stat__l">' + lab + '</div><div class="stat__v" style="font-size:22px">' + w.wind + '<small>mph</small></div><div class="stat__s">gusts ' + w.gust + " · " + w.temp + "° · " + w.rain + "% rain</div></div>" : ""; };
     return '<article class="gc">' + head + '<div class="gc__tiles">' +
@@ -143,7 +143,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   Promise.all([D.get(FP.url), D.get(FP.proUrl)]).then(function (r) {
     var d = r[0], pro = r[1];
-    if (!d) { document.getElementById("lede").textContent = "This week's forecast couldn't be loaded — refresh in a minute."; return; }
+    if (!d) { document.getElementById("lede").textContent = "This week's forecast couldn't be loaded. Refresh in a minute."; return; }
     var ev = d.event;
     var f = D.fresh(document.getElementById("fresh"), { built: d.generated, stale: d.stale, status: d.status, maxAgeH: 30 });
     if (f && f.level === "warn") { var st = document.getElementById("stale"); st.hidden = false; D.banner(st, f.text + ".", f.why); }
@@ -161,7 +161,7 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("dates").textContent = "Next: " + ev.dates;
         document.getElementById("h1").textContent = "Golf is back " + D.longDate(ev.r1).replace(/^\w+, /, "");
       }
-      document.getElementById("lede").textContent = ev.team ? "Team match play this week, so there's no morning-versus-afternoon wave edge — but wind and rain still shape every match." : (d.brief || "");
+      document.getElementById("lede").textContent = ev.team ? "Team match play this week, so there's no morning-versus-afternoon wave edge, but wind and rain still shape every match." : (d.brief || "");
       document.getElementById("meta-chips").innerHTML = '<span class="chip">' + esc(ev.city || "") + "</span>" + (ev.pairs ? '<span class="chip">Two-man teams</span>' : "") + (ev.hole ? '<span class="chip">Signature hole: No. ' + ev.hole.n + " · par " + ev.hole.par + " · " + ev.hole.yds + " yds" + ({ front: " · water in front", left: " · water left", right: " · water right" }[ev.hole.water] || "") + "</span>" : "");
       document.getElementById("rounds").innerHTML = (d.rounds || []).map(roundCard).join("") || '<div class="empty card" style="grid-column:1/-1"><p>No rounds in the forecast window yet.</p></div>';
       if (ev.hole) hole(ev, d.rounds || []);

@@ -57,7 +57,7 @@
     </div></div>
     <div data-panel="totals"><div id="b-totals"></div><div id="tot-test" class="mt16"></div></div>
     <div data-panel="leans" hidden><div id="b-leans"></div>
-      <p class="small dim mt12"><b>Trench edge</b> = how this offense has actually run the ball this season — yards per carry, rushing success rate and line yards — against what the defensive front it faces has allowed, measured against the league, plus home field. Targets are the biggest edges; fades the biggest deficits; stacked means the weather points the same way.</p></div>
+      <p class="small dim mt12"><b>Trench edge</b> = how this offense has actually run the ball this season (yards per carry, rushing success rate and line yards) against what the defensive front it faces has allowed, measured against the league, plus home field. Targets are the biggest edges; fades the biggest deficits; stacked means the weather points the same way.</p></div>
     <div data-panel="wind" hidden><div id="b-wind"></div><div id="b-wind-games" class="mt24"></div></div>
     <div data-panel="bt" hidden><div id="b-bt"></div></div>
   </section>
@@ -114,7 +114,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("ct-leans").textContent = picks.length;
     P.board(document.getElementById("b-leans"), { cols: COLS, rows: picks, key: function (p) { return p.player + p.game; }, member: m, free: 1, sort: { k: "cd", dir: "desc" },
       lock: { what: "rushing lean" }, emptyTitle: S.pro && S.pro.over ? "That's a wrap on the regular season" : S.pro && S.pro.paused ? "The trench board is paused this week" : "No rushing leans this week",
-      empty: S.pro && S.pro.over ? "The trench board covers the regular season. It's back in Week 1, and every call from this season is in the record below." : S.pro && S.pro.paused ? esc((S.pro.status && S.pro.status.reason) || "") + " — it resumes as soon as the data source answers." : "Leans post once the week's matchups are graded." });
+      empty: S.pro && S.pro.over ? "The trench board covers the regular season. It's back in Week 1, and every call from this season is in the record below." : S.pro && S.pro.paused ? esc((S.pro.status && S.pro.status.reason) || "") + " It resumes as soon as the data source answers." : "Leans post once the week's matchups are graded." });
   }
   function rushCard(p, o) {
     return P.topCard({ sportLabel: "CFB · team rushing · " + p.game, player: p.player, side: p.side, sub: F.cap(String(p.k).toLowerCase()), nums: [{ v: isNum(p.cd) ? D.signed(p.cd, 1) : "—", l: "Trench edge", cls: "cyan" }] }, o || {});
@@ -133,11 +133,11 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!w || !w.bands) { el.innerHTML = '<div class="empty card"><p>The wind study isn\'t loaded.</p></div>'; return; }
     document.getElementById("ct-wind").textContent = (w.games || []).length;
     var mets = w.metrics || [];
-    var head = "<tr><th>Wind at kickoff</th><th class=\"num hide-sm\">Games</th>" + mets.map(function (m, i) { return '<th class="num' + (i > 2 ? " hide-sm" : "") + '">' + esc(F.cap(String(m.label).toLowerCase())) + "</th>"; }).join("") + "</tr>";
+    var head = "<tr><th>Wind at kickoff</th><th class=\"num hide-md\">Games</th>" + mets.map(function (m, i) { return '<th class="num' + (i > 1 ? " hide-sm" : "") + '">' + esc(F.cap(String(m.label).toLowerCase())) + "</th>"; }).join("") + "</tr>";
     var body = w.bands.map(function (b) {
-      return '<tr><td class="who">' + esc(b.name) + "<small>" + esc(b.lo + (b.hi == null ? "+ mph" : "–" + b.hi + " mph")) + " · " + esc(b.note || "") + '</small></td><td class="num hide-sm">' + b.n.toLocaleString() + "</td>" +
+      return '<tr><td class="who">' + esc(b.name) + "<small>" + esc(b.lo + (b.hi == null ? "+ mph" : "–" + b.hi + " mph")) + " · " + esc(b.note || "") + '</small></td><td class="num hide-md">' + b.n.toLocaleString() + "</td>" +
         mets.map(function (m, i) {
-          var x = b.m && b.m[m.k], sm = i > 2 ? " hide-sm" : ""; if (!x) return '<td class="num' + sm + '">—</td>';
+          var x = b.m && b.m[m.k], sm = i > 1 ? " hide-sm" : ""; if (!x) return '<td class="num' + sm + '">—</td>';
           return '<td class="num' + sm + '"><span class="' + (x.sig ? (x.pct > 0 ? "good" : "cool") : "dim") + '">' + D.signed(x.pct, 1, "%") + "</span>" + (x.sig ? " ●" : "") + "</td>";
         }).join("") + "</tr>";
     }).join("");
@@ -162,7 +162,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }).join("") + '<p class="small dim mt16">Every game was rated only from games played before it. ' +
       (bt.targets ? "Edges in the top tenth beat the week's median yards per carry <b>" + pc(bt.targets) + "</b> of the time (" + bt.targets.w + " of " + bt.targets.n + "); edges in the bottom tenth finished under it <b>" + pc(bt.fades) + "</b> of the time (" + bt.fades.w + " of " + bt.fades.n + "). " : "") +
       (bt.ownNorm ? "The matchup alone moves a team off its own form: against the softest tenth of run defenses, offenses beat their own season average " + pc(bt.ownNorm.soft) + " of the time; against the toughest tenth, " + pc(bt.ownNorm.tough) + ". " : "") +
-      (bt.weightEdge ? "The roster-weight edge this board used through Week 10 of 2026 managed " + pc(bt.weightEdge.top) + " for its heaviest fifth on the same games — which is why it was rebuilt." : "") + "</p></div>";
+      (bt.weightEdge ? "The roster-weight edge this board used through Week 10 of 2026 managed " + pc(bt.weightEdge.top) + " for its heaviest fifth on the same games, which is why it was rebuilt." : "") + "</p></div>";
   }
 
   function renderRecord() {

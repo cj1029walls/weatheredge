@@ -139,14 +139,14 @@ def main():
                         if abs(diff) >= 4:
                             rd["waveEdge"] = dict(
                                 calmer="AM" if diff > 0 else "PM", diff=abs(diff),
-                                txt=f"{late if diff > 0 else early} get {abs(diff)} mph more wind — "
+                                txt=f"{late if diff > 0 else early} get {abs(diff)} mph more wind: "
                                     f"edge to the {early if diff > 0 else late}")
                         elif abs(am["rain"] - pm["rain"]) >= 25:
                             wetter_am = am["rain"] > pm["rain"]
                             rd["waveEdge"] = dict(
                                 calmer="PM" if wetter_am else "AM",
                                 diff=abs(am["rain"] - pm["rain"]),
-                                txt=f"{early if wetter_am else late} carry the {'rain' if falls == 'rain' else 'snow'} risk — "
+                                txt=f"{early if wetter_am else late} carry the {'rain' if falls == 'rain' else 'snow'} risk: "
                                     f"edge to the {late if wetter_am else early}")
                         if rd.get("waveEdge"):
                             t = rd["waveEdge"]["txt"]
@@ -163,7 +163,7 @@ def main():
             if inw:
                 windy = max(inw, key=lambda r: r["wind"])
                 if windy["wind"] >= 12:
-                    parts.append(f"{windy['name'].split(' · ')[0]} is the wind day — "
+                    parts.append(f"{windy['name'].split(' · ')[0]} is the wind day: "
                                  f"{windy['wind']} mph average, gusts to {windy['gust']}.")
                 edges = [r for r in inw if r.get("waveEdge")]
                 for r in edges[:2]:

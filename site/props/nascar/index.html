@@ -42,7 +42,7 @@
   <div id="note" class="mt24" hidden></div>
 
   <section class="sec" id="top-sec" hidden>
-    <div class="sec__h"><div><h2 class="sec__title">This week's free pick</h2><p class="sec__sub">Our top target — free, and graded.</p></div>
+    <div class="sec__h"><div><h2 class="sec__title">This week's free pick</h2><p class="sec__sub">Our top target, free and graded.</p></div>
       <a class="sec__more" href="../../record/#nascar">See the record →</a></div>
     <div class="grid g2" id="top-cards"></div>
   </section>
@@ -111,11 +111,11 @@ document.addEventListener("DOMContentLoaded", function () {
     var fb = pro.board || [], un = pro.unrated || [];
     document.getElementById("ct-f").textContent = fb.length || "";
     P.board(document.getElementById("b-f"), { cols: F_COLS, rows: fb, key: function (r) { return r.driver; }, member: m, free: 0, sort: { k: "p10", dir: "desc" },
-      lock: { what: "driver", title: "Top-10 and top-5 chances for " + D.plural(fb.length, "driver") + " — unlock with PRO" }, emptyTitle: "No field yet" });
+      lock: { what: "driver", title: "Top-10 and top-5 chances for " + D.plural(fb.length, "driver") + ", unlocked with PRO" }, emptyTitle: "No field yet" });
     document.getElementById("f-note").textContent = m ? (TYPE[rc.type] ? "“Tracks like it” is the average finish in his last ten " + TYPE[rc.type] + " races in the current car." : "") + (un.length ? " Not rated, too few races on file: " + un.join(", ") + "." : "") : "";
     var hb = pro.history || [];
     document.getElementById("ct-h").textContent = hb.length || "";
-    P.board(document.getElementById("b-h"), { cols: H_COLS, rows: hb, key: function (r) { return r.driver; }, member: m, free: 0, sort: { k: "ng", dir: "desc" }, lock: { what: "driver", title: "Track history for " + D.plural(hb.length, "driver") + " — unlock with PRO" }, emptyTitle: "No Cup history at this track yet" });
+    P.board(document.getElementById("b-h"), { cols: H_COLS, rows: hb, key: function (r) { return r.driver; }, member: m, free: 0, sort: { k: "ng", dir: "desc" }, lock: { what: "driver", title: "Track history for " + D.plural(hb.length, "driver") + ", unlocked with PRO" }, emptyTitle: "No Cup history at this track yet" });
     document.getElementById("top-sec").hidden = !picks.length;
     if (picks.length) {
       var mk = function (p, free) { return P.topCard({ sportLabel: "NASCAR · " + p.market.toLowerCase() + " · " + (rc.track || ""), player: p.player, side: p.side, sub: rc.name || "",

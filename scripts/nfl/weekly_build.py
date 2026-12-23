@@ -415,7 +415,7 @@ def main():
             parts.append("No serious rain or snow on the slate.")
     domes = sum(1 for g in games if g["dome"])
     if domes:
-        parts.append(f"{domes} game{'s' if domes > 1 else ''} under a roof — weather-neutral.")
+        parts.append(f"{domes} game{'s' if domes > 1 else ''} under a roof.")
 
     payload = dict(generated=datetime.now(ET).strftime("%Y-%m-%d %H:%M ET"), tz="ET",
                    fxN=dict(games=football.n.get("pts"), qb=nums.d["pass"]["n"] if nums else None),

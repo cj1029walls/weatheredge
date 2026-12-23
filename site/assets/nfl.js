@@ -48,7 +48,7 @@
     if (g.dome) {
       return '<article class="gc gc--dome" id="g-' + esc(g.id) + '">' + head +
         '<div class="gc__impact" style="border-top:1px solid var(--line2)"><div class="row" style="gap:14px">' + D.fieldWind(0, 0, true, 44) +
-        '<div><div style="font:700 16px/1.3 var(--display)">Roof closed — weather-neutral</div><div class="small dim">' +
+        '<div><div style="font:700 16px/1.3 var(--display)">Roof closed, so the weather stays out</div><div class="small dim">' +
         (isNum(g.ptsGm) && g.sample ? g.ptsGm + " points per game indoors here (" + g.sample + " games)" : "Indoor game") + "</div></div></div></div>" + foot + "</article>";
     }
     var dl = FN.delayOf(g);
@@ -143,7 +143,7 @@
     if (!ctx.member) {
       var free = L.filter(function (p) { return ctx.freeKey && ctx.freeKey === p.player + "|" + p.game + "|" + p.k; })[0];
       return head + '<div class="tbl-wrap">' + (free ? '<table class="tbl">' + thead + "<tbody>" + leanRow(free, true) + "</tbody></table>" : "") +
-        D.lockbar({ count: free ? L.length - 1 : L.length, what: "call", title: free ? null : D.plural(L.length, "call") + " in this game — unlock with PRO" }) + "</div>";
+        D.lockbar({ count: free ? L.length - 1 : L.length, what: "call", title: free ? null : D.plural(L.length, "call") + " in this game, unlocked with PRO" }) + "</div>";
     }
     return head + '<div class="tbl-wrap"><table class="tbl">' + thead + "<tbody>" + L.map(function (p) { return leanRow(p, false); }).join("") + "</tbody></table></div>" +
       '<p class="small dim mt12">' + L.map(function (p) { return "<b>" + esc(p.player) + ":</b> " + esc(p.why); }).join("<br>") + "</p>";

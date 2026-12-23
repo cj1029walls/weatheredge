@@ -48,7 +48,7 @@
 
   <section class="sec">
     <div class="sec__h"><div><h2 class="sec__title">The desks</h2><p class="sec__sub">One desk per sport: the boards, how they tested, and each sport's record.</p></div></div>
-    <div class="grid g2" id="desks"></div>
+    <div class="grid g6" id="desks"></div>
   </section>
 
   <section class="sec">
@@ -81,7 +81,7 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   "use strict";
-  var D = DR, F2 = F, esc = D.esc, isNum = D.isNum;
+  var D = DR, esc = D.esc;
   D.shell({ section: "props" });
   var ORDER = D.SPORTS.map(function (s) { return s.k; });      // in-season sports first
   var BLURB = {
@@ -91,32 +91,21 @@ document.addEventListener("DOMContentLoaded", function () {
     pga: "Every golfer's top-20 chance, from recent form with a nudge for the course.",
     nascar: "Every driver's top-10 chance, from form, the kind of track and the track itself."
   };
-  function counts0(k, s) {
-    var p = s.pro;
-    if (!p) return "Board not posted yet";
-    if (k === "mlb") {
-      var n = 0; (p.games || []).forEach(function (g) { Object.keys(g.lineup || {}).forEach(function (t) { (g.lineup[t] || []).forEach(function (b) { if (D.validOdds(b.price)) n++; }); }); });
-      if (!(p.games || []).length) return "No games today";
-      return n + " HR props priced · " + (p.kprops || []).filter(function (x) { return isNum(x.line); }).length + " strikeout lines";
-    }
-    if (k === "nfl") { var L = F2.nfl.picks(p); return D.plural(L.length, "call") + " · " + D.plural(F2.nfl.numbers(p).length, "number") + (F2.nfl.week((p.games || [])[0]) ? " · " + F2.nfl.week(p.games[0]) : ""); }
-    if (k === "cfb") return p.over ? "Regular season complete" : p.paused ? "Paused — data source down" : D.plural((p.leans || []).length, "rushing lean");
-    if (k === "pga") return p.seasonComplete ? "Season complete" : ((p.leans || []).length ? D.plural(p.leans.length, "target") : "Waiting for the field") + (p.event ? " · " + p.event.name : "");
-    if (k === "nascar") return p.seasonComplete ? "Season complete" : ((p.leans || []).length ? D.plural(p.leans.length, "target") : "Targets post race week") + (p.race ? " · " + p.race.name : "");
-    return "";
-  }
-  function counts(k, s) {
-    var c = counts0(k, s), ss = D.sport(k).season || {};
-    return !ss.on && ss.back && /^(No games today|Season complete|Waiting for the field|Targets post race week)/.test(c) ? "Off-season · back " + ss.back : c;
+  function now(k, s) {
+    var x = H.deskNow(k, s);
+    return x.off ? "Off-season · back " + D.sport(k).season.back : x.head + (x.sub && x.head !== "Between boards" ? " · " + x.sub : "");
   }
   H.load(["pro", "rec"]).then(function (all) {
     H.pickRow(document.getElementById("picks"), all, { max: 5 });
-    document.getElementById("desks").innerHTML = ORDER.map(function (k) {
+    // in-season desks fill the first rows, the rest sit below them, and no row is left half empty
+    var FIT = { 1: [6], 2: [3, 3], 3: [2, 2, 2], 4: [3, 3, 3, 3], 5: [3, 3, 2, 2, 2] };
+    var on = ORDER.filter(function (k) { return D.sport(k).season.on; }).length, fit = (FIT[on] || []).concat(FIT[ORDER.length - on] || []);
+    document.getElementById("desks").innerHTML = ORDER.map(function (k, i) {
       var sp = D.sport(k), rl = H.recordLine(k, all[k]);
-      return '<a class="card card--pad" href="' + D.u(sp.props) + '" style="display:flex;flex-direction:column;gap:12px">' +
-        '<div class="row between"><span class="label" style="color:var(--cyan2)">' + sp.name + ' props</span><span class="chip chip--sm">' + esc(counts(k, all[k])) + "</span></div>" +
+      return '<a class="card card--pad" href="' + D.u(sp.props) + '" style="--w:' + fit[i] + ';display:flex;flex-direction:column;gap:12px">' +
+        '<div class="row between"><span class="label" style="color:var(--cyan2)">' + sp.name + ' props</span><span class="chip chip--sm">' + esc(now(k, all[k])) + "</span></div>" +
         '<p class="muted" style="font-size:15px">' + BLURB[k] + "</p>" +
-        '<div class="row between" style="margin-top:auto;align-items:flex-end"><div><div class="rec-big ' + (rl.cls || "") + '" style="font-size:26px">' + rl.v + '</div><div class="small dim">' + esc(rl.s) + '</div></div><span class="cyan small" style="font-weight:600">Open desk →</span></div></a>';
+        '<div class="row between" style="margin-top:auto;align-items:flex-end"><div><div class="rec-big ' + (rl.cls || "") + '" style="font-size:26px">' + rl.v + '</div><div class="small dim">' + esc(rl.s) + '</div></div><span class="cyan small nb" style="font-weight:600">Open desk →</span></div></a>';
     }).join("");
   });
 });

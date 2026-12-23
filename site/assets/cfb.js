@@ -96,7 +96,7 @@
         (isNum(g.ptsGm) && isNum(g.ptsStad) ? D.plural(g.sample, "game") + " averaged " + D.fixed(g.ptsGm, 1) + " points, against " + D.fixed(g.ptsStad, 1) + " here normally. " : "") +
         'For the record, not a forecast: samples this small haven\'t predicted the next game.</p></div></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="num">Temp</th><th class="num">Wind</th><th class="num">Points</th><th class="num">Line</th><th class="num">O/U</th></tr></thead><tbody>' + mr + "</tbody></table></div></div>");
     }
-    if (!g.stage) h.push('<div class="sec"><div class="note">' + D.IC.info + '<div>Team rushing calls for college games are on the <a href="' + D.u("/props/cfb/") + '">CFB props desk</a> — the trench board matches each offensive line against the defense it faces.</div></div></div>');
+    if (!g.stage) h.push('<div class="sec"><div class="note">' + D.IC.info + '<div>Team rushing calls for college games are on the <a href="' + D.u("/props/cfb/") + '">CFB props desk</a>. The trench board matches each offensive line against the defense it faces.</div></div></div>');
     return h.join("");
   }
 

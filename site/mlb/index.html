@@ -219,7 +219,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var d = r[0];
     S.pd = r[1];
     if (!d || !d.games) {
-      document.getElementById("lede").textContent = "Today's forecasts couldn't be loaded. Refresh in a minute — if it keeps happening, the morning build may still be running.";
+      document.getElementById("lede").textContent = "Today's forecasts couldn't be loaded. Refresh in a minute. If it keeps happening, the morning build may still be running.";
       document.getElementById("games").innerHTML = "";
       return;
     }

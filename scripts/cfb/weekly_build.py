@@ -479,7 +479,7 @@ def main():
                 pass
         ef = elev_feet(gv(meta, "elevation"))
         if ef and ef >= 4000:
-            badges.append(dict(k="ALTITUDE", txt=f"{round(ef):,} ft — thin air, tired legs"))
+            badges.append(dict(k="ALTITUDE", txt=f"{round(ef):,} ft: thin air, tired legs"))
         base = dict(
             id=str(g["id"]), away=away, home=home, week=gv(g, "week"), conf=conf,
             p4=venues.power((home, hconf), (away, aconf)), stadium=vname,
@@ -552,7 +552,7 @@ def main():
             parts.append("No serious rain or snow " + ("in the bowls ahead." if bowls else "on the Power 4 slate."))
     domes = sum(1 for g in games if g["dome"])
     if domes:
-        parts.append(f"{domes} game{'s' if domes > 1 else ''} indoors — weather-neutral.")
+        parts.append(f"{domes} game{'s' if domes > 1 else ''} indoors.")
 
     counts = {k: 0 for k in ("severe", "elevated", "watch", "none", "indoor")}
     for g in games:

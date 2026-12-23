@@ -42,7 +42,7 @@
   <div id="note" class="mt24" hidden></div>
 
   <section class="sec" id="top-sec" hidden>
-    <div class="sec__h"><div><h2 class="sec__title">This week's free pick</h2><p class="sec__sub">Our top target — free, graded on a top-20 finish.</p></div>
+    <div class="sec__h"><div><h2 class="sec__title">This week's free pick</h2><p class="sec__sub">Our top target, free and graded on a top-20 finish.</p></div>
       <a class="sec__more" href="../../record/#pga">See the record →</a></div>
     <div class="grid g2" id="top-cards"></div>
   </section>
@@ -113,13 +113,13 @@ document.addEventListener("DOMContentLoaded", function () {
     var fb = (pro.board || []).filter(function (r) { return hit(r.player); }), un = pro.unrated || [];
     document.getElementById("ct-f").textContent = (pro.board || []).length || "";
     P.board(document.getElementById("b-f"), { cols: F_COLS, rows: fb, key: function (r) { return r.player; }, member: m, free: 0, limit: S.q ? 0 : 50, sort: { k: "p20", dir: "desc" },
-      lock: { what: "player", title: "Top-20 chances for " + D.plural((pro.board || []).length, "player") + " — unlock with PRO", sub: "The whole field, ranked, with each player's last five starts and his results here." },
+      lock: { what: "player", title: "Top-20 chances for " + D.plural((pro.board || []).length, "player") + ", unlocked with PRO", sub: "The whole field, ranked, with each player's last five starts and his results here." },
       emptyTitle: S.q ? "No player matches" : "The field isn't out yet", empty: S.q ? "" : "Every player's chance shows here as soon as it is posted." });
     document.getElementById("f-note").textContent = m && un.length ? "Not rated, too few starts on file: " + un.join(", ") + "." : "";
     var cb = (pro.course || []).filter(function (r) { return hit(r.player); });
     document.getElementById("ct-c").textContent = (pro.course || []).length || "";
     P.board(document.getElementById("b-c"), { cols: C_COLS, rows: cb, key: function (r) { return r.player; }, member: m, free: 0, sort: { k: "top20", dir: "desc" },
-      lock: { what: "player", title: "Course history for " + D.plural(cb.length, "player") + " — unlock with PRO" }, emptyTitle: S.q ? "No player matches" : "No history at this course yet", empty: S.q ? "" : esc(ev.histNote || "") });
+      lock: { what: "player", title: "Course history for " + D.plural(cb.length, "player") + ", unlocked with PRO" }, emptyTitle: S.q ? "No player matches" : "No history at this course yet", empty: S.q ? "" : esc(ev.histNote || "") });
     document.getElementById("q").hidden = !m || !((pro.board || []).length || (pro.course || []).length);
     document.getElementById("top-sec").hidden = !picks.length;
     if (picks.length) {

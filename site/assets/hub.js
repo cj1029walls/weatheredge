@@ -37,7 +37,7 @@
 
   function status(k, s) {
     var w = s.wx, sp = D.sport(k), r = { k: k, name: sp.name, href: D.u(sp.weather), watch: watchOf(k, s), head: "", sub: "", fresh: null };
-    if (!w) { r.head = "Forecast unavailable"; r.sub = "The feed didn't load — refresh in a minute."; return r; }
+    if (!w) { r.head = "Forecast unavailable"; r.sub = "The feed didn't load. Refresh in a minute."; return r; }
     if (k === "mlb") {
       var n = (w.games || []).length;
       r.head = n ? D.plural(n, "game") + " · " + D.longDate(w.date).replace(/^(\w+),.*/, "$1") : "No games today";
@@ -97,7 +97,7 @@
     if (k === "cfb") {
       var C = F.cfb.picks(pro), T = F.cfb.totals(pro, true);
       if (T.length) return window.P.cfbTotalCard(T[0], { href: href });
-      if (!C.length) return none(pro.paused ? "Trench board paused — our college data source is down." : pro.over ? "No bowl forecast in the next few days is strong enough to call the total." : "No trench lean this week.");
+      if (!C.length) return none(pro.paused ? "Trench board paused: our college data source is down." : pro.over ? "No bowl forecast in the next few days is strong enough to call the total." : "No trench lean this week.");
       return window.P.topCard({ sportLabel: "CFB · team rushing · " + C[0].game, player: C[0].player, side: C[0].side, sub: "Trench edge " + D.signed(C[0].cd, 1), href: href, hrefLabel: "The trench board" });
     }
     if (k === "pga") {

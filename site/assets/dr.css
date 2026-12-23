@@ -131,6 +131,8 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.g6{grid-template-columns:repeat(6,minmax(0,1fr))} .g6 > *{grid-column:span var(--w,2)}      /* cards say how many sixths they take */
+@media (max-width:900px){.g6 > *{grid-column:span 6}}
 @media (max-width:1020px){.g4,.g5{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:680px){.g2,.g3,.g4,.g5{grid-template-columns:1fr}}
 .g2--slot > :only-child{grid-column:1 / -1}
@@ -234,6 +236,7 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 .tbl .sortable[aria-sort="descending"]::after{content:" ↓";color:var(--cyan2)}
 .tbl .sortable[aria-sort="ascending"]::after{content:" ↑";color:var(--cyan2)}
 .tbl-foot{padding:12px 16px;border-top:1px solid var(--line);color:var(--dim);font-size:13px;background:var(--panel)}
+@media (min-width:641px) and (max-width:900px){.tbl{font-size:14px}.tbl th,.tbl td{padding-left:9px;padding-right:9px}.gc .hr-tbl th,.gc .hr-tbl td{padding-left:4px;padding-right:4px}}
 @media (max-width:640px){.tbl{font-size:14px}.tbl th,.tbl td{padding:11px 8px}.tbl th,.tbl th.num,.tbl .who,.tbl .num .small{white-space:normal}.tbl th{letter-spacing:.06em}}
 
 /* number bars: our number vs the books' number */
@@ -296,6 +299,8 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 .hr-tbl{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
 .hr-tbl th,.hr-tbl td{padding:7px 6px;text-align:center;white-space:nowrap}
 @media (max-width:420px){.hr-tbl{font-size:13px}.hr-tbl th,.hr-tbl td{padding:7px 3px}}
+.hr-tbl--day th,.hr-tbl--day td{padding-left:3px;padding-right:3px}   /* a whole day of golf: twelve hours, or every other one where they don't fit */
+@media (max-width:1100px){.hr-tbl--day tr > :nth-child(odd):not(:first-child){display:none}}
 .hr-tbl thead th{font:600 12.5px/1.2 var(--font);color:var(--muted)}
 .hr-tbl thead .tz{text-align:left;vertical-align:bottom;font:500 11.5px/1.2 var(--font);color:var(--dim);padding-left:0}
 .hr-tbl thead .ic{display:block;font-size:17px;line-height:1.2;margin-bottom:2px}
@@ -305,6 +310,7 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 .hr-tbl .fp{background:rgba(34,211,238,.07)}
 .hr-tbl thead .fp{color:var(--cyan2)}
 .hr-wrap{overflow-x:auto;padding:4px 20px 14px}
+@media (max-width:370px){.hr-wrap{padding-left:14px;padding-right:14px}.hr-tbl{font-size:12.5px}}
 .hr-wrap--full{padding:0}
 
 /* weather watch list */
@@ -320,7 +326,7 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 .watch .s{font-size:13.5px;color:var(--muted);margin-top:4px;line-height:1.45}
 .watch .w{font-size:12px;color:var(--dim);margin-top:6px}
 @media (max-width:640px){
-  .watch{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:none}
+  .watch{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;gap:10px;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:none}
   .watch::-webkit-scrollbar{display:none}
   .watch a{flex:0 0 84%;scroll-snap-align:start}
 }
@@ -433,7 +439,7 @@ details.more > .in p + p{margin-top:10px}
 .row--wrap{flex-wrap:wrap}
 .between{justify-content:space-between}
 .mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt24{margin-top:24px}.mt32{margin-top:32px}
-.hide-sm{} .show-sm{display:none} .nb{white-space:nowrap!important}
+.hide-sm{} .show-sm{display:none} @media (max-width:900px){.hide-md{display:none!important}} .nb{white-space:nowrap!important}
 @media (max-width:640px){.hide-sm{display:none!important}.show-sm{display:initial}}
 /* ------------------------------------------------------------ 3D venues */
 .btn--3d{gap:7px}
@@ -482,7 +488,7 @@ details.more > .in p + p{margin-top:10px}
 
 /* phone tables: let the name column wrap instead of pushing numbers off-screen */
 @media (max-width:640px){.tbl .who{white-space:normal;min-width:132px}.tbl td,.tbl th{padding-left:7px;padding-right:7px}.tbl td:first-child,.tbl th:first-child{padding-left:9px}.tbl td:last-child,.tbl th:last-child{padding-right:9px}}
-@media (max-width:350px){.tbl .who{min-width:104px}.tbl td,.tbl th{padding-left:6px;padding-right:6px}}
+@media (max-width:350px){.hr-tbl{font-size:12px}.hr-tbl th,.hr-tbl td{padding-left:2px;padding-right:2px}.tbl .who{min-width:96px}.tbl td,.tbl th{padding-left:6px;padding-right:6px}}
 
 main > .band:last-child{margin-bottom:-72px}
 /* inside the page column a band is a panel, not a stripe cut off at both ends */

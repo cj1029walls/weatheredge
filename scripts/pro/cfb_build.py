@@ -350,8 +350,8 @@ def main():
         json.dump(dict(updated=now.strftime("%Y-%m-%d %H:%M ET"), season=season,
                        week=None, games=[], leans=[], over=True, model="line",
                        backtest=bt_summary(bt),
-                       note=("Regular season complete — the Trench Edge board covers regular-season "
-                             "weeks only. Bowl and playoff weather is on the free CFB radar; the "
+                       note=("Regular season complete. The trench board covers regular-season "
+                             "weeks only. Bowl and playoff weather is on the free college page; the "
                              "board returns for Week 1." if now.month in (12, 1) else
                              "No upcoming FBS games on the schedule.")),
                   open(OUT, "w"))
@@ -450,7 +450,7 @@ def main():
             form_txt = (f"{e['team']} has run for {e['ypc']} a carry ({e['sr']}% success, "
                         f"{e['ly']} line yards); {opp}'s front has allowed {e['oppYpc']} "
                         f"({e['oppSr']}%, {e['oppLy']})"
-                        + (" — early season, blended with last year's form" if e["games"] < 3 else ""))
+                        + (", early season, blended with last year's form" if e["games"] < 3 else ""))
             if e["cdiff"] >= t_cut:
                 why = (f"+{e['cdiff']} trench edge. {form_txt}. Edges this big beat the week's "
                        f"median yards per carry {t_rate}% of the time in our {years} backtest")

@@ -216,7 +216,7 @@
         '</span><span style="font:700 18px/1.3 var(--display)">' + t + ' →</span><span class="small dim">' + s + "</span></a>";
     };
     return '<div class="grid g' + (live.length ? 3 : 2) + '">' +
-      card("/atlas/#" + k, "Venue Atlas", "Every " + one + " in 3D", "What the weather usually is there, and what it has done to the games.") +
+      card("/atlas/#" + k, "Venue Atlas", "Every " + one + " in 3D", k === "pga" ? "The signature hole, and the wind in the years we have on file." : k === "nascar" ? "The banking, the length, and the race-day weather we have on file." : "What the weather usually is there, and what it has done to the games.") +
       card("/record/#" + k, "The record", "How the season graded", "Every " + sp.name + " call we made, hits and misses.") +
       (live.length ? card(live[0].weather, "In season now", live.map(function (s) { return s.name; }).join(" and ") + " weather", "This week's games, forecast by forecast.") : "") + "</div>";
   }
@@ -299,7 +299,7 @@
         ["DFS Kitchen", "https://dfskitchen.com/?utm_source=dfsradar&utm_medium=footer", 1], ["DFSPREP", "https://dfsprep.com", 1],
         ["DFS Books", "https://dfsbooks.com", 1], ["DFS Royale", "https://dfsroyale.com", 1], ["The Optimizer", "https://dfskitchen.com/optimizer", 1]]) +
       "</div>" +
-      '<p class="fine"><b>Informational only — not betting advice.</b> Weather tendencies are tendencies, not guarantees; every number shows its sample size so you can judge it. ' +
+      '<p class="fine"><b>Informational only, not betting advice.</b> Weather tendencies are tendencies, not guarantees; every number shows its sample size so you can judge it. ' +
       "Prices shown are the sportsbooks' numbers at the time we pulled them, not ours, and can move. " +
       "21+. If gambling is a problem for you, call <b style=\"white-space:nowrap\">1-800-GAMBLER</b>.</p>" +
       '<p class="fine"><b>Where the data comes from.</b> Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Baseball history: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. ' +
@@ -373,16 +373,16 @@
   function lockbar(o) {
     o = o || {};
     var st = gateState;
-    var title = o.title || ((o.count ? plural(o.count, o.what || "more pick") : "The full board") + " — unlock with PRO");
-    var sub = o.sub || "Every prop on every board, the research behind each one, and the full graded record. $15/mo — cancel anytime.";
+    var title = o.title || ((o.count ? plural(o.count, o.what || "more pick") : "The full board") + ", unlocked with PRO");
+    var sub = o.sub || "Every prop on every board, the research behind each one, and the full graded record. $15/mo, cancel anytime.";
     var actsHtml;
     if (st === "checking") actsHtml = '<span class="gate-line"><span class="spin" aria-hidden="true"></span>Checking your membership…</span>';
     else if (st === "billing") actsHtml = '<button class="btn btn--pro" type="button" data-gate-portal>Fix billing</button>';
     else if (st === "unreachable") actsHtml = '<button class="btn btn--ghost" type="button" data-gate-retry>Retry login</button><a class="btn btn--pro" href="' + u("/pro/") + '">Get PRO</a>';
-    else actsHtml = '<a class="btn btn--pro pay-cta" href="' + u("/pro/") + '">Get PRO — $15/mo</a>' +
+    else actsHtml = '<a class="btn btn--pro pay-cta" href="' + u("/pro/") + '">Get PRO · $15/mo</a>' +
       (st === "lapsed" ? "" : '<a class="dr-link ms-login" href="' + u("/pro/") + '#login">Log in</a>');
     var why = st === "lapsed" ? "You're logged in, but this account doesn't have PRO yet." :
-      st === "unreachable" ? "Couldn't reach the login service — often a content blocker. Allow dfsradar.com and retry." : sub;
+      st === "unreachable" ? "Couldn't reach the login service, often because of a content blocker. Allow dfsradar.com and retry." : sub;
     return '<div class="lockbar"><div class="row" style="align-items:flex-start;gap:14px"><span class="lock-ic">' + IC.lock + "</span>" +
       '<div><div class="t">' + esc(title) + '</div><div class="s">' + esc(why) + "</div></div></div>" +
       '<div class="acts">' + actsHtml + "</div></div>";
@@ -486,7 +486,7 @@
         return '<td class="' + (h.fp ? "fp " : "") + (cls || "") + '">' + (v == null ? "—" : v) + "</td>";
       }).join("") + "</tr>";
     }).join("");
-    return '<div class="hr-wrap' + (opt.full ? " hr-wrap--full" : "") + '"><table class="hr-tbl"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>";
+    return '<div class="hr-wrap' + (opt.full ? " hr-wrap--full" : "") + '"><table class="hr-tbl' + (hours.length > 9 ? " hr-tbl--day" : "") + '"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>";
   }
   function rainCls(v) { return !isNum(v) ? "" : v >= 50 ? "bad" : v >= 25 ? "warn" : v <= 10 ? "good" : ""; }
 
@@ -813,7 +813,7 @@
       mine.ready.then(function (ok) {
         if (ok || st !== mine) return;
         close(false);
-        if (hasGL()) o.btn.textContent = "3D didn't load — try again";
+        if (hasGL()) o.btn.textContent = "3D didn't load. Try again";
         else { o.btn.textContent = "3D isn't available on this device"; o.btn.disabled = true; }
       });
     }

@@ -166,7 +166,7 @@ def main():
                     parts.append("No rain threat: this one should run on time.")
                 if race["tempSwing"] >= 12:
                     cools = hourly[-1]["t"] < hourly[0]["t"]
-                    parts.append(f"The air {'cools' if cools else 'warms'} {race['tempSwing']}° through the window — "
+                    parts.append(f"The air {'cools' if cools else 'warms'} {race['tempSwing']}° through the window: "
                                  + ("grip picks up late, watch for handling swings." if cools
                                     else "the track gets slicker as it goes."))
                 payload["brief"] = " ".join(parts)

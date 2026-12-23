@@ -98,11 +98,11 @@
     }
     if (o.forDate && o.forDate !== todayET()) {
       return { level: "warn", ageH: ageH, text: "Last slate · " + dayLabel(o.forDate),
-               why: "Today's slate hasn't been built yet — this is the most recent one." };
+               why: "Today's slate hasn't been built yet. This is the most recent one." };
     }
     if (ageH != null && o.maxAgeH && ageH > o.maxAgeH) {
       return { level: "warn", ageH: ageH, text: "Updated " + fmt(builtT, true) + " · refresh delayed",
-               why: "The scheduled refresh is running late — last build " + ago(ageH) + "." };
+               why: "The scheduled refresh is running late. Last build " + ago(ageH) + "." };
     }
     if (!builtT) return { level: "none", ageH: null, text: "", why: "" };
     return { level: "ok", ageH: ageH, text: "Updated " + fmt(builtT), why: "Built " + ago(ageH) + "." };

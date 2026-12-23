@@ -176,7 +176,7 @@
     if (st === "unreachable") {
       return ["", '<div class="gate-box gate-warn" role="alert"><h2>Couldn’t reach the login service</h2>' +
         "<p>" + (S.why ? esc(S.why) + " " : "") + "Your membership is checked by our login service (Memberstack), and it didn’t load. " +
-        "That’s usually a content blocker — <b>disable content blockers for dfsradar.com</b>, or retry.</p>" +
+        "That’s usually a content blocker: <b>disable content blockers for dfsradar.com</b>, or retry.</p>" +
         '<div class="gate-acts"><button type="button" class="gate-btn" data-gate-retry>Retry</button>' +
         '<span class="gate-sub">Still stuck? <a href="' + esc(location.pathname) + '">Reload the page</a> after allowing the site.</span></div></div>'];
     }
@@ -191,7 +191,7 @@
     if (st === "lapsed") {
       var em = email(), ended = S.plan && String(S.plan.status || "").toUpperCase() === "CANCELED";
       var msg = ended
-        ? "Your " + esc(planName()) + " subscription" + (em ? " on <b>" + esc(em) + "</b>" : "") + " has ended — subscribe again below and the desks reopen right away."
+        ? "Your " + esc(planName()) + " subscription" + (em ? " on <b>" + esc(em) + "</b>" : "") + " has ended. Subscribe again below and the desks reopen right away."
         : "You’re logged in" + (em ? " as <b>" + esc(em) + "</b>" : "") + ", but this account doesn’t have DFSRADAR PRO or All-Access yet.";
       return ["is-note", '<div class="gate-note" role="status">' + msg + "</div>"];
     }
@@ -368,7 +368,7 @@
               var box = $("gate-status");
               if (box) {
                 box.className = "gate-status is-note"; box.hidden = false;
-                box.innerHTML = '<div class="gate-note" role="alert">Couldn’t open checkout — please try again, or log in first if you already have an account.</div>';
+                box.innerHTML = '<div class="gate-note" role="alert">Couldn’t open checkout. Please try again, or log in first if you already have an account.</div>';
               }
             });
           });

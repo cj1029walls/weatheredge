@@ -185,13 +185,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
   Promise.all([D.get(FN.url), D.get(FN.proUrl)]).then(function (r) {
     var d = r[0]; S.pro = r[1];
-    if (!d || !d.games) { document.getElementById("lede").textContent = "This week's forecasts couldn't be loaded — refresh in a minute."; document.getElementById("slots").innerHTML = ""; return; }
+    if (!d || !d.games) { document.getElementById("lede").textContent = "This week's forecasts couldn't be loaded. Refresh in a minute."; document.getElementById("slots").innerHTML = ""; return; }
     S.d = d;
     document.getElementById("wk").textContent = FN.week(d.games[0]) || "This week";
     var f = D.fresh(document.getElementById("fresh"), { built: d.generated, stale: d.stale, status: d.status, maxAgeH: 30 });
     if (f && f.level === "warn") { var st = document.getElementById("stale"); st.hidden = false; D.banner(st, f.text + ".", f.why); }
     if (!d.games.length) {
-      document.getElementById("lede").textContent = "No NFL games inside the forecast window right now — the next slate appears as its forecasts come into range.";
+      document.getElementById("lede").textContent = "No NFL games inside the forecast window right now. The next slate appears as its forecasts come into range.";
       document.getElementById("slots").innerHTML = ""; return;
     }
     document.getElementById("lede").textContent = summary(d);

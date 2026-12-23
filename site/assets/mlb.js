@@ -207,7 +207,7 @@
   function gameProps(g, ctx) {
     var head = '<div class="sec__h"><div><h3 class="sec__title">Props in this game</h3><p class="sec__sub">Our chance beside the books\' price as last pulled.</p></div>' +
       '<a class="sec__more" href="' + D.u("/props/mlb/") + "#game=" + encodeURIComponent(g.away + "@" + g.home) + '">Open in MLB props →</a></div>';
-    if (!ctx.pd) return head + '<div class="note">' + D.IC.info + "<div>Props load with the day's PRO card — check back after the morning build.</div></div>";
+    if (!ctx.pd) return head + '<div class="note">' + D.IC.info + "<div>Props load with the day's PRO card. Check back after the morning build.</div></div>";
     var pg = proGame(g, ctx.pd);
     if (!pg) return head + '<div class="note">' + D.IC.info + "<div>No props posted for this game yet.</div></div>";
     var bs = batters(pg).slice(0, 8);
@@ -220,7 +220,7 @@
       var free = bs.filter(function (b) { return ctx.freeKey && ctx.freeKey === b.player + "|" + b.game; })[0];
       var n = bs.length + ks.length;
       var t = free ? '<div class="tbl-wrap"><table class="tbl"><tbody>' + hrRow(free, true) + "</tbody></table>" + D.lockbar({ count: n - 1, what: "more prop" }) + "</div>"
-        : '<div class="tbl-wrap">' + D.lockbar({ title: n ? D.plural(n, "prop") + " priced in this game — unlock with PRO" : "Unlock this game's props with PRO" }) + "</div>";
+        : '<div class="tbl-wrap">' + D.lockbar({ title: n ? D.plural(n, "prop") + " priced in this game, unlocked with PRO" : "Unlock this game's props with PRO" }) + "</div>";
       return head + env + t;
     }
     var rows = bs.map(function (b) { return hrRow(b, false); }).join("");

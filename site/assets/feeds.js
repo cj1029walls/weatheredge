@@ -326,8 +326,8 @@
     var R = [];
     var dl = r.delay && r.delay.level && r.delay.level !== "clear";
     if (dl || (r.rain || 0) >= 30) R.push({ sev: r.delay && (r.delay.level === "likely" || r.delay.level === "severe") ? 4 : 2, icon: D.wx("rain"), tone: "warn",
-      title: "Rain risk: " + Math.max(r.rain || 0, (r.delay && r.delay.pct) || 0) + "%", sub: r.road ? "Road courses race on in the wet, on rain tires: grip changes, the race doesn't stop." : "Ovals don't race wet — a delay or a shortened race changes strategy.", short: "rain" });
-    if (isNum(r.temp) && r.temp >= 88) R.push({ sev: 2, icon: D.wx("hot"), tone: "warn", title: "Hot track: " + r.temp + "°", sub: "Slick, greasy track — tire wear and handling decide it.", short: r.temp + "°" });
+      title: "Rain risk: " + Math.max(r.rain || 0, (r.delay && r.delay.pct) || 0) + "%", sub: r.road ? "Road courses race on in the wet, on rain tires: grip changes, the race doesn't stop." : "Ovals don't race wet, so a delay or a shortened race changes strategy.", short: "rain" });
+    if (isNum(r.temp) && r.temp >= 88) R.push({ sev: 2, icon: D.wx("hot"), tone: "warn", title: "Hot track: " + r.temp + "°", sub: "A slick, greasy track: tire wear and handling decide it.", short: r.temp + "°" });
     if (isNum(r.gust) && r.gust >= 25) R.push({ sev: 1, icon: D.wx("wind"), tone: "cool", title: "Gusts to " + r.gust + " mph", sub: "Crosswinds unsettle cars in the corners.", short: "gusts" });
     if (!R.length) return out;
     R.sort(function (a, b) { return b.sev - a.sev; });

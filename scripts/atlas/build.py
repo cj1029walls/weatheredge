@@ -143,7 +143,7 @@ def mlb():
                          f"{hr[0]} home runs a game over {s[1]} games. Blowing in ({share(win, air)}%): "
                          f"{s[2]} runs and {hr[2]} home runs over {s[3]}.")
         elif air:
-            notes.append(f"Wind reaches 10+ mph in {share(blow, air)}% of open-air games here — "
+            notes.append(f"Wind reaches 10+ mph in {share(blow, air)}% of open-air games here, "
                          f"too few blowing straight out or straight in to compare the two.")
         s = split(g, [x for x in g if x["t"] >= 85], [x for x in g if x["t"] <= 60], "r")
         if s:
@@ -197,7 +197,7 @@ def football(sport, name, sub, games, dome, roof, lg_pts, months, gd, extra=None
             notes.append(line)
         else:
             notes.append(f"Wind reaches 15+ mph in {share(windy, air)}% of open-air games here"
-                         + (f" ({len(windy)} game{'s' if len(windy) != 1 else ''} — too few to compare)."
+                         + (f" ({len(windy)} game{'s' if len(windy) != 1 else ''}, too few to compare)."
                             if windy else "."))
         cold, mild = [x for x in air if x["t"] <= 40], [x for x in air if 55 <= x["t"] <= 75]
         s = split(air, cold, mild, "pts")
@@ -311,7 +311,7 @@ def pga():
                         bars=dict(title="Average wind by edition", unit=" mph",
                                   rows=[[y, round(statistics.mean(ws), 1), len(ws)] for y, ws in rows.items()]) if len(rows) > 1 else None,
                         notes=notes,
-                        model=f"Hole {h['n']} drawn from its par, yardage, dogleg and water — a sketch of how "
+                        model=f"Hole {h['n']} drawn from its par, yardage, dogleg and water: a sketch of how "
                               f"it plays, not a survey of the course.",
                         spec=dict(sport="pga", event=dict(hole=h), g={})))
     return out

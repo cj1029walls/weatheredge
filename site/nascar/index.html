@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>NASCAR Weather This Week — Race-Day Forecast | DFSRADAR</title>
-<meta name="description" content="This week&#x27;s NASCAR race-day weather: temperature, wind, rain and the hours through the race — plus how the track&#x27;s heat changes the handling that wins.">
+<meta name="description" content="This week&#x27;s NASCAR race-day weather: temperature, wind, rain and the hours through the race, plus how the track&#x27;s heat changes the handling that wins.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://dfsradar.com/nascar/">
 <meta name="theme-color" content="#2E3240">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DFSRADAR">
 <meta property="og:title" content="NASCAR Weather This Week — Race-Day Forecast | DFSRADAR">
-<meta property="og:description" content="This week&#x27;s NASCAR race-day weather: temperature, wind, rain and the hours through the race — plus how the track&#x27;s heat changes the handling that wins.">
+<meta property="og:description" content="This week&#x27;s NASCAR race-day weather: temperature, wind, rain and the hours through the race, plus how the track&#x27;s heat changes the handling that wins.">
 <meta property="og:url" content="https://dfsradar.com/nascar/">
 <meta property="og:image" content="https://dfsradar.com/og-card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -47,7 +47,7 @@
   </section>
 
   <section class="sec" id="hours-sec" hidden>
-    <div class="sec__h"><div><h2 class="sec__title">Through the race</h2><p class="sec__sub">Green-flag hour highlighted, times Eastern. A track that heats up or cools off mid-race changes grip — and the handling that wins.</p></div></div>
+    <div class="sec__h"><div><h2 class="sec__title">Through the race</h2><p class="sec__sub">Green-flag hour highlighted, times Eastern. A track that heats up or cools off mid-race changes grip, and the handling that wins.</p></div></div>
     <div class="card card--flat" style="padding:10px 14px" id="hours"></div>
   </section>
 
@@ -141,7 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("hours-sec").hidden = false;
         document.getElementById("hours").innerHTML = D.hourly(rc.hourly, [
           { k: "Temp", f: function (h) { return isNum(h.t) ? h.t + "°" : null; } },
-          { k: "Wind", f: function (h) { return isNum(h.w) ? h.w + " mph" : null; } },
+          { k: "Wind", f: function (h) { return isNum(h.w) ? h.w + '<span class="hide-sm"> mph</span>' : null; } },
           { k: "Rain", f: function (h) { return isNum(h.rain) ? h.rain + "%" : null; }, cls: function (h) { return D.rainCls(h.rain); } }], { full: true });
       }
     }

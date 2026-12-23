@@ -1,9 +1,15 @@
 name: CFB line-play dataset (one-off research)
 
 # Pulls the history the trench rebuild is tested on (scripts/cfb/line_dataset.py):
-# about 220 CollegeFootballData calls, once. Run by hand only.
+# about 220 CollegeFootballData calls, once. Run by hand only. "Bowls only" pulls
+# past bowls and playoff games instead (about 20 calls).
 on:
   workflow_dispatch:
+    inputs:
+      bowls:
+        description: "Bowls only"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -24,6 +30,6 @@ jobs:
       - name: Pull line-play stats
         env:
           CFBD_API_KEY: ${{ secrets.CFBD_API_KEY }}
-        run: python scripts/cfb/line_dataset.py
+        run: python scripts/cfb/line_dataset.py ${{ inputs.bowls && '--bowls' || '' }}
       - name: Commit the dataset
-        run: bash scripts/ci/commit_push.sh "CFB line-play dataset" data/cfb/line_games.csv.gz data/cfb/line_weights.json
+        run: bash scripts/ci/commit_push.sh "CFB line-play dataset" data/cfb/line_games.csv.gz data/cfb/line_weights.json "?data/cfb/line_bowls.csv.gz"

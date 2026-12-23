@@ -130,7 +130,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   Promise.all([D.get(FC.url), D.get(FC.proUrl)]).then(function (r) {
     var d = r[0], pro = r[1];
-    if (!d || !d.games) { document.getElementById("lede").textContent = "This week's forecasts couldn't be loaded — refresh in a minute."; document.getElementById("days").innerHTML = ""; return; }
+    if (!d || !d.games) { document.getElementById("lede").textContent = "This week's forecasts couldn't be loaded. Refresh in a minute."; document.getElementById("days").innerHTML = ""; return; }
     S.d = d;
     var bowls = d.label === "Bowl season";
     document.getElementById("wk").textContent = FC.week(d) || "This week";
@@ -139,7 +139,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var f = D.fresh(document.getElementById("fresh"), { built: d.generated, stale: d.stale, status: d.status, maxAgeH: 30 });
     if (f && f.level === "warn") {
       var st = document.getElementById("stale"); st.hidden = false;
-      D.banner(st, f.text + " — forecasts may have shifted since.", "Our college data source (CollegeFootballData) stopped answering, so this week's slate hasn't rebuilt. Forecasts older than a day or two can miss a change in the weather — check back after the next refresh.");
+      D.banner(st, f.text + ". Forecasts may have shifted since.", "Our college data source (CollegeFootballData) stopped answering, so this week's slate hasn't rebuilt. Forecasts older than a day or two can miss a change in the weather. Check back after the next refresh.");
     }
     var c = d.counts || {};
     var ahead = d.games.filter(function (g) { return FC.phase(g) === "pre"; }), open = ahead.filter(function (g) { return !g.dome; });
@@ -163,7 +163,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var pn = document.getElementById("props-note");
     if (pro && pro.over) document.getElementById("props-band").hidden = true;      // regular season only: nothing to open in bowl season
     if (pro && (pro.paused || pro.stale)) pn.innerHTML = '<div class="note note--warn">' + D.IC.warn + "<div><b>The trench board is paused this week.</b> " + esc((pro.status && pro.status.reason) || "Our college data source isn't answering.") + " The record and the wind study are still up.</div></div>";
-    else if (pro && pro.leans && pro.leans.length) pn.innerHTML = '<div class="note note--cyan">' + D.IC.info + "<div><b>" + D.plural(pro.leans.length, "rushing lean") + "</b> on the board this week — the top one is free.</div></div>";
+    else if (pro && pro.leans && pro.leans.length) pn.innerHTML = '<div class="note note--cyan">' + D.IC.info + "<div><b>" + D.plural(pro.leans.length, "rushing lean") + "</b> on the board this week. The top one is free.</div></div>";
     renderAll(); route();
   });
 });
