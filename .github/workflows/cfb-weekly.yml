@@ -2,6 +2,13 @@ name: CFB weekly slate build
 
 on:
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: "Leave at 1. A build that fails starts itself again as 2, then 3"
+        default: "1"
+      weather_first:
+        description: "nws = ask the National Weather Service before Open-Meteo"
+        default: ""
   # Started by the Clock workflow (scripts/ci/clock.py): 5:37 AM Eastern every
   # day, plus Saturday refreshes at 10:22 AM (before the noon kicks) and
   # 2:22 PM (before the 3:30 window). GitHub delivers `schedule:` triggers
@@ -24,6 +31,7 @@ jobs:
     env:
       CFBD_API_KEY: ${{ secrets.CFBD_API_KEY }}
       OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
+      WX_FIRST: ${{ inputs.weather_first }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -84,6 +92,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run publish.yml -R "$GITHUB_REPOSITORY" --ref main
+      - name: Try again on another machine
+        # Most failures belong to the machine, not the build: a data service that
+        # limits each address refuses one GitHub machine and answers the next.
+        if: ${{ !cancelled() && (steps.free.outcome == 'failure' || steps.pro.outcome == 'failure') && inputs.attempt != '3' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+        run: gh workflow run cfb-weekly.yml -R "$GITHUB_REPOSITORY" --ref main -f attempt=$((ATTEMPT + 1))
       - name: Report
         if: ${{ !cancelled() }}
         run: >-

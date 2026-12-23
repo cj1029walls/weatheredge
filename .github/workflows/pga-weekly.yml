@@ -2,6 +2,13 @@ name: PGA weekly build
 
 on:
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: "Leave at 1. A build that fails starts itself again as 2, then 3"
+        default: "1"
+      weather_first:
+        description: "nws = ask the National Weather Service before Open-Meteo"
+        default: ""
   # Started by the Clock workflow (scripts/ci/clock.py) at 5:52 AM Eastern
   # every day. The schedule below is only a fallback for a stopped clock
   # (GitHub delivers it 5-10 hours late).
@@ -30,6 +37,7 @@ jobs:
         continue-on-error: true
         env:
           OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
+          WX_FIRST: ${{ inputs.weather_first }}
         run: python scripts/pga/weekly_build.py
       - name: Mark free page stale
         if: steps.free.outcome == 'failure'
@@ -72,6 +80,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run publish.yml -R "$GITHUB_REPOSITORY" --ref main
+      - name: Try again on another machine
+        # Most failures belong to the machine, not the build: a data service that
+        # limits each address refuses one GitHub machine and answers the next.
+        if: ${{ !cancelled() && (steps.free.outcome == 'failure' || steps.pro.outcome == 'failure') && inputs.attempt != '3' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+        run: gh workflow run pga-weekly.yml -R "$GITHUB_REPOSITORY" --ref main -f attempt=$((ATTEMPT + 1))
       - name: Report
         if: ${{ !cancelled() }}
         run: >-

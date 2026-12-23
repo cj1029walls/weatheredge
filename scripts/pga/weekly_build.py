@@ -94,8 +94,9 @@ def main():
                                 tz=TZ.get(current["tz"], "local"), dates=dates(current), r1=current["r1"], end=current["end"])
         opens = r1 - timedelta(days=WINDOW)
         if today >= opens:
-            fc = get_json(W.om(FC_URL.format(lat=current["lat"], lon=current["lon"],
-                                             tz=current["tz"].replace("/", "%2F"))))
+            url = FC_URL.format(lat=current["lat"], lon=current["lon"], tz=current["tz"].replace("/", "%2F"))
+            dusk = datetime(r1.year, r1.month, r1.day, 18, tzinfo=ZoneInfo(current["tz"]))      # round 1 at the least
+            fc = W.forecast(get_json, url, current["lat"], current["lon"], current["tz"], dusk)
             h = fc["hourly"]
             snowfall = h.get("snowfall") or [None] * len(h["time"])
             by_day = {}

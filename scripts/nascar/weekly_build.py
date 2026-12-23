@@ -106,12 +106,11 @@ def main():
                     date=nxt["date"], day=rdate.strftime("%A, %B %-d"),
                     time=clock(et) if et else "Time TBA", tba=not et, inWindow=False)
         if today >= opens:
-            fc = get_json(W.om(FC_URL.format(lat=nxt["lat"], lon=nxt["lon"],
-                                             tz=nxt["tz"].replace("/", "%2F"))))
-            h = fc["hourly"]
             # green flag in track-local wall clock
             et_h, et_m = map(int, (et or TBA_ET).split(":"))
             green = datetime(rdate.year, rdate.month, rdate.day, et_h, et_m, tzinfo=ET)
+            url = FC_URL.format(lat=nxt["lat"], lon=nxt["lon"], tz=nxt["tz"].replace("/", "%2F"))
+            h = W.forecast(get_json, url, nxt["lat"], nxt["lon"], nxt["tz"], green + timedelta(hours=3))["hourly"]
             local = green.astimezone(ZoneInfo(nxt["tz"]))
             want = local.strftime("%Y-%m-%dT%H")
             idx = next((i for i, t in enumerate(h["time"]) if t.startswith(want)), None)

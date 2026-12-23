@@ -83,7 +83,7 @@ def field_board(players, names, n, year, here):
     if not rated:
         return []
     mean = statistics.mean(s for _, s in rated)
-    return sorted(((p, s, chance(s, mean, n)) for p, s in rated), key=lambda t: -t[2])
+    return sorted(((p, s, chance(s, mean, n)) for p, s in rated), key=lambda t: (-t[2], t[0]))
 
 
 def test(deep, since=2020, picks=5):

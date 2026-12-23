@@ -44,6 +44,9 @@ Each model file says how it was tested and what failed. Calls are archived when 
 - **`daily.yml`** MLB, four times a day. Its four files (`site/data.json`, `accuracy.json`,
   `pro/data.json`, `pro/record.json`) are deployed but not committed.
 - **`nfl-weekly.yml` `cfb-weekly.yml` `pga-weekly.yml` `nascar-weekly.yml`** daily.
+- A sport build that fails starts itself again on another machine, twice at most. Forecasts
+  come from Open-Meteo, or from the National Weather Service when Open-Meteo refuses
+  (`scripts/wx.py`); a game neither can reach keeps its last forecast.
 - **`publish.yml`** redeploys after a build commits or a page changes, carrying the live MLB
   files forward. `scripts/ci/prepare_site.py` stamps versions, the sitemap and the forecast
   text into the pages on the way out.

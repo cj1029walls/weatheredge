@@ -112,7 +112,7 @@ def main():
         ng = [r[2] for r in here if r[1] >= NG_YEAR]
         hist.append(dict(driver=d, starts=len(here), avgFin=avg(fins), best=min(fins), top5=sum(1 for f in fins if f <= 5),
                          ngStarts=len(ng), ngAvg=avg(ng), last=[dict(y=r[1], pos=r[2]) for r in here[-4:]][::-1]))
-    hist.sort(key=lambda b: (b["ngAvg"] if b["ngAvg"] is not None else b["avgFin"] + 5))
+    hist.sort(key=lambda b: (b["ngAvg"] if b["ngAvg"] is not None else b["avgFin"] + 5, b["avgFin"], b["driver"]))
     hist = hist[:30]
 
     def why(b):

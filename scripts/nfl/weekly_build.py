@@ -164,11 +164,11 @@ def load_upcoming(window_days=8):
 
 
 _FC = {}
-def forecast(meta):
+def forecast(meta, until):
     k = meta["name"]
-    if k not in _FC:
-        _FC[k] = get_json(wx.om(FC_URL.format(lat=meta["lat"], lon=meta["lon"],
-                                              tz=meta["tz"].replace("/", "%2F"))))
+    if not wx.reaches(_FC.get(k), until):
+        url = FC_URL.format(lat=meta["lat"], lon=meta["lon"], tz=meta["tz"].replace("/", "%2F"))
+        _FC[k] = wx.forecast(get_json, url, meta["lat"], meta["lon"], meta["tz"], until)
         time.sleep(1)
     return _FC[k]
 
@@ -259,7 +259,7 @@ def main():
     upcoming = [] if args.offline else load_upcoming()
     totals = {} if args.offline else fetch_book_totals()
 
-    games = []
+    games, held, before = [], [], wx.last_page(OUT)
     for r in upcoming:
         home, away = r["home_team"], r["away_team"]
         site = home
@@ -292,7 +292,17 @@ def main():
         roof = meta["roof"]
         dome = roof == "dome" or (roof == "retract")   # retractables default closed for NFL
 
-        fc = forecast(meta)
+        gid = f"{away.lower()}-{home.lower()}-{day.replace('-','')}"
+        try:
+            fc = forecast(meta, kick_local + timedelta(hours=3))
+        except Exception:
+            # Open-Meteo is refusing and the backup covers the United States only:
+            # a game in London keeps the forecast it had
+            if gid not in before:
+                raise
+            games.append(before[gid])
+            held.append(f"{away}@{home}")
+            continue
         h = fc["hourly"]
         want = f"{kick_local.strftime('%Y-%m-%d')}T{local_h:02d}"
         idx = next((i for i, t in enumerate(h["time"]) if t.startswith(want)), None)
@@ -362,7 +372,7 @@ def main():
                       {"along": "down the field axis", "cross": "crosswind",
                        "angled": "quartering wind"}[wc])
         games.append(dict(
-            id=f"{away.lower()}-{home.lower()}-{day.replace('-','')}",
+            id=gid,
             away=away, home=home, week=r.get("week"),
             stadium=(meta["name"] + (f" · {meta['city']}" if meta.get("city") else "")
                      + (" · roof closed" if dome and roof != "dome" else "")),
@@ -396,6 +406,8 @@ def main():
         ))
         if dome:
             games[-1]["pts"] = 0
+
+    wx.held_ok(held, len(games))
 
     # slate brief
     parts = []

@@ -302,7 +302,7 @@
       '<p class="fine"><b>Informational only, not betting advice.</b> Weather tendencies are tendencies, not guarantees; every number shows its sample size so you can judge it. ' +
       "Prices shown are the sportsbooks' numbers at the time we pulled them, not ours, and can move. " +
       "21+. If gambling is a problem for you, call <b style=\"white-space:nowrap\">1-800-GAMBLER</b>.</p>" +
-      '<p class="fine"><b>Where the data comes from.</b> Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Baseball history: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. ' +
+      '<p class="fine"><b>Where the data comes from.</b> Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> and the <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a>. Baseball history: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. ' +
       'NFL history from <a href="https://github.com/nflverse" target="_blank" rel="noopener">nflverse</a>, college football from <a href="https://collegefootballdata.com" target="_blank" rel="noopener">CollegeFootballData</a>. Track and field maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>' +
       "</div>";
   }

@@ -222,10 +222,10 @@ def venue_meta(vid):
 
 
 _FC = {}
-def forecast(lat, lon):
+def forecast(lat, lon, until):
     k = (round(lat, 3), round(lon, 3))
-    if k not in _FC:
-        _FC[k] = get_json(wx.om(FC_URL.format(lat=lat, lon=lon)))
+    if not wx.reaches(_FC.get(k), until):
+        _FC[k] = wx.forecast(get_json, FC_URL.format(lat=lat, lon=lon), lat, lon, "UTC", until)
         time.sleep(0.8)
     return _FC[k]
 
@@ -237,6 +237,8 @@ def prefetch_forecasts(points, size=40):
     TLS handshakes on a Saturday slate; when each stalls for the 45-second
     timeout, as they did on Sept 25, 2026, the build cannot finish inside
     the job's time limit. Any batch that fails is left to forecast()."""
+    if wx.nws_first():
+        return
     todo, seen = [], set()
     for lat, lon in points:
         k = (round(lat, 3), round(lon, 3))
@@ -249,7 +251,7 @@ def prefetch_forecasts(points, size=40):
         url = FC_URL.format(lat=",".join(str(p[1]) for p in chunk),
                             lon=",".join(str(p[2]) for p in chunk))
         try:
-            res = get_json(wx.om(url))
+            res = get_json(wx.om(url), tries=2)
         except Exception as e:
             print(f"    forecast batch of {len(chunk)} failed ({e}) — fetching those one by one")
             continue
@@ -399,7 +401,7 @@ def main():
             pts.append((meta["latitude"], meta["longitude"]))
     prefetch_forecasts(pts)
 
-    games, skipped = [], []
+    games, skipped, held, before = [], [], [], wx.last_page(OUT)
     for g in upcoming:
         home, away = gv(g, "homeTeam", "home_team"), gv(g, "awayTeam", "away_team")
         vid = gv(g, "venueId", "venue_id")
@@ -425,7 +427,16 @@ def main():
         et_dt = utc.astimezone(ET)
         tbd = bool(gv(g, "startTimeTBD", "start_time_tbd"))
 
-        fc = forecast(lat, lon)
+        try:
+            fc = forecast(lat, lon, utc + timedelta(hours=3))
+        except Exception:
+            # Open-Meteo is refusing, and the backup sees a week ahead and the United
+            # States only: this game keeps the forecast it had
+            if str(g["id"]) not in before:
+                raise
+            games.append(before[str(g["id"])])
+            held.append(f"{away} at {home}")
+            continue
         h = fc["hourly"]
         want = utc.strftime("%Y-%m-%dT%H")
         idx = next((i for i, t in enumerate(h["time"]) if t.startswith(want)), None)
@@ -533,6 +544,7 @@ def main():
 
     if skipped:
         print(f"::warning title=CFB games missing from the page::{'; '.join(skipped)}")
+    wx.held_ok(held, len(games))
 
     parts = []
     live = [g for g in games if not g["dome"]]

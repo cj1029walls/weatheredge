@@ -169,11 +169,13 @@ def innings(s):
 _FC = {}
 
 
-def get_forecast(meta):
-    if meta["name"] not in _FC:
-        _FC[meta["name"]] = get_json(W.om(FC_URL.format(lat=meta["lat"], lon=meta["lon"], tz=meta["tz"].replace("/", "%2F"))))
+def get_forecast(meta, until):
+    k = meta["name"]
+    if not W.reaches(_FC.get(k), until):
+        url = FC_URL.format(lat=meta["lat"], lon=meta["lon"], tz=meta["tz"].replace("/", "%2F"))
+        _FC[k] = W.forecast(get_json, url, meta["lat"], meta["lon"], meta["tz"], until)
         time.sleep(0.5)
-    return _FC[meta["name"]]
+    return _FC[k]
 
 
 def roof_closed(meta, temp, precip_prob):
@@ -205,7 +207,7 @@ def build_game(g, hist, worth, model, lines, people, prior, now):
     meta = PARKS[home]
     utc = datetime.fromisoformat(g["gameDate"].replace("Z", "+00:00"))
     et, tz = utc.astimezone(ET), ZoneInfo(meta["tz"])
-    h = get_forecast(meta)["hourly"]
+    h = get_forecast(meta, utc + timedelta(hours=3))["hourly"]
     first = utc.astimezone(tz).strftime("%Y-%m-%dT%H")
     idx = next((i for i, t in enumerate(h["time"]) if t.startswith(first)), None)
     if idx is None:

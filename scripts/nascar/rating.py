@@ -77,7 +77,7 @@ def field_board(drivers, names, ttype, track, type_of):
         s = rate(drivers.get(d) or [], ttype, track, type_of)
         if s is not None:
             out.append((d, s, chance(s, ttype == "SS"), chance(s, ttype == "SS", CURVE5)))
-    return sorted(out, key=lambda t: -t[1])
+    return sorted(out, key=lambda t: (-t[1], t[0]))
 
 
 def _runs(deep):

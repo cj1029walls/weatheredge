@@ -176,7 +176,7 @@ def main():
             continue
         course.append(dict(player=p, starts=len(h), avgFin=round(sum(r[2] for r in h) / len(h), 1), best=min(r[2] for r in h),
                            top20=sum(1 for r in h if r[2] <= rating.TOP), last=[result(r) for r in h[-4:]][::-1]))
-    course.sort(key=lambda c: (-c["top20"] / (c["starts"] + 2), c["avgFin"]))
+    course.sort(key=lambda c: (-c["top20"] / (c["starts"] + 2), c["avgFin"], c["player"]))
     course = course[:30]
 
     leans = []
