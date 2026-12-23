@@ -5,9 +5,9 @@ name: Clock
 #
 # GitHub delivers `schedule:` triggers for this repository hours late, so the
 # builds no longer hang on any one of them: whenever a tick does arrive, the
-# script starts whatever has come due since. For to-the-minute timing, have an
-# outside scheduler (cron-job.org or similar) call this workflow every 10-15
-# minutes:
+# script starts whatever has come due since, then waits for the pre-game builds
+# due in the next few hours. For to-the-minute timing all day, have an outside
+# scheduler (cron-job.org or similar) call this workflow every 10-15 minutes:
 #   POST https://api.github.com/repos/cj1029walls/weatheredge/actions/workflows/clock.yml/dispatches
 #   headers  Authorization: Bearer <fine-grained token: this repo, Actions read+write>
 #            Accept: application/vnd.github+json
@@ -26,8 +26,9 @@ permissions:
   actions: write      # start the build workflows, cancel a stuck run
   contents: read
 
-# One tick at a time: a tick that arrives while another is running waits for
-# it (and is replaced if a newer one arrives meanwhile).
+# One tick at a time: a tick that arrives while another is up waits for it
+# (and is replaced if a newer one arrives meanwhile), so on a game day the next
+# one takes over the moment this one ends.
 concurrency:
   group: clock
   cancel-in-progress: false
@@ -35,7 +36,7 @@ concurrency:
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 345      # a tick stays up for the pre-game builds due in the next 5.5 hours (WAIT_H)
     steps:
       - uses: actions/checkout@v5
         with:

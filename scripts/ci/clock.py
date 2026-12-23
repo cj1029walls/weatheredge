@@ -27,6 +27,12 @@ outside pinger calling the workflow -- this script:
      red X is that email. At most one alarm every ALARM_EVERY_H hours, so a
      long outage is a few emails, not one every half hour.)
 
+  4. WAITS FOR THE BUILDS AHEAD. GitHub delivers a tick every three to eight
+     hours, so the refresh before a kickoff used to depend on luck. If a
+     pre-game build is due in the next WAIT_H hours, the tick stays up and
+     starts it on time. Ticks that arrive meanwhile queue behind it, so on a
+     game day one hands over to the next. No games ahead: it ends at once.
+
 The sport workflows keep one `schedule:` line each as a fallback: if this
 clock ever stops, they still run once a day, late.
 
@@ -93,6 +99,7 @@ SKIP_IF_STARTING = {"odds-props.yml": "daily.yml"}
 # two hours before each group of today's kickoffs. The table above is what is
 # used when the slate can't be read, and for college Saturdays in the regular season.
 KICKOFFS = {"nfl-weekly.yml": "/nfl/data.json", "cfb-weekly.yml": "/cfb/data.json"}
+WAIT_H = 5.5            # clock.yml's timeout-minutes must be a little more than this
 
 # workflow -> minutes without any progress after which a run is stuck.
 # daily.yml: build <= 30 min, deploy <= 10, report <= 5. publish.yml: one job,
@@ -227,6 +234,39 @@ def dispatch(wf, when, late_h):
     except Exception as e:
         note("warning", "clock", f"could not start {wf}: {e}")
         return False
+
+
+def ahead(now_et, until, fetch=None):
+    """When the next build that has to beat a game is due today, or None: before
+    football kickoffs, and MLB's midday and evening builds on days with games."""
+    fetch, best = fetch or fetch_feed, None
+    for wf in [*KICKOFFS, "daily.yml"]:
+        if wf == "daily.yml":
+            try:
+                slate = fetch("/data.json")
+            except Exception:
+                continue
+            if not slate.get("games") or slate.get("date") != now_et.strftime("%Y-%m-%d"):
+                continue
+        for days, hhmm, _ in pregame(wf, SLOTS[wf], now_et, fetch):
+            if now_et.weekday() not in days or (days == EVERY and (wf in KICKOFFS or hhmm < "09:00")):
+                continue
+            h, m = (int(x) for x in hhmm.split(":"))
+            due = now_et.replace(hour=h, minute=m, second=0, microsecond=0)
+            if now_et < due <= until and (best is None or due < best):
+                best = due
+    return best
+
+
+def wait_for_games(end, now=lambda: datetime.now(ET), sleep=time.sleep, fetch=None, runs=runs_of, start=dispatch):
+    """Stay up for the pre-game builds due before `end`, starting each on time."""
+    while due := ahead(now(), end, fetch):
+        print(f"waiting for the {due.strftime('%-I:%M %p ET')} build")
+        while (left := (due - now()).total_seconds()) > 0:
+            sleep(min(left + 5, 600))
+        _RUNS.clear()
+        for wf, when, late_h in due_now(now(), runs, fetch):
+            start(wf, when, late_h)
 
 
 # ------------------------------------------------------------ 2. stuck runs
@@ -396,7 +436,17 @@ def main():
             f.write(f"- tick {now_et.strftime('%a %-I:%M %p ET')}: started {', '.join(started) or 'nothing'}"
                     f"{'; cancelled ' + str(len(gone)) + ' stuck run(s)' if gone else ''}"
                     f"{'; ' + str(len(old)) + ' feed(s) or build(s) need a look' if old else ''}\n")
-    sys.exit(1 if fail else 0)
+    end = now_et + timedelta(hours=WAIT_H)
+    if DRY or not fail:
+        if not DRY:
+            wait_for_games(end)
+        return
+    if ahead(now_et, end):          # the red run is the alarm, so it can't wait: a fresh one does
+        try:
+            gh("workflow", "run", "clock.yml", "-R", REPO, "--ref", "main")
+        except Exception as e:
+            note("warning", "clock", f"could not hand over to a new tick: {e}")
+    sys.exit(1)
 
 
 if __name__ == "__main__":
