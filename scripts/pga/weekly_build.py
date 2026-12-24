@@ -11,7 +11,7 @@ Schedule is curated in scripts/pga/schedule.py — no API dependency.
 
 No third-party dependencies.
 """
-import functools, json, os, re, statistics, sys, time, urllib.request
+import functools, json, os, re, statistics, sys
 from datetime import datetime, timedelta
 
 print = functools.partial(print, flush=True)
@@ -23,14 +23,9 @@ import wx as W
 
 OUT = os.path.join(ROOT, "site", "pga", "data.json")
 
-FC_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-          "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,cloud_cover,"
-          "precipitation_probability,relative_humidity_2m,snowfall"
-          "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone={tz}&forecast_days=16")
-
 from zoneinfo import ZoneInfo
 ET = ZoneInfo("America/New_York")  # real Eastern time: a fixed UTC-4 is an hour off from Nov 1 (DST ends)
-WINDOW = 15                        # days ahead the forecast reaches
+WINDOW = 7                         # days before round 1 that its forecast first posts
 TZ = {"America/New_York": "ET", "America/Toronto": "ET", "America/Kentucky/Louisville": "ET", "America/Chicago": "CT",
       "America/Denver": "MT", "America/Phoenix": "MST", "America/Los_Angeles": "PT"}
 
@@ -44,27 +39,29 @@ def dates(e):
     return f"{a.strftime('%b %-d')}–{b.strftime('%-d') if a.month == b.month else b.strftime('%b %-d')}"
 
 
-def get_json(url, tries=5):
-    for i in range(tries):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "dfsradar-build/1.0"})
-            with urllib.request.urlopen(req, timeout=45) as r:
-                return json.loads(r.read())
-        except Exception as e:
-            if i == tries - 1:
-                raise
-            time.sleep(8 * (i + 1))
-            print(f"    retry {i+1}/{tries}: {e}")
-
-
 def wave_stats(rows):
     """rows: list of (hour, temp, wind, gust, rain, cloud)"""
     if not rows:
         return None
+    gusts = [r[3] for r in rows if r[3] is not None]             # none on file for most courses abroad
     return dict(wind=round(statistics.mean(r[2] for r in rows)),
-                gust=round(max(r[3] for r in rows)),
+                gust=round(max(gusts)) if gusts else None,
                 temp=round(statistics.mean(r[1] for r in rows)),
                 rain=round(max((r[4] or 0) for r in rows)))
+
+
+def round_hours(event, d):
+    """6 AM to 7 PM at the course that day, as (hour, temp, wind, gust, rain, cloud, snow);
+    empty when the forecast doesn't reach it yet. Each round comes whole from one service."""
+    dusk = datetime(d.year, d.month, d.day, 19, tzinfo=ZoneInfo(event["tz"]))
+    try:
+        h = W.forecast(event["lat"], event["lon"], event["tz"], dusk)["hourly"]
+    except W.TooFar:
+        return []
+    rows = [(int(t[11:13]), h["temperature_2m"][i], h["wind_speed_10m"][i], h["wind_gusts_10m"][i],
+             h["precipitation_probability"][i], h["cloud_cover"][i], h["snowfall"][i])
+            for i, t in enumerate(h["time"]) if t[:10] == d.isoformat() and 6 <= int(t[11:13]) <= 19]
+    return [r for r in rows if None not in r[1:3]]
 
 
 def atlas(course):
@@ -92,29 +89,14 @@ def main():
         payload["event"] = dict(hole=current.get("hole"), name=current["name"], course=current["course"],
                                 city=current["city"], team=team, small=small, pairs=bool(current.get("pairs")),
                                 tz=TZ.get(current["tz"], "local"), dates=dates(current), r1=current["r1"], end=current["end"])
-        opens = r1 - timedelta(days=WINDOW)
+        opens, days = r1 - timedelta(days=WINDOW), [r1 + timedelta(days=i) for i in range((end - r1).days + 1)]
+        by_day = {d: round_hours(current, d) for d in days if today >= opens and d >= today}
+        if today < r1 and today >= opens and not by_day[r1]:
+            opens = today + timedelta(days=1)              # neither service sees that far this morning
         if today >= opens:
-            url = FC_URL.format(lat=current["lat"], lon=current["lon"], tz=current["tz"].replace("/", "%2F"))
-            dusk = datetime(r1.year, r1.month, r1.day, 18, tzinfo=ZoneInfo(current["tz"]))      # round 1 at the least
-            fc = W.forecast(get_json, url, current["lat"], current["lon"], current["tz"], dusk)
-            h = fc["hourly"]
-            snowfall = h.get("snowfall") or [None] * len(h["time"])
-            by_day = {}
-            for i, t in enumerate(h["time"]):
-                d, hr = t[:10], int(t[11:13])
-                if not (6 <= hr <= 19):
-                    continue
-                vals = (hr, h["temperature_2m"][i], h["wind_speed_10m"][i],
-                        h["wind_gusts_10m"][i], h["precipitation_probability"][i],
-                        h["cloud_cover"][i], snowfall[i])
-                if any(v is None for v in vals[1:4]):
-                    continue
-                by_day.setdefault(d, []).append(vals)
-
             early, late = ("early starters", "late starters") if small else ("morning wave", "afternoon wave")
-            d, ri = r1, 0
-            while d <= end:
-                rows = by_day.get(d.isoformat(), [])
+            for ri, d in enumerate(days):
+                rows = by_day.get(d) or []
                 rd = dict(name=f"{'Day' if team else 'Round'} {ri + 1} · {d.strftime('%a')}",
                           date=d.strftime("%a %b %-d"), inWindow=bool(rows))
                 if rows:
@@ -155,8 +137,6 @@ def main():
                                 t = t.replace("wave get ", "wave gets ").replace("wave carry ", "wave carries ")
                             rd["waveEdge"]["txt"] = t[0].upper() + t[1:]
                 payload["rounds"].append(rd)
-                d += timedelta(days=1)
-                ri += 1
 
             # brief
             parts = []
@@ -165,7 +145,7 @@ def main():
                 windy = max(inw, key=lambda r: r["wind"])
                 if windy["wind"] >= 12:
                     parts.append(f"{windy['name'].split(' · ')[0]} is the wind day: "
-                                 f"{windy['wind']} mph average, gusts to {windy['gust']}.")
+                                 f"{windy['wind']} mph average" + (f", gusts to {windy['gust']}." if windy["gust"] else "."))
                 edges = [r for r in inw if r.get("waveEdge")]
                 for r in edges[:2]:
                     parts.append(f"{r['name'].split(' · ')[0]}: {r['waveEdge']['txt']}.")

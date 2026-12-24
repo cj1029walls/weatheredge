@@ -222,8 +222,8 @@ def event_wind(key, y, d0, d1, cache):
     ck = f"{lat},{lon}:{d0}"
     if ck in cache:
         return cache[ck]
-    if _WX_FAILS[0] >= 6:          # archive API unresponsive — skip for this run,
-        return None                # cache stays clean so next run backfills
+    if not W.paid() or _WX_FAILS[0] >= 6:      # no key for the archive, or it isn't answering:
+        return None                            # the cache stays clean, so a later run fills it in
     try:
         j = get_json(W.om(ARC_URL.format(lat=lat, lon=lon, d0=d0, d1=d1,
                                          tz=tz.replace("/", "%2F"))), tries=1, timeout=20)

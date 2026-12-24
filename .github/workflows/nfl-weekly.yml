@@ -6,9 +6,6 @@ on:
       attempt:
         description: "Leave at 1. A build that fails starts itself again as 2, then 3"
         default: "1"
-      weather_first:
-        description: "nws = ask the National Weather Service before Open-Meteo"
-        default: ""
   # Started by the Clock workflow (scripts/ci/clock.py): 5:23 AM Eastern every
   # day, plus a refresh before each kickoff window (Thu 6:07 PM, Sun 11:07 AM
   # and 3:07 PM, Mon 6:07 PM). GitHub delivers `schedule:` triggers here 5-10
@@ -42,8 +39,6 @@ jobs:
         continue-on-error: true
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
-          WX_FIRST: ${{ inputs.weather_first }}
         run: python scripts/nfl/weekly_build.py
       - name: Mark free slate stale
         if: steps.free.outcome == 'failure'

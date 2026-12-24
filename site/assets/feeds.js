@@ -305,7 +305,7 @@
     d.rounds.forEach(function (r) {
       if (!r.inWindow) return;
       var R = [];
-      if (isNum(r.gust) && r.gust >= 25 || isNum(r.wind) && r.wind >= 15) R.push({ sev: 3, icon: D.wx("wind"), tone: "cool", title: (r.wind || 0) + " mph, gusts " + (r.gust || "—"), sub: "Scoring climbs and ball-strikers separate.", short: "gusts " + r.gust });
+      if (isNum(r.gust) && r.gust >= 25 || isNum(r.wind) && r.wind >= 15) R.push({ sev: 3, icon: D.wx("wind"), tone: "cool", title: (r.wind || 0) + " mph" + (isNum(r.gust) ? ", gusts " + r.gust : " wind"), sub: "Scoring climbs and ball-strikers separate.", short: isNum(r.gust) ? "gusts " + r.gust : r.wind + " mph" });
       if ((r.rain || 0) >= 40 || r.delay === "likely" || r.delay === "severe") R.push({ sev: 3, icon: D.wx("rain"), tone: "warn", title: "Rain: " + r.rain + "%", sub: "Soft greens and possible delays.", short: r.rain + "% rain" });
       if (isNum(r.temp) && r.temp <= 50) R.push({ sev: 1, icon: D.wx("cold"), tone: "cool", title: "Cold: " + r.temp + "°", sub: "The ball won't fly as far.", short: r.temp + "°" });
       if (!R.length) return;

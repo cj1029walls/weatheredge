@@ -116,6 +116,8 @@ def stadium_weather(meta, years):
 
 
 def main():
+    if not W.archive_open("data/nfl/stadiums_history.json stays as it is"):
+        return
     games = load_games()
     by_team = {}
     for g in games:

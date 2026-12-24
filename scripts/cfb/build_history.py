@@ -44,9 +44,12 @@ its points, so a CFBD gap can never shrink the dataset.
 
 No third-party dependencies.
 """
-import functools, json, os, statistics, time, urllib.request
+import functools, json, os, statistics, sys, time, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import wx as W                                       # noqa: E402
 
 print = functools.partial(print, flush=True)
 
@@ -320,7 +323,7 @@ def venue_weather(meta, years):
             end = (date.today() - timedelta(days=3)).isoformat()
         url = ARCHIVE_URL.format(lat=meta["lat"], lon=meta["lon"],
                                  start=f"{chunk[0]}-08-01", end=end)
-        data = fetch(url, tries=5, backoff_429=180)
+        data = fetch(W.om(url), tries=5, backoff_429=180)
         h = data["hourly"]
         for t, temp, ws in zip(h["time"], h["temperature_2m"], h["wind_speed_10m"]):
             out[t[:13]] = (temp, ws)
@@ -334,6 +337,8 @@ def _mean_of(rows, key, nd=1):
 
 
 def main():
+    if not W.archive_open("data/cfb/venues_history.json stays as it is"):
+        return
     seasons = list(range(FIRST_SEASON, LAST_SEASON + 1))
     venues, venue_yr = load_p4_venues()
     games, lines = load_games_and_lines(set(venues), seasons)

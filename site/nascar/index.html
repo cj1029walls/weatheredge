@@ -120,7 +120,7 @@ document.addEventListener("DOMContentLoaded", function () {
       D.view3d({ auto: true, onLabel: "Show the outline", btn: document.querySelector("#race [data-3d]"), box: box, flat: box.querySelector("[data-flat]"),
         spec: { sport: "nascar", g: rc },
         chips: rc.inWindow ? ['<span class="chip' + (hot ? " chip--warn" : "") + '">' + D.wx("temp") + rc.temp + "°" + (hot ? " · hot track" : " at the green flag") + "</span>",
-          '<span class="chip">' + D.wx("wind") + rc.wind + " mph, gusts " + rc.gust + "</span>"].concat(rc.rain >= 40 ? ['<span class="chip chip--warn">' + D.wx("drop") + rc.rain + "% rain</span>"] : []) :
+          '<span class="chip">' + D.wx("wind") + rc.wind + " mph" + (isNum(rc.gust) ? ", gusts " + rc.gust : " wind") + "</span>"].concat(rc.rain >= 40 ? ['<span class="chip chip--warn">' + D.wx("drop") + rc.rain + "% rain</span>"] : []) :
           ['<span class="chip">Race-day forecast not in range yet</span>'],
         cap: "Drawn from the track's layout, length and banking (banking and track width exaggerated so they read). The forecast has no wind direction, so wind shows only in the flag.",
         label: "3D view of " + rc.track });
@@ -133,7 +133,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var stat = function (v, l, s, c) { return '<div class="stat"><div class="stat__v ' + (c || "") + '">' + v + '</div><div class="stat__l">' + l + "</div>" + (s ? '<div class="stat__s">' + s + "</div>" : "") + "</div>"; };
       document.getElementById("race").innerHTML = '<div class="stats">' +
         stat(rc.temp + "°", "Temperature", esc(rc.sky || "") + (isNum(rc.tempSwing) && rc.tempSwing >= 4 ? " · swings " + rc.tempSwing + "° during the race" : "")) +
-        stat(rc.wind + "<small>mph</small>", "Wind", "Gusts to " + rc.gust + " mph") +
+        stat(rc.wind + "<small>mph</small>", "Wind", isNum(rc.gust) ? "Gusts to " + rc.gust + " mph" : "At the green flag") +
         stat((isNum(rc.rain) ? rc.rain : "—") + "<small>%</small>", "Rain chance", dl ? (rc.delay.level === "watch" ? "Rain watch" : rc.road ? "Wet race possible" : "Delay risk") + " — up to " + rc.delay.pct + "% in the window" : "No delay concern", dl ? "warn" : "") +
         stat((isNum(rc.rh) ? rc.rh : "—") + "<small>%</small>", "Humidity", "") + "</div>" + trackBlock;
       wire3d();

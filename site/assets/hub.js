@@ -252,7 +252,7 @@
     if (rc && !R.waiting && rc.shape && /^(oval|flat|paperclip|bullring|trioval|quadoval|dshape|egg|dogleg)$/.test(rc.shape.kind || "")) {
       var raceDay = rc.day === D.longDate(today);
       out.push({ k: "nascar", s: (raceDay ? 14 : rc.inWindow ? 5 : 1) + (rc.wind || 0) * 0.4, spec: { sport: "nascar", g: rc }, venue: rc.track, match: rc.name + " · " + String(rc.day || "").split(",")[0] + (rc.tba ? "" : " " + (rc.time || "")),
-        chips: rc.inWindow ? [tempChip(rc.temp, rc.temp >= 88 ? "· hot track" : "at the green flag"), '<span class="chip">' + D.wx("wind") + rc.wind + " mph, gusts " + rc.gust + "</span>", rainChip(rc.rain)].filter(Boolean) : ['<span class="chip">Race-day forecast not in range yet</span>'],
+        chips: rc.inWindow ? [tempChip(rc.temp, rc.temp >= 88 ? "· hot track" : "at the green flag"), '<span class="chip">' + D.wx("wind") + rc.wind + " mph" + (isNum(rc.gust) ? ", gusts " + rc.gust : " wind") + "</span>", rainChip(rc.rain)].filter(Boolean) : ['<span class="chip">Race-day forecast not in range yet</span>'],
         cap: "Drawn from the track's layout, length and banking. The forecast has no wind direction, so wind shows in the flag.", href: D.u("/nascar/"),
         label: "3D view of " + rc.track });
     }
@@ -266,7 +266,7 @@
       });
       out.push({ k: "pga", s: rd ? (rd.today ? 6 : 3) + (rd.r.wind || 0) * 0.5 : 1, spec: { sport: "pga", g: rd ? { wind: rd.r.wind, gust: rd.r.gust, rain: rd.r.rain } : { wind: 6 }, event: ev },
         venue: "No. " + ev.hole.n + " at " + ev.course, match: ev.name + " · par " + ev.hole.par + ", " + ev.hole.yds + " yards",
-        chips: rd ? ['<span class="chip chip--cyan">' + D.wx("wind") + esc(rd.r.name.split(" · ")[0]) + ": " + rd.r.wind + " mph, gusts " + rd.r.gust + "</span>"] : ['<span class="chip">Round forecasts not in range yet</span>'],
+        chips: rd ? ['<span class="chip chip--cyan">' + D.wx("wind") + esc(rd.r.name.split(" · ")[0]) + ": " + rd.r.wind + " mph" + (isNum(rd.r.gust) ? ", gusts " + rd.r.gust : " wind") + "</span>"] : ['<span class="chip">Round forecasts not in range yet</span>'],
         cap: "Drawn from the hole's par, length, dogleg and water: an illustration, not a survey. The flag shows wind speed.", href: D.u("/pga/"),
         label: "3D illustration of hole " + ev.hole.n + " at " + ev.course });
     }

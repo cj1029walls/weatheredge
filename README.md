@@ -47,9 +47,11 @@ Each model file says how it was tested and what failed. Calls are archived when 
 - **`daily.yml`** MLB, four times a day. Its four files (`site/data.json`, `accuracy.json`,
   `pro/data.json`, `pro/record.json`) are deployed but not committed.
 - **`nfl-weekly.yml` `cfb-weekly.yml` `pga-weekly.yml` `nascar-weekly.yml`** daily.
-- A sport build that fails starts itself again on another machine, twice at most. Forecasts
-  come from Open-Meteo, or from the National Weather Service when Open-Meteo refuses
-  (`scripts/wx.py`); a game neither can reach keeps its last forecast.
+- A sport build that fails starts itself again on another machine, twice at most.
+- Forecasts come from the National Weather Service, six to seven days ahead, and from MET
+  Norway (nine days) for venues abroad, for games further out, and whenever the first doesn't
+  answer (`scripts/wx.py`). Both are free for a site that sells a subscription; Open-Meteo's
+  free service is not. A game neither answers for keeps its last forecast.
 - **`publish.yml`** redeploys after a build commits or a page changes, carrying the live MLB
   files forward. `scripts/ci/prepare_site.py` stamps versions, the sitemap and the forecast
   text into the pages on the way out.
@@ -57,8 +59,9 @@ Each model file says how it was tested and what failed. Calls are archived when 
   refitted and tested. `nfl-history.yml` and `cfb-history.yml` do the same for football.
 - **`atlas.yml`** rebuilds the venue pages.
 
-Secrets: `ODDS_API_KEY`, `CFBD_API_KEY`, and optionally `OPEN_METEO_API_KEY` (a paid
-Open-Meteo key; every build uses it as soon as it exists).
+Secrets: `ODDS_API_KEY`, `CFBD_API_KEY`, and optionally `OPEN_METEO_API_KEY`: a paid
+Open-Meteo key, only for adding a finished season's weather to the history files. Without it
+those rebuilds leave the files as they are.
 
 ## Each year
 

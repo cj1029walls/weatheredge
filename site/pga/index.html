@@ -98,12 +98,12 @@ document.addEventListener("DOMContentLoaded", function () {
     var head = '<div class="gc__h"><div><div class="gc__teams">' + esc(r.name.split(" · ")[0]) + '</div><div class="gc__where">' + esc(r.date || "") + "</div></div>" +
       (r.delay && r.delay !== "clear" ? '<span class="chip chip--' + (r.delay === "watch" ? "warn" : "bad") + '">' + (r.delay === "watch" ? "Rain watch" : "Delay risk") + "</span>" : "") + "</div>";
     if (!r.inWindow) return '<article class="gc">' + head + '<div class="gc__impact" style="border-top:1px solid var(--line2)"><p class="small dim">' +
-      (played ? "Played. This round is in the books." : "The forecast for this round arrives as it gets inside our window, usually 3–5 days out.") + "</p></div></article>";
+      (played ? "Played. This round is in the books." : "The forecast for this round arrives about a week ahead of it.") + "</p></div></article>";
     var tile = function (ico, v, l, c) { return '<div class="gc__tile">' + ico + '<div><div class="v">' + v + '</div><div class="l ' + (c || "") + '">' + l + "</div></div></div>"; };
-    var wave = function (lab, w) { return w ? '<div class="stat" style="padding:14px 16px;background:var(--panel3);border-radius:12px"><div class="stat__l">' + lab + '</div><div class="stat__v" style="font-size:22px">' + w.wind + '<small>mph</small></div><div class="stat__s">gusts ' + w.gust + " · " + w.temp + "° · " + w.rain + "% rain</div></div>" : ""; };
+    var wave = function (lab, w) { return w ? '<div class="stat" style="padding:14px 16px;background:var(--panel3);border-radius:12px"><div class="stat__l">' + lab + '</div><div class="stat__v" style="font-size:22px">' + w.wind + '<small>mph</small></div><div class="stat__s">' + (isNum(w.gust) ? "gusts " + w.gust + " · " : "") + w.temp + "° · " + w.rain + "% rain</div></div>" : ""; };
     return '<article class="gc">' + head + '<div class="gc__tiles">' +
       tile('<span class="ico" aria-hidden="true">' + DR.wx("temp") + "</span>", r.temp + "°", esc(r.sky || "Average")) +
-      tile('<span class="ico" aria-hidden="true">' + DR.wx("wind") + "</span>", r.wind + "<small>mph</small>", "Gusts to " + r.gust, r.wind >= 12 || r.gust >= 25 ? "warn" : "") +
+      tile('<span class="ico" aria-hidden="true">' + DR.wx("wind") + "</span>", r.wind + "<small>mph</small>", isNum(r.gust) ? "Gusts to " + r.gust : "Wind", r.wind >= 12 || r.gust >= 25 ? "warn" : "") +
       tile('<span class="ico" aria-hidden="true">' + DR.wx("drop") + "</span>", r.rain + "%", "Rain chance", r.rain >= 45 ? "warn" : "") +
       (TEAM ? tile('<span class="ico" aria-hidden="true">' + DR.wx("flag") + "</span>", r.pm ? r.pm.temp + "°" : "—", "Afternoon high") :
         tile('<span class="ico" aria-hidden="true">' + DR.wx("flag") + "</span>", r.am && r.pm ? (r.pm.wind - r.am.wind > 0 ? "AM" : r.pm.wind - r.am.wind < 0 ? "PM" : "Even") : "—", r.am && r.pm ? (SMALL ? "Calmer half" : "Calmer wave") : "Waves")) +
@@ -135,7 +135,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var btn = document.querySelector("#hole-btn [data-3d]");
     D.view3d({ auto: true, btn: btn, box: document.getElementById("hole-box"), flat: document.getElementById("hole-launch"), onLabel: "Hide the 3D",
       spec: { sport: "pga", g: rd ? { wind: rd.wind, gust: rd.gust, rain: rd.rain } : { wind: 6 }, event: ev },
-      chips: rd ? ['<span class="chip chip--cyan">' + D.wx("wind") + esc(rd.name.split(" · ")[0]) + ": " + rd.wind + " mph, gusts " + rd.gust + "</span>"] : ['<span class="chip">Round forecasts not in range yet</span>'],
+      chips: rd ? ['<span class="chip chip--cyan">' + D.wx("wind") + esc(rd.name.split(" · ")[0]) + ": " + rd.wind + " mph" + (isNum(rd.gust) ? ", gusts " + rd.gust : " wind") + "</span>"] : ['<span class="chip">Round forecasts not in range yet</span>'],
       cap: "Drawn from the hole's par, length, dogleg and water: an illustration, not a survey. No wind direction in the forecast, so the flag shows speed only.",
       label: "3D illustration of hole " + H.n + " at " + ev.course });
     document.querySelector("#hole-launch [data-launch]").addEventListener("click", function () { btn.click(); });

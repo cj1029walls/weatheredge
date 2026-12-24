@@ -151,6 +151,7 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 .stat__s{font-size:13.5px;color:var(--dim);line-height:1.45}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .stats > .stat{padding:18px 20px;box-shadow:1px 0 0 0 var(--line),0 1px 0 0 var(--line)}
+@media (max-width:480px){.stats > .stat:last-child:nth-child(odd){grid-column:1/-1}}   /* two to a row: an odd one out takes the whole row */
 
 /* ------------------------------------------------------------ chips & buttons */
 .chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font:600 12.5px/1 var(--font);

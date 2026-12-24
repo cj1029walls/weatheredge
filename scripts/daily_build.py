@@ -47,10 +47,6 @@ BOX_URL = API + "game/{pk}/boxscore"
 ARMS_URL = (API + "people?personIds={ids}&hydrate=stats(group=[pitching],type=[yearByYear],sportId=1)"
             "&fields=people,id,fullName,pitchHand,code,stats,splits,season,numTeams,stat,"
             "inningsPitched,strikeOuts,homeRuns,earnedRuns,gamesStarted")
-FC_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-          "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,"
-          "cloud_cover,precipitation_probability,relative_humidity_2m,surface_pressure"
-          "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone={tz}&forecast_days=3")
 # Regular season + the four postseason rounds. The schedule endpoint also
 # returns spring training (S), exhibitions (E) and the All-Star Game (A):
 # spring games would be built at the home club's MLB park (Yankee Stadium
@@ -166,18 +162,6 @@ def innings(s):
 
 
 # ------------------------------------------------------------------ the game
-_FC = {}
-
-
-def get_forecast(meta, until):
-    k = meta["name"]
-    if not W.reaches(_FC.get(k), until):
-        url = FC_URL.format(lat=meta["lat"], lon=meta["lon"], tz=meta["tz"].replace("/", "%2F"))
-        _FC[k] = W.forecast(get_json, url, meta["lat"], meta["lon"], meta["tz"], until)
-        time.sleep(0.5)
-    return _FC[k]
-
-
 def roof_closed(meta, temp, precip_prob):
     if meta["roof"] == "retract":
         return temp >= 95 or temp <= 48 or (precip_prob or 0) >= 45
@@ -207,7 +191,8 @@ def build_game(g, hist, worth, model, lines, people, prior, now):
     meta = PARKS[home]
     utc = datetime.fromisoformat(g["gameDate"].replace("Z", "+00:00"))
     et, tz = utc.astimezone(ET), ZoneInfo(meta["tz"])
-    h = get_forecast(meta, utc + timedelta(hours=3))["hourly"]
+    fc = W.forecast(meta["lat"], meta["lon"], meta["tz"], utc + timedelta(hours=3))
+    h = fc["hourly"]
     first = utc.astimezone(tz).strftime("%Y-%m-%dT%H")
     idx = next((i for i, t in enumerate(h["time"]) if t.startswith(first)), None)
     if idx is None:
@@ -244,7 +229,7 @@ def build_game(g, hist, worth, model, lines, people, prior, now):
     if dome:                                    # what the roof is keeping out
         out["outside"] = dict(wind=wind, sky=W.sky_word(at("cloud_cover"), pp, utc.astimezone(tz).hour)[1])
     avg = (hist.get(home) or {}).get("avg") or {}
-    count_on = W.expect(h["wind_speed_10m"][idx], (utc - now).total_seconds() / 3600)[0]     # the forecast, less its usual miss
+    count_on = W.expect(fc, h["wind_speed_10m"][idx], (utc - now).total_seconds() / 3600)[0]     # the forecast, less its usual miss
     out.update(hr=0 if dome else worth.pct("hr", home, temp, count_on, rel), runs=0 if dome else worth.pct("r", home, temp, count_on, rel),
                hrPark=avg.get("hr"), rPark=avg.get("r"), parkFx=worth.park(home))
     if not dome and avg.get("n"):
@@ -394,7 +379,7 @@ def main():
         lines = fetch_book_lines(now)
         people = arms([(g["teams"][s].get("probablePitcher") or {}).get("id") for g in sched for s in ("away", "home")])
         home = [PARKS[c] for c in (MLBID_TO_CODE.get(g["teams"]["home"]["team"]["id"]) for g in sched) if c in PARKS]
-        _FC.update(W.prefetch(get_json, FC_URL, [(p["name"], p["lat"], p["lon"], p["tz"]) for p in home]))
+        W.prefetch([(p["lat"], p["lon"], p["tz"]) for p in home])
         for g in sched:
             try:
                 built = build_game(g, hist, worth, model, lines, people, prior, now)

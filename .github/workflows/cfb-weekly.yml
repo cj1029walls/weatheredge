@@ -6,9 +6,6 @@ on:
       attempt:
         description: "Leave at 1. A build that fails starts itself again as 2, then 3"
         default: "1"
-      weather_first:
-        description: "nws = ask the National Weather Service before Open-Meteo"
-        default: ""
   # Started by the Clock workflow (scripts/ci/clock.py): 5:37 AM Eastern every
   # day, plus Saturday refreshes at 10:22 AM (before the noon kicks) and
   # 2:22 PM (before the 3:30 window). GitHub delivers `schedule:` triggers
@@ -30,8 +27,6 @@ jobs:
     timeout-minutes: 25
     env:
       CFBD_API_KEY: ${{ secrets.CFBD_API_KEY }}
-      OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
-      WX_FIRST: ${{ inputs.weather_first }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

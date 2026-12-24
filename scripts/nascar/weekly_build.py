@@ -27,13 +27,8 @@ import wx as W
 
 OUT = os.path.join(ROOT, "site", "nascar", "data.json")
 
-FC_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-          "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,cloud_cover,"
-          "precipitation_probability,relative_humidity_2m"
-          "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone={tz}&forecast_days=16")
-
 ET = ZoneInfo("America/New_York")  # real Eastern time: a fixed UTC-4 is an hour off from Nov 1 (DST ends)
-WINDOW = 15                        # days ahead the forecast reaches
+WINDOW = 7                         # days before the race that its forecast first posts
 TBA_ET = "15:00"                   # the hours shown until a start time is announced
 
 
@@ -105,12 +100,16 @@ def main():
                     chase=bool(nxt.get("chase")), exhibition=bool(nxt.get("exhibition")), road=road,
                     date=nxt["date"], day=rdate.strftime("%A, %B %-d"),
                     time=clock(et) if et else "Time TBA", tba=not et, inWindow=False)
+        h = None
         if today >= opens:
             # green flag in track-local wall clock
             et_h, et_m = map(int, (et or TBA_ET).split(":"))
             green = datetime(rdate.year, rdate.month, rdate.day, et_h, et_m, tzinfo=ET)
-            url = FC_URL.format(lat=nxt["lat"], lon=nxt["lon"], tz=nxt["tz"].replace("/", "%2F"))
-            h = W.forecast(get_json, url, nxt["lat"], nxt["lon"], nxt["tz"], green + timedelta(hours=3))["hourly"]
+            try:
+                h = W.forecast(nxt["lat"], nxt["lon"], nxt["tz"], green + timedelta(hours=4))["hourly"]
+            except W.TooFar:
+                opens = today + timedelta(days=1)          # neither service sees that far this morning
+        if h:
             local = green.astimezone(ZoneInfo(nxt["tz"]))
             want = local.strftime("%Y-%m-%dT%H")
             idx = next((i for i, t in enumerate(h["time"]) if t.startswith(want)), None)
@@ -133,7 +132,8 @@ def main():
                     wind=round(h["wind_speed_10m"][idx]),
                     # forecast models occasionally put gusts under the sustained
                     # wind ("wind 6 mph (gusts 4)") — a gust is never below it
-                    gust=max(round(h["wind_gusts_10m"][idx] or 0), round(h["wind_speed_10m"][idx])),
+                    gust=None if h["wind_gusts_10m"][idx] is None
+                         else max(round(h["wind_gusts_10m"][idx]), round(h["wind_speed_10m"][idx])),
                     rain=None if h["precipitation_probability"][idx] is None
                          else round(h["precipitation_probability"][idx]),
                     rh=None if h["relative_humidity_2m"][idx] is None
@@ -147,7 +147,7 @@ def main():
                 when = "at the green flag" if et else "around 3 PM ET (no start time announced yet)"
                 parts = [f"{nxt['name']} at {nxt['track']}: {race['temp']}° and "
                          f"{race['sky'].lower()} {when}, wind {race['wind']} mph"
-                         + (f" (gusts {race['gust']})." if race["gust"] > race["wind"] + 1 else ".")]
+                         + (f" (gusts {race['gust']})." if (race["gust"] or 0) > race["wind"] + 1 else ".")]
                 if road:
                     if worst >= 45:
                         parts.append(f"Rain is the story: {worst}% peak chance. On a road course Cup cars race on in the "

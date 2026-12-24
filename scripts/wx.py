@@ -1,32 +1,27 @@
 #!/usr/bin/env python3
 """Weather helpers every builder shares.
 
-om(url)            Open-Meteo's free service is for non-commercial use, and this
-                   site sells a subscription. With a paid key in the repo secret
-                   OPEN_METEO_API_KEY every request goes to the customer servers;
-                   without one it goes where it always has. No other change needed.
-forecast(...)      a venue's hours from Open-Meteo, or from the US National Weather
-                   Service when Open-Meteo will not answer. Its free limit is per
-                   address, GitHub's machines share theirs with strangers, and a
-                   refusal used to leave a page stale until the next build.
-prefetch(...)      the same for many venues in one request
-nws(...)           the National Weather Service in Open-Meteo's shape. Free for any
-                   use, commercial included. WX_FIRST=nws asks it first. Compared
-                   on Dec 23, 2026 at 35 of our venues, up to three days ahead: wind
-                   10.7 mph against 10.5 on average (2.5 apart in a typical hour),
-                   temperature 2.4 degrees apart, direction 7 degrees.
+forecast(...)      a venue's hours, from the US National Weather Service, which sees
+                   six to seven days ahead; or from MET Norway (the Norwegian
+                   Meteorological Institute), which sees nine, for a venue abroad,
+                   an event further out, and whenever the first will not answer.
+                   Both are free for a site that sells a subscription. Open-Meteo,
+                   which this site used until Dec 24, 2026, is free for
+                   non-commercial use only: no build asks it for a forecast.
+prefetch(...)      the same for many venues, a few at a time
 wet(temp, snow)    what falls when something falls: "rain", "mix" or "snow"
 expect(...)        the wind, rain and snow to count on: a forecast less its usual miss
 sky_word(...)      the icon and words for an hour
 axis_angle(...)    wind against a field's long axis; wind_class() names it
 clock_et(...)      an hour at the venue as Eastern time -- the site's one clock
+om(url)            for the yearly rebuilds of past-game weather only
 """
 import json
 import os
 import re
 import time
-import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -34,47 +29,42 @@ ET = ZoneInfo("America/New_York")
 WET_WORD = dict(rain=("🌧️", "Rain risk"), mix=("🌨️", "Rain or snow"), snow=("🌨️", "Snow risk"))
 
 
-def om(url):
-    key = (os.environ.get("OPEN_METEO_API_KEY") or "").strip()
-    if not key:
-        return url
-    for host in ("api.open-meteo.com", "archive-api.open-meteo.com"):
-        url = url.replace(f"https://{host}/", f"https://customer-{host}/")
-    return url + ("&" if "?" in url else "?") + "apikey=" + key
-
-
 # ------------------------------------------------------------------ the forecast
-NWS_HDRS = {"User-Agent": "dfsradar.com forecast build (https://dfsradar.com)", "Accept": "application/geo+json"}
-# Open-Meteo's name for an hour's value -> (the Weather Service's, its unit, into ours)
+class TooFar(Exception):
+    """The event is further ahead than the forecast goes."""
+
+
+HDRS = {"User-Agent": "dfsradar.com forecast build (https://dfsradar.com)"}      # both ask to know who is calling
+MET_URL = "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat={:.4f}&lon={:.4f}"
+F, MPH = (lambda c: c * 9 / 5 + 32), 2.23694        # from Celsius; miles an hour in a metre a second
+# the name the builders use for an hour's value -> (the Weather Service's, its unit, into ours)
 NWS_LAYER = {
-    "temperature_2m": ("temperature", "degC", lambda v: v * 9 / 5 + 32),
-    "dew_point_2m": ("dewpoint", "degC", lambda v: v * 9 / 5 + 32),
+    "temperature_2m": ("temperature", "degC", F),
+    "dew_point_2m": ("dewpoint", "degC", F),
     "relative_humidity_2m": ("relativeHumidity", "percent", float),
     "wind_speed_10m": ("windSpeed", "km_h-1", lambda v: v * 0.621371),
     "wind_gusts_10m": ("windGust", "km_h-1", lambda v: v * 0.621371),
     "wind_direction_10m": ("windDirection", "degree_(angle)", float),
     "cloud_cover": ("skyCover", "percent", float),
     "precipitation_probability": ("probabilityOfPrecipitation", "percent", float),
-    "precipitation": ("quantitativePrecipitation", "mm", lambda v: v / 25.4),      # inches
-    "snowfall": ("snowfallAmount", "mm", lambda v: v / 25.4),
+    "snowfall": ("snowfallAmount", "mm", lambda v: v / 25.4),                       # inches
 }
-NWS_SUMS = ("precipitation", "snowfall")            # totals for the span they cover; only about three days ahead
-NWS_MAY_LACK = (*NWS_SUMS, "wind_gusts_10m")
-_refused = []                                       # why Open-Meteo stopped answering, once it has this run
+NWS_MAY_LACK = ("snowfall", "wind_gusts_10m")       # snow amounts only reach about three days
+_have = {}                                          # {(service, place): its hours, or None: no answer}
 
 
-def _nws_json(url, tries=3):
+def _json(url, tries=3):
     for i in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=NWS_HDRS), timeout=30) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=HDRS), timeout=30) as r:
                 return json.loads(r.read())
         except Exception as e:
-            if i == tries - 1 or getattr(e, "code", None) == 404:      # 404: not in the United States
+            if i == tries - 1 or getattr(e, "code", None) in (403, 404):      # 404: not in the United States
                 raise
-            time.sleep(3 * (i + 1))
+            time.sleep(5 * (i + 1))
 
 
-def _nws_hours(layer, unit, sums):
+def _nws_hours(layer, unit, total):
     """{UTC hour: value} from its list of (start/length, value)."""
     layer = layer or {}
     rows, out = layer.get("values") or [], {}
@@ -86,99 +76,132 @@ def _nws_hours(layer, unit, sums):
         n = max(1, int(m[1] or 0) * 24 + int(m[2] or 0))
         t = datetime.fromisoformat(start).astimezone(timezone.utc)
         if v["value"] is not None:
-            out.update({t + timedelta(hours=i): v["value"] / n if sums else v["value"] for i in range(n)})
+            out.update({t + timedelta(hours=i): v["value"] / n if total else v["value"] for i in range(n)})
     return out
 
 
-def nws(lat, lon, tz, until=None):
-    """Hourly forecast in the shape Open-Meteo answers in (Fahrenheit, mph, inches),
-    from midnight at the venue to the end of the service's seven days. United
-    States only, and no pressure. Raises if it stops before `until`."""
-    grid = _nws_json(f"https://api.weather.gov/points/{round(lat, 4)},{round(lon, 4)}")["properties"]["forecastGridData"]
-    g = _nws_json(grid)["properties"]
-    L = {k: _nws_hours(g.get(name), unit, k in NWS_SUMS) for k, (name, unit, _) in NWS_LAYER.items()}
+def _table(by, L, last, tz):
+    """{"by": the service, "hourly": {name: [a value an hour, from midnight at the venue]},
+    "last": its last hour}. An hour the service skipped carries the one before it, except for
+    what it may lack."""
+    z = ZoneInfo(tz)
+    t = datetime.now(z).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    hours, seen = {k: [] for k in ("time", *L)}, {k: v[min(v)] for k, v in L.items() if v}
+    while t <= last:
+        hours["time"].append(t.astimezone(z).strftime("%Y-%m-%dT%H:%M"))
+        for k, v in L.items():
+            x = v.get(t)
+            if x is not None:
+                seen[k] = x
+            hours[k].append(x if x is not None or k in NWS_MAY_LACK else seen.get(k))
+        t += timedelta(hours=1)
+    hours["surface_pressure"] = [None] * len(hours["time"])       # neither service gives it in one form
+    return dict(by=by, hourly=hours, last=last)
+
+
+def nws(lat, lon, tz):
+    """The National Weather Service's forecast for the 2.5 km square a venue sits in, to
+    8 PM Eastern six days from now, or seven once an office adds its new day in the
+    afternoon. United States only: elsewhere, a 404."""
+    grid = _json(f"https://api.weather.gov/points/{round(lat, 4)},{round(lon, 4)}")["properties"]["forecastGridData"]
+    g, L = _json(grid)["properties"], {}
+    for k, (name, unit, ours) in NWS_LAYER.items():
+        L[k] = {t: ours(v) for t, v in _nws_hours(g.get(name), unit, k == "snowfall").items()}
     gone = [k for k in L if not L[k] and k not in NWS_MAY_LACK]
     if gone:
         raise ValueError("no " + ", ".join(gone))
-    last = min(max(L["temperature_2m"]), max(L["wind_speed_10m"]))
-    if until and last < until:
-        raise ValueError(f"it stops at {last:%b %-d %H:00} UTC, before the event does")
-    z = ZoneInfo(tz)
-    t = datetime.now(z).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
-    hours = {k: [] for k in ("time", *L, "surface_pressure")}
-    seen = {k: L[k][min(L[k])] for k in L if L[k]}              # before its first hour: that hour
-    while t <= last:
-        hours["time"].append(t.astimezone(z).strftime("%Y-%m-%dT%H:%M"))
-        hours["surface_pressure"].append(None)
-        for k, (_, _, ours) in NWS_LAYER.items():
-            v = L[k].get(t)
-            if v is None and k not in NWS_MAY_LACK:
-                v = seen[k]                                     # a gap carries the hour before it
-            elif v is not None:
-                seen[k] = v
-            hours[k].append(None if v is None else ours(v))
-        t += timedelta(hours=1)
-    return dict(hourly=hours, source="nws", last=last)
+    return _table("nws", L, min(max(L["temperature_2m"]), max(L["wind_speed_10m"])), tz)
 
 
-def nws_first():
-    return (os.environ.get("WX_FIRST") or "").strip().lower() == "nws"
+def _chance(inches):
+    """MET Norway forecasts how much rain, not how likely, outside northern Europe. How often
+    rain came when one model run had this much of it over four hours (fall 2026, 20 US
+    stadiums, up to three days ahead), in percent."""
+    return next(p for top, p in ((0.004, 5), (0.02, 20), (0.1, 50), (0.4, 70), (99, 85)) if inches < top)
 
 
-def reaches(fc, until):
-    """Whether a forecast already in hand covers `until` (Open-Meteo's sixteen days do)."""
-    return bool(fc) and (not until or fc.get("last") is None or fc["last"] >= until)
+def met(lat, lon, tz):
+    """MET Norway's forecast: anywhere in the world, hourly for two or three days, then every
+    six hours out to nine or so. Straight lines fill the hours between."""
+    rows = [(datetime.fromisoformat(r["time"].replace("Z", "+00:00")), r["data"])
+            for r in _json(MET_URL.format(lat, lon))["properties"]["timeseries"]]
+    L, rain = {k: {} for k in NWS_LAYER}, {}
+    for (t, a), (u, b) in zip(rows, rows[1:]):
+        x, y, n = a["instant"]["details"], b["instant"]["details"], round((u - t).total_seconds() / 3600)
+        ahead = a.get("next_1_hours") if n == 1 else a.get("next_6_hours")
+        fall = ((ahead or {}).get("details") or {}).get("precipitation_amount") or 0
+        snow = "snow" in ((ahead or {}).get("summary") or {}).get("symbol_code", "")
+        for i in range(n):
+            h, now = t + timedelta(hours=i), {k: v + (y.get(k, v) - v) * i / n for k, v in x.items()}
+            L["temperature_2m"][h] = F(now["air_temperature"])
+            L["dew_point_2m"][h] = F(now["dew_point_temperature"])
+            L["relative_humidity_2m"][h] = now["relative_humidity"]
+            L["wind_speed_10m"][h] = now["wind_speed"] * MPH
+            L["wind_direction_10m"][h] = x["wind_from_direction"]
+            L["cloud_cover"][h] = now["cloud_area_fraction"]
+            if "wind_speed_of_gust" in x:
+                L["wind_gusts_10m"][h] = x["wind_speed_of_gust"] * MPH
+            rain[h] = fall / (1 if n == 1 else 6) / 25.4                       # inches in the hour
+            L["snowfall"][h] = rain[h] * 10 if snow else 0
+    for h in rain:
+        L["precipitation_probability"][h] = _chance(sum(rain.get(h + timedelta(hours=i), 0) for i in range(-1, 3)))
+    return _table("met", L, max(L["temperature_2m"]), tz)
 
 
-def forecast(get, url, lat, lon, tz, until=None):
-    """One venue's hours. `get` is the builder's own get_json, `url` its Open-Meteo
-    request, `until` (an aware datetime) the last hour the event needs."""
-    if not _refused and not nws_first():
-        for i in (0, 1):
-            try:
-                return get(om(url), tries=1)
-            except Exception as e:
-                if getattr(e, "code", None) == 429 or i:
-                    _refused.append(e)
-                    print(f"    Open-Meteo: {e} -- asking the National Weather Service from here on")
-                    break
-                time.sleep(5)
-    try:
-        return nws(lat, lon, tz, until)
-    except Exception as e:
-        print(f"    National Weather Service at {lat}, {lon}: {type(e).__name__}: {e}")
-    try:                                            # with all its patience, but only once a run
-        return get(om(url), tries=1 if len(_refused) > 1 else 5)
-    except Exception as e:
-        _refused.append(e)
-        raise                                       # the builder says so on the page
-
-
-def prefetch(get, url, venues, size=40):
-    """{key: forecast} for many venues at once; `venues` = [(key, lat, lon, tz)]. Open-Meteo
-    takes comma-separated places and answers with a list in the same order. One request a
-    venue meant ~110 TLS handshakes on a college Saturday, and when each stalls for the
-    45-second timeout, as they did on Sept 25, 2026, a build cannot finish inside its time
-    limit (the NFL's 16 took two minutes on a good day). Whatever a batch doesn't bring is
-    left to forecast()."""
-    out, todo = {}, [] if nws_first() else list({v[0]: v for v in venues}.values())
-    for i in range(0, len(todo), size):
-        chunk = todo[i:i + size]
-        lat, lon, tz = (",".join(str(v[j]).replace("/", "%2F") for v in chunk) for j in (1, 2, 3))
+def _ask(service, place):
+    """A service's answer for a place, asked for once a run."""
+    if (service, place) not in _have:
         try:
-            res = get(om(url.format(lat=lat, lon=lon, tz=tz)), tries=2)
+            _have[service, place] = service(*place)
         except Exception as e:
-            print(f"    forecast batch of {len(chunk)} failed ({e}): asking one by one")
-            continue
-        res = res if isinstance(res, list) else [res]
-        if len(res) != len(chunk) or not all(
-                isinstance(r, dict) and "hourly" in r and int(r.get("location_id") or 0) == j for j, r in enumerate(res)):
-            print(f"    forecast batch answered {len(res)} of {len(chunk)} venues: asking one by one")
-            continue
-        out.update((v[0], r) for v, r in zip(chunk, res))
+            _have[service, place] = None
+            if service is met or getattr(e, "code", None) != 404:         # 404: not in the United States
+                print(f"    {SERVICE[service]} at {place[0]}, {place[1]}: {type(e).__name__}: {e}")
+    return _have[service, place]
+
+
+SERVICE = {nws: "National Weather Service", met: "MET Norway"}
+
+
+def prefetch(places, at_once=4):
+    """Ask for many venues, [(lat, lon, tz)], a few at a time."""
+    todo = list(dict.fromkeys(places))
+    with ThreadPoolExecutor(at_once) as pool:
+        got = list(pool.map(lambda p: any(_ask(s, p) for s in SERVICE), todo))
     if todo:
-        print(f"  forecasts: {len(out)} of {len(todo)} venues in {-(-len(todo) // size)} request(s)")
-    return out
+        print(f"  forecasts: {sum(got)} of {len(todo)} venues")
+
+
+def forecast(lat, lon, tz, until=None):
+    """One venue's hours, all from the first service that sees as far as `until`, an aware
+    datetime: the last hour the event needs."""
+    seen = []
+    for service in SERVICE:
+        fc = _ask(service, (lat, lon, tz))
+        if fc and (not until or fc["last"] >= until):
+            return fc
+        seen += [fc["last"]] if fc else []
+    if not seen:
+        raise RuntimeError(f"no forecast service answered for {lat}, {lon}")
+    raise TooFar(f"the forecast stops at {max(seen):%b %-d, %H:00} UTC")
+
+
+def om(url):
+    """An Open-Meteo archive address with our key on it."""
+    return url.replace("https://archive-api.", "https://customer-archive-api.") + "&apikey=" + paid()
+
+
+def paid():
+    return (os.environ.get("OPEN_METEO_API_KEY") or "").strip()
+
+
+def archive_open(what):
+    """Whether we may ask for past-game weather. It comes from Open-Meteo's archive, whose
+    free service is for non-commercial use: without a paid key in the repository secret
+    OPEN_METEO_API_KEY nothing asks, and `what` stays as it is."""
+    if not paid():
+        print(f"::warning title=No past-game weather::{what} (no OPEN_METEO_API_KEY)")
+    return bool(paid())
 
 
 def last_page(path):
@@ -208,27 +231,37 @@ def wet(temp, snow=None):
     return "snow" if temp <= 32 else "mix" if temp <= 35 else "rain"
 
 
-# What a forecast has been worth, by how many days ahead it was made (0 to 7). Open-Meteo's
-# forecasts for the 20 outdoor NFL stadiums as they stood on each of those days, against
-# the weather record our tests are built on (its archive), noon to 9 PM, Sept 23 - Dec 18,
-# 2026: 17,400 hours a day ahead. Above 8 mph, the wind that came was a + b x the wind
-# forecast: of the 12 and 13 mph forecasts made two days ahead, only a third reached 12.
-# A wet game (a tenth of an inch in the four hours from kickoff) came up about c x p x p
-# of the time, p being the highest hourly chance in those hours. Before this was allowed
-# for, two of the first ten NFL calls had lost their weather within a day of posting.
-WORTH = [(0.63, 0.865, 1.0), (0.68, 0.789, 0.92), (0.99, 0.707, 0.7), (1.79, 0.627, 0.7),
-         (2.24, 0.569, 0.7), (2.67, 0.512, 0.7), (3.11, 0.449, 0.7), (4.38, 0.314, 0.7)]
+# What a wind forecast has been worth: above 8 mph, the wind that came was a + b x the
+# wind forecast, by how many days ahead the forecast was made (0 to 7). "What came" is the
+# wind on file for past games, which our tests are built on.
+# nws   735 outdoor NFL games, Sept 2022 - Jan 2026, against the National Blend of Models
+#       at the nearest airport as it stood early that morning and one and two days before
+#       (Iowa State's archive), scaled to the stadium by how the Weather Service's forecast
+#       differs between the two; three to seven days from the 175 night games. The Weather
+#       Service builds its forecast on that blend.
+# met   one weather model, unblended: Open-Meteo's forecasts for 20 outdoor NFL stadiums,
+#       Sept 23 - Dec 18, 2026, 17,400 hours a day ahead. Runs further over than a blend.
+WORTH = dict(
+    nws=[(1.7, 0.765), (1.7, 0.765), (2.4, 0.69), (2.5, 0.68), (2.5, 0.665), (2.6, 0.64), (2.8, 0.60), (3.1, 0.55)],
+    met=[(0.63, 0.865), (0.68, 0.789), (0.99, 0.707), (1.79, 0.627), (2.24, 0.569), (2.67, 0.512), (3.11, 0.449),
+         (4.38, 0.314)])
+# And a chance of rain: in the same 735 games, a wet one (a tenth of an inch in the four
+# hours from kickoff) came 0.62 x p x p of the time, p being the highest chance forecast in
+# them: 92% meant a wet game 58% of the time, 47% meant one 16%. Same at every distance.
+WET = 0.62
 
 
-def expect(wind, hours, pct=0, snow=0):
-    """(wind, rain, snow) to count on from a forecast made `hours` ahead: mph, and the
-    chance, 0 to 1, of a wet game or a snowy one. `pct` is the highest hourly chance from
-    kickoff to three hours on and `snow` the inches forecast in them (the tests call half
-    an inch a snow game). Every effect is worked out from these; pages show the forecast."""
-    day = min(max(hours / 24, 0), len(WORTH) - 1)
-    i = min(int(day), len(WORTH) - 2)
-    a, b, c = (x + (y - x) * (day - i) for x, y in zip(WORTH[i], WORTH[i + 1]))
-    p = c * (min(max(pct or 0, 0), 100) / 100) ** 2
+def expect(fc, wind, hours, pct=0, snow=0):
+    """(wind, rain, snow) to count on from a forecast `fc` for an event `hours` away: mph,
+    and the chance, 0 to 1, of a wet game or a snowy one. `pct` is the highest hourly
+    chance from kickoff to three hours on and `snow` the inches forecast in them (the tests
+    call half an inch a snow game). Every effect is worked out from these; pages show the
+    forecast."""
+    worth = WORTH[fc["by"]]
+    day = min(max(hours / 24, 0), len(worth) - 1)
+    i = min(int(day), len(worth) - 2)
+    a, b = (x + (y - x) * (day - i) for x, y in zip(worth[i], worth[i + 1]))
+    p = WET * (min(max(pct or 0, 0), 100) / 100) ** 2
     return round(min(wind, a + b * wind), 1), *((0.0, round(p, 2)) if (snow or 0) >= 0.5 else (round(p, 2), 0.0))
 
 

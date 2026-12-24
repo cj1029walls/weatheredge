@@ -125,7 +125,7 @@ def day_high(lat, lon, tz, d, cache):
     ck = f"{round(lat,2)},{round(lon,2)}:{d}"
     if ck in cache:
         return cache[ck]
-    if _WX_FAILS[0] >= 6:          # archive API unresponsive — skip for this run
+    if not W.paid() or _WX_FAILS[0] >= 6:      # no key for the archive, or it isn't answering
         return None
     try:
         j = get_json(W.om(ARC_URL.format(lat=lat, lon=lon, d=d,

@@ -5,7 +5,8 @@ weather venue history -> site/cfb/data.json (consumed by site/cfb/index.html).
 Schedule + betting totals from CollegeFootballData.com (CFBD_API_KEY), read
 through scripts/cfb/cfbd_cache.py: cached per endpoint, and when CFBD is down
 the cached schedule is used and the page says so -- forecasts still refresh.
-Weather from Open-Meteo (16-day horizon). History from
+Weather from the National Weather Service (scripts/wx.py), seven days ahead:
+a game joins the page once its forecast does. History from
 data/cfb/venues_history.json (Power 4 home venues, real closing totals).
 
 Games at Power 4 venues get the full treatment (similar-weather O/U vs each
@@ -36,12 +37,6 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 HISTORY = os.path.join(ROOT, "data", "cfb", "venues_history.json")
 OUT = os.path.join(ROOT, "site", "cfb", "data.json")
 
-FC_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-          "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,"
-          "wind_gusts_10m,snowfall,"
-          "cloud_cover,precipitation_probability,relative_humidity_2m,surface_pressure"
-          "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=UTC&forecast_days=16")
-
 P4 = venues.P4
 # Real Eastern zone — a fixed -4 offset mislabels every kickoff after DST ends.
 ET = ZoneInfo("America/New_York")
@@ -66,7 +61,7 @@ def gv(d, *names):
 
 
 def get_json(url, tries=5, timeout=45):
-    """Open-Meteo fetch with retries (CFBD goes through cfbd_cache, never here)."""
+    """ESPN fetch with retries (CFBD goes through cfbd_cache, weather through wx)."""
     hdrs = {"User-Agent": "dfsradar-build/1.0", "Accept": "application/json"}
     for i in range(tries):
         try:
@@ -221,15 +216,6 @@ def venue_meta(vid):
     return _VENUES.get(vid)
 
 
-_FC = {}
-def forecast(lat, lon, until):
-    k = (round(lat, 3), round(lon, 3))
-    if not wx.reaches(_FC.get(k), until):
-        _FC[k] = wx.forecast(get_json, FC_URL.format(lat=lat, lon=lon), lat, lon, "UTC", until)
-        time.sleep(0.8)
-    return _FC[k]
-
-
 def feels_like(temp, rh, wind):
     """Heat index when it's warm and humid, wind chill when it's cold and windy.
 
@@ -360,9 +346,8 @@ def main():
         vid = gv(g, "venueId", "venue_id")
         meta = venue_meta(vid) if vid else None
         if meta and gv(meta, "latitude") is not None:
-            la, lo = meta["latitude"], meta["longitude"]
-            pts.append(((round(la, 3), round(lo, 3)), la, lo, "UTC"))
-    _FC.update(wx.prefetch(get_json, FC_URL, pts))
+            pts.append((meta["latitude"], meta["longitude"], "UTC"))
+    wx.prefetch(pts)
 
     games, skipped, held, before = [], [], [], wx.last_page(OUT)
     for g in upcoming:
@@ -391,10 +376,11 @@ def main():
         tbd = bool(gv(g, "startTimeTBD", "start_time_tbd"))
 
         try:
-            fc = forecast(lat, lon, utc + timedelta(hours=3))
-        except Exception:
-            # Open-Meteo is refusing, and the backup sees a week ahead and the United
-            # States only: this game keeps the forecast it had
+            fc = wx.forecast(lat, lon, "UTC", utc + timedelta(hours=3))
+        except wx.TooFar as e:
+            print(f"  {away} at {home} joins when it is in range: {e}")
+            continue
+        except Exception:                    # neither service answers: keep the forecast it had
             if str(g["id"]) not in before:
                 raise
             games.append(before[str(g["id"])])
@@ -413,7 +399,7 @@ def main():
         rh = h["relative_humidity_2m"][idx]; pres = h["surface_pressure"][idx]
         snow_h = h.get("snowfall") or [None] * len(h["time"])
         gust_h = h.get("wind_gusts_10m") or [None] * len(h["time"])
-        count_on = wx.expect(h["wind_speed_10m"][idx], (utc - datetime.now(timezone.utc)).total_seconds() / 3600)[0]
+        count_on = wx.expect(fc, h["wind_speed_10m"][idx], (utc - datetime.now(timezone.utc)).total_seconds() / 3600)[0]
         icon, sky = ("🏟️", "Indoor") if dome else wx.sky_word(cloud, pp, local.hour, temp, snow_h[idx])
         ax = None if dome or bearing is None or wdir is None else round(wx.axis_angle(wdir, bearing))
 

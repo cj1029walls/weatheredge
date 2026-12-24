@@ -3,8 +3,9 @@
 history -> site/nfl/data.json (consumed by site/nfl/index.html).
 
 Schedule comes from the nflverse games file (includes the full upcoming
-season). Weather from Open-Meteo (16-day horizon covers the week). Totals
-from The Odds API (same key as MLB — americanfootball_nfl).
+season). Weather from the National Weather Service (scripts/wx.py), which sees
+seven days ahead: a game joins the page once its forecast does. Totals from
+The Odds API (same key as MLB — americanfootball_nfl).
 
 The NFL edge over our MLB pipeline: history carries REAL closing totals for
 every past game, so O/U hit rates are measured against the lines that
@@ -35,12 +36,6 @@ HISTORY = os.path.join(ROOT, "data", "nfl", "stadiums_history.json")
 OUT = os.path.join(ROOT, "site", "nfl", "data.json")
 
 GAMES_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
-FC_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-          "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,"
-          "wind_gusts_10m,snowfall,"
-          "cloud_cover,precipitation_probability,relative_humidity_2m,surface_pressure"
-          "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch"
-          "&timezone={tz}&forecast_days=16")
 ODDS_URL = ("https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds"
             "?apiKey={key}&regions=us&markets=totals&oddsFormat=american")
 
@@ -163,16 +158,6 @@ def load_upcoming(window_days=8):
     return out
 
 
-_FC = {}
-def forecast(meta, until):
-    k = meta["name"]
-    if not wx.reaches(_FC.get(k), until):
-        url = FC_URL.format(lat=meta["lat"], lon=meta["lon"], tz=meta["tz"].replace("/", "%2F"))
-        _FC[k] = wx.forecast(get_json, url, meta["lat"], meta["lon"], meta["tz"], until)
-        time.sleep(1)
-    return _FC[k]
-
-
 def where(r):
     """(stadium record, its key in our history, neutral site?). No record: no venue on file."""
     if (r.get("location") or "Home") == "Home":
@@ -267,8 +252,7 @@ def main():
     upcoming = [] if args.offline else load_upcoming()
     totals = {} if args.offline else fetch_book_totals()
 
-    places = [m for m, _, _ in map(where, upcoming) if m]
-    _FC.update(wx.prefetch(get_json, FC_URL, [(m["name"], m["lat"], m["lon"], m["tz"]) for m in places]))
+    wx.prefetch([(m["lat"], m["lon"], m["tz"]) for m, _, _ in map(where, upcoming) if m])
     games, held, before = [], [], wx.last_page(OUT)
     for r in upcoming:
         home, away = r["home_team"], r["away_team"]
@@ -296,10 +280,11 @@ def main():
 
         gid = f"{away.lower()}-{home.lower()}-{day.replace('-','')}"
         try:
-            fc = forecast(meta, kick_local + timedelta(hours=3))
-        except Exception:
-            # Open-Meteo is refusing and the backup covers the United States only:
-            # a game in London keeps the forecast it had
+            fc = wx.forecast(meta["lat"], meta["lon"], meta["tz"], kick_local + timedelta(hours=3))
+        except wx.TooFar as e:
+            print(f"  {away}@{home} joins when it is in range: {e}")
+            continue
+        except Exception:                    # neither service answers: keep the forecast it had
             if gid not in before:
                 raise
             games.append(before[gid])
@@ -320,7 +305,7 @@ def main():
         snow_h = h.get("snowfall") or [None] * len(h["time"])
         gust_h = h.get("wind_gusts_10m") or [None] * len(h["time"])
         chance = max((x for x in h["precipitation_probability"][idx:idx + 4] if x is not None), default=0)   # to +3h
-        count_on = wx.expect(h["wind_speed_10m"][idx], (kick_local - datetime.now(ET)).total_seconds() / 3600,
+        count_on = wx.expect(fc, h["wind_speed_10m"][idx], (kick_local - datetime.now(ET)).total_seconds() / 3600,
                              chance, sum(x or 0 for x in snow_h[idx:idx + 4]))
         fx = None if dome else weather_effect(football, nums, temp, *count_on)
         icon, sky = ("🏟️", "Indoor") if dome else wx.sky_word(cloud, pp, local_h, temp, snow_h[idx])

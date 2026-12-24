@@ -128,6 +128,8 @@ def park_weather(code, years):
     return out
 
 def main():
+    if not W.archive_open("data/parks_history.json stays as it is"):
+        return
     print("Loading Retrosheet game logs…")
     by_park = {}
     seasons_used = []
