@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CollegeFootballData (CFBD) client with a committed, per-endpoint TTL cache.
+"""CollegeFootballData (CFBD) client with a per-endpoint TTL cache kept between runs.
 
 Why this exists. The free CFBD plan is 1,000 calls a month, shared by every CFB
 script. The weekly workflow re-downloaded season-static data (venues, FBS team
@@ -10,10 +10,11 @@ history rebuilds (~370 calls each) exhausted the quota on Sept 20; the key has
 been disabled since, and the pages kept last week's data without saying so.
 
 Rules:
-  * Responses live in data/cfb/cache/ (the workflow commits the folder, so a
-    fresh runner starts warm). Payloads are trimmed to the fields the builders
-    read, rows sorted, one row per line: small files, small git diffs, and a
-    file is rewritten only when its content actually changed.
+  * Responses live in data/cfb/cache/. cfb-weekly.yml keeps the folder in GitHub's
+    build cache, so a fresh runner starts warm; it is not committed, because CFBD
+    lets us use its data but not publish a copy, and this repository is public.
+    Payloads are trimmed to the fields the builders read, rows sorted, one row per
+    line, and a file is rewritten only when its content actually changed.
   * A cached copy younger than its TTL is returned without a call (see TTL).
   * An expired copy is refreshed; if CFBD fails (429, 401/403, 5xx, timeout,
     bad JSON) the old copy is returned instead and recorded as stale, with a
