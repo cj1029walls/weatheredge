@@ -156,7 +156,7 @@ def football_worth(g):
     f = g.get("fx") or {}
     yards, pts = f.get("pass", f.get("pa")) or 0, f.get("pts") or 0
     bits = ([f"{-yards}% fewer passing yards"] if yards <= -3 else []) + ([f"{-pts}% fewer points"] if pts <= -3 else [])
-    return f" Weather like this has meant about {' and '.join(bits)}." if bits else ""
+    return f" A forecast like this has meant about {' and '.join(bits)}." if bits else ""
 
 
 def lines():

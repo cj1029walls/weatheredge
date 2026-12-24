@@ -450,6 +450,7 @@ def main():
         rh = h["relative_humidity_2m"][idx]; pres = h["surface_pressure"][idx]
         snow_h = h.get("snowfall") or [None] * len(h["time"])
         gust_h = h.get("wind_gusts_10m") or [None] * len(h["time"])
+        count_on = wx.expect(h["wind_speed_10m"][idx], (utc - datetime.now(timezone.utc)).total_seconds() / 3600)[0]
         icon, sky = ("🏟️", "Indoor") if dome else wx.sky_word(cloud, pp, local.hour, temp, snow_h[idx])
         ax = None if dome or bearing is None or wdir is None else round(wx.axis_angle(wdir, bearing))
 
@@ -516,7 +517,7 @@ def main():
             windDir=None if (dome or wdir is None) else round(wdir),
             gust=None if dome or gust_h[idx] is None else max(round(gust_h[idx]), wind),
             wet=None if dome else wx.wet(temp, snow_h[idx]),
-            fx=None if dome else {k: fit.pct(k, temp, wind) for k in ("pts", "pa", "cp")},
+            fx=None if dome else {k: fit.pct(k, temp, count_on) for k in ("pts", "pa", "cp")},
             bearing=None if dome else bearing, ax=ax,
             windClass=None if ax is None else wx.wind_class(ax),
             kickHour=local.hour,

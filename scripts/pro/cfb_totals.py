@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """DFSRADAR PRO — college weather totals -> "totals" in site/pro/cfb.json
 
-One rule, separate from the trench board: when the forecast takes 10% or more
-off scoring (scripts/effects.py), call the UNDER at the books' total. Replayed
-season by season on 2015-2025, each time with an effect fitted only on earlier
-seasons, those games finished under their closing total about 64% of the time;
-smaller effects (6 to 9%) did no better than a coin flip, so they are not calls.
-The replay is run again on every build and its result goes out with the board.
+One rule, separate from the trench board: when the forecast, less its usual miss
+(wx.expect), takes 10% or more off scoring (scripts/effects.py), call the UNDER
+at the books' total. Replayed season by season on 2015-2025, each time with an
+effect fitted only on earlier seasons, games in weather that strong finished
+under their closing total about 64% of the time; smaller effects (6 to 9%) did
+no better than a coin flip, so they are not calls. The replay is run again on
+every build and its result goes out with the board.
 
 It works in bowl season too, when the trench board is finished: weather has no
 season. Calls post inside three days of kickoff, at the total then on the
@@ -103,8 +104,8 @@ def attach(path, value):
 
 def why(g, test):
     bits = [f"{g['wind']} mph wind" + (f" gusting to {g['gust']}" if (g.get("gust") or 0) >= g["wind"] + 8 else ""), f"{g['temp']}°"]
-    return (f"{', '.join(bits)} at kickoff. Weather like this has taken about {-g['fx']['pts']}% off college scoring. "
-            f"Since {test['since']}, forecasts this strong have finished under the closing total {test['w']} times in "
+    return (f"{', '.join(bits)} forecast at kickoff. A forecast like this has taken about {-g['fx']['pts']}% off college "
+            f"scoring. Since {test['since']}, games in weather that strong have finished under the closing total {test['w']} times in "
             f"{test['n']} ({100 * test['w'] / test['n']:.0f}%), {-test['miss']:.1f} points under on average.")
 
 
@@ -114,7 +115,7 @@ def shown(call, g):
     fx = ((g or {}).get("fx") or {}).get("pts")
     if fx is None or fx <= CALL_FX:
         return call
-    return dict(call, gone=True, why=f"{call['why']} The forecast is down to {g['wind']} mph and {g['temp']}° now, "
+    return dict(call, gone=True, why=f"{call['why']} The forecast is {g['wind']} mph and {g['temp']}° now, "
                                      "less than a new call needs. The call stands as posted.")
 
 

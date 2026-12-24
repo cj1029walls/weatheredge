@@ -107,7 +107,7 @@ class Numbers:
 
     def parts(self, kind, t, w, rain=0.0, snow=0.0):
         """What wind, the wind above 12 mph, cold, rain and snow each do to him, against
-        a calm, mild, dry day. `rain` and `snow`: how likely, 0 to 1 (see wx.falls)."""
+        a calm, mild, dry day. For a forecast, `w`, `rain` and `snow` are wx.expect's."""
         here, base = terms(t, max(w, 6), rain, snow), terms(60, 6)
         return [a * (x - y) for a, x, y in zip(self.d[kind]["wx"][1:], here, base)]
 

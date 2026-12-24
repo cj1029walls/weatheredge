@@ -15,7 +15,7 @@ nws(...)           the National Weather Service in Open-Meteo's shape. Free for 
                    10.7 mph against 10.5 on average (2.5 apart in a typical hour),
                    temperature 2.4 degrees apart, direction 7 degrees.
 wet(temp, snow)    what falls when something falls: "rain", "mix" or "snow"
-falls(...)         how likely this is to be a wet game, or a snowy one
+expect(...)        the wind, rain and snow to count on: a forecast less its usual miss
 sky_word(...)      the icon and words for an hour
 axis_angle(...)    wind against a field's long axis; wind_class() names it
 clock_et(...)      an hour at the venue as Eastern time -- the site's one clock
@@ -180,15 +180,28 @@ def wet(temp, snow=None):
     return "snow" if temp <= 32 else "mix" if temp <= 35 else "rain"
 
 
-def falls(rain, snow, pct):
-    """(rain, snow): the chance, 0 to 1, that the game is a wet one or a snowy one,
-    which is what a tested effect is worth. `rain` and `snow` are the inches the
-    forecast drops from kickoff to three hours on (a tenth of an inch, or half an inch
-    of snow, is what the tests call wet); `pct` is the highest hourly chance in those
-    hours. The inches come from a single model run: alone, they called a 9% chance of
-    rain a wet game and put a call up on it (Patriots at Jets, posted Dec 24, 2026)."""
-    p = max(0, min(100, pct or 0)) / 100
-    return (0.0, p) if (snow or 0) >= 0.5 else (p, 0.0) if (rain or 0) >= 0.1 else (0.0, 0.0)
+# What a forecast has been worth, by how many days ahead it was made (0 to 7). Open-Meteo's
+# forecasts for the 20 outdoor NFL stadiums as they stood on each of those days, against
+# the weather record our tests are built on (its archive), noon to 9 PM, Sept 23 - Dec 18,
+# 2026: 17,400 hours a day ahead. Above 8 mph, the wind that came was a + b x the wind
+# forecast: of the 12 and 13 mph forecasts made two days ahead, only a third reached 12.
+# A wet game (a tenth of an inch in the four hours from kickoff) came up about c x p x p
+# of the time, p being the highest hourly chance in those hours. Before this was allowed
+# for, two of the first ten NFL calls had lost their weather within a day of posting.
+WORTH = [(0.63, 0.865, 1.0), (0.68, 0.789, 0.92), (0.99, 0.707, 0.7), (1.79, 0.627, 0.7),
+         (2.24, 0.569, 0.7), (2.67, 0.512, 0.7), (3.11, 0.449, 0.7), (4.38, 0.314, 0.7)]
+
+
+def expect(wind, hours, pct=0, snow=0):
+    """(wind, rain, snow) to count on from a forecast made `hours` ahead: mph, and the
+    chance, 0 to 1, of a wet game or a snowy one. `pct` is the highest hourly chance from
+    kickoff to three hours on and `snow` the inches forecast in them (the tests call half
+    an inch a snow game). Every effect is worked out from these; pages show the forecast."""
+    day = min(max(hours / 24, 0), len(WORTH) - 1)
+    i = min(int(day), len(WORTH) - 2)
+    a, b, c = (x + (y - x) * (day - i) for x, y in zip(WORTH[i], WORTH[i + 1]))
+    p = c * (min(max(pct or 0, 0), 100) / 100) ** 2
+    return round(min(wind, a + b * wind), 1), *((0.0, round(p, 2)) if (snow or 0) >= 0.5 else (round(p, 2), 0.0))
 
 
 def sky_word(cloud, pp, hour, temp=None, snow=None, at=55):

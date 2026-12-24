@@ -150,7 +150,7 @@
       h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">What this weather does to a game</h3><p class="sec__sub">' +
         (quiet ? "Next to nothing: this is close to the usual weather here." : "Against the usual weather at " + pk(g) + (g.parkFx && isNum(g.parkFx.temp) ? ", where first pitch averages " + g.parkFx.temp + "°." : ".")) + "</p></div></div>" +
         '<div class="grid g2"><div class="card card--flat card--pad">' + bar("Home runs", g.hr) + bar("Runs", g.runs) + bar("Strikeouts", null, "Don't move with weather") + "</div>" +
-        '<div class="card card--flat card--pad"><p class="muted" style="margin:0">Two things move the ball: heat, which is worth the same everywhere, and wind blowing out or in, which is worth more at some parks than others. Measured on every open-air game since ' + ((ctx.d && ctx.d.since) || 2015) + ".</p>" +
+        '<div class="card card--flat card--pad"><p class="muted" style="margin:0">Two things move the ball: heat, which is worth the same everywhere, and wind blowing out or in, which is worth more at some parks than others. Measured on every open-air game since ' + ((ctx.d && ctx.d.since) || 2015) + ". Forecast wind is marked down a little first, because it mostly comes in lighter.</p>" +
         '<p class="small dim mt12">Replayed on seasons it hadn\'t seen: on the days it said home runs would run 11% high, they ran 12% high. On the days it said 19% low, 20% low.</p></div></div></div>');
     }
 

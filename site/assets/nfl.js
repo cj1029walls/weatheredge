@@ -93,9 +93,9 @@
 
     if (g.fx) {
       var N0 = (ctx.d && ctx.d.fxN) || {}, any = Math.min(g.fx.pts || 0, g.fx.pass || 0, g.fx.kick || 0) <= -3;
-      h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">What this weather does to a game</h3><p class="sec__sub">' +
+      h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">What this forecast does to a game</h3><p class="sec__sub">' +
         (any ? "Against a calm, mild, dry day, " : "Next to nothing: this is close to a calm, mild, dry day. ") +
-        (any ? "measured on " + (N0.games || 2000).toLocaleString("en-US") + " outdoor games since 2015 and checked on seasons it hadn't seen." : "Wind, rain and snow are what move NFL games.") + "</p></div></div>" +
+        (any ? "measured on " + (N0.games || 2000).toLocaleString("en-US") + " outdoor games since 2015. Strong wind mostly comes in lighter than forecast, so it's marked down first." : "Wind, rain and snow are what move NFL games.") + "</p></div></div>" +
         '<div class="grid g2"><div class="card card--flat card--pad">' + F.fxBars([["Points", g.fx.pts], ["Passing yards", g.fx.pass], ["Receiving yards", g.fx.rec], ["Kicking points", g.fx.kick], ["Rushing yards", null, "Doesn't move with weather"]]) + "</div>" +
         '<div class="card card--flat card--pad"><p class="muted" style="margin:0">The same size for every team and stadium. We tested each player\'s and each stadium\'s own record in bad weather too, and those didn\'t carry over to the next game, so nothing here leans on them.</p>' +
         '<p class="small dim mt12">Books move their lines for weather as well. Our <a href="' + D.u("/props/nfl/") + '">props board</a> shows where they haven\'t moved far enough.</p></div></div></div>');

@@ -73,7 +73,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var wk = F[k].week(k === "nfl" ? d.games[0] : d), fx = F.fxTxt(gs[0]);
     post(D.sport(k).name + " · forecast", k === "nfl" ? "NFL " + wk + " weather" : /^Week/.test(wk) ? "College football " + wk + " weather" : wk + " weather",
       gs.slice().sort(function (a, b) { return String(a.sortTime) < String(b.sortTime) ? -1 : 1; }).map(function (g) { return name(k, g) + ", " + when(g) + ": " + sky(g); })
-        .concat(fx ? "Weather like " + name(k, gs[0]) + " has meant " + fx : ""));
+        .concat(fx ? "Forecasts like " + name(k, gs[0]) + " have meant " + fx : ""));
   }
   function mlbSky(g) { return g.temp + "°, " + (F.mlb.windKind(g) === "calm" ? "light wind" : g.wind + " mph " + F.mlb.wind(g.windLabel)); }
   function baseball(d) {
@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var since = tot && /Since \d{4}, [^.]*?\(\d+%\)/.exec(p.why || "");
     post("NFL · free pick", "NFL free pick", [(tot ? nm + " " + side + " " + p.line : p.player + " " + side + " " + p.line + " " + p.market.toLowerCase()) + price(p.price),
       tot ? (g ? when(g) : "") : nm + (g ? ", " + when(g) : ""), isNum(p.ours) ? "Our number: " + p.ours : "", g ? "Forecast: " + sky(g) : "",
-      since ? since[0] : isNum(p.fx) && p.fx < 0 ? "Weather like this has taken about " + -p.fx + "% off " + p.market.toLowerCase() + " across the league" : ""]);
+      since ? since[0] : isNum(p.fx) && p.fx < 0 ? "A forecast like this has taken about " + -p.fx + "% off " + p.market.toLowerCase() + " across the league" : ""]);
   }
   function cfbPick(pro) {
     var t = F.cfb.totals(pro, true)[0], p = F.cfb.picks(pro).filter(function (x) { return x.phase === "pre"; })[0], title = (pro && pro.stage ? "Bowl" : "College football") + " free pick";

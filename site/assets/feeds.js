@@ -84,7 +84,7 @@
   /* the card's fourth tile and the bars in a game's full view, both leagues */
   function fxTile(g) {
     var v = g.fx && g.fx.pts, big = isNum(v) && v <= -3;
-    return [!isNum(v) ? "—" : big ? '<span class="cool">' + D.signed(v, 0, "%") + "</span>" : "Normal", !isNum(v) ? "No scoring effect on file" : big ? "Points in weather like this" : "Scoring in weather like this"];
+    return [!isNum(v) ? "—" : big ? '<span class="cool">' + D.signed(v, 0, "%") + "</span>" : "Normal", isNum(v) ? "Points with this forecast" : "No scoring effect on file"];
   }
   function fxBars(rows) {                      // [label, percent | null, note]; null says it does not move
     return rows.map(function (r) {
@@ -112,7 +112,7 @@
     else if (isNum(g.temp) && g.temp <= 20) R.push({ sev: 1, icon: D.wx("cold"), tone: "cool", title: "Bitter cold: " + g.temp + "°", sub: "Without wind, cold alone has barely moved scoring.", short: g.temp + "°" });
     if (isNum(g.temp) && g.temp >= 90) R.push({ sev: 1, icon: D.wx("hot"), tone: "warn", title: "Heat: " + g.temp + "°", sub: "On its own, heat hasn't moved scoring.", short: g.temp + "° heat" });
     R.sort(function (a, b) { return b.sev - a.sev; });
-    if (R.length) R[0].sub = (R[0].pre || "") + (fx ? "Weather like this has meant " + fx + "." : R[0].sub);      // the lead item says what it all adds up to
+    if (R.length) R[0].sub = (R[0].pre || "") + (fx ? "A forecast like this has meant " + fx + "." : R[0].sub);      // the lead item says what it all adds up to
     return R;
   }
   function windKind(g) {                       // out · in · cross · calm · roof
@@ -272,7 +272,7 @@
       if (g.dome || cfbPhase(g) !== "pre") return;
       var lv = g.edge && CLEVEL[g.edge.level];
       var R = footballReasons(g, 15);
-      if (!R.length && lv && lv[2] >= 3) R.push({ sev: lv[2], icon: D.wx("warn"), tone: lv[1], title: lv[0], sub: fxTxt(g) ? "Weather like this has meant " + fxTxt(g) + "." : "The forecast here is strong enough to move this game's numbers.", short: lv[0].toLowerCase() });
+      if (!R.length && lv && lv[2] >= 3) R.push({ sev: lv[2], icon: D.wx("warn"), tone: lv[1], title: lv[0], sub: fxTxt(g) ? "A forecast like this has meant " + fxTxt(g) + "." : "The forecast here is strong enough to move this game's numbers.", short: lv[0].toLowerCase() });
       if (!R.length) return;
       var top = R[0];
       out.push({ sport: "cfb", id: g.id, game: pairing(g), when: String(g.day || "").split(" ")[0] + " " + g.time, sev: top.sev + (g.p4 ? 0.5 : 0) + R.length * 0.1,

@@ -79,8 +79,8 @@
       '<div class="card card--flat" style="padding:10px 14px">' + D.hourly(g.hourly, hourRows(true, g), { full: true, tz: ctx.d && ctx.d.tz }) + "</div></div>");
     if (g.fx) {
       var any = Math.min(g.fx.pts || 0, g.fx.pa || 0) <= -3, N0 = (ctx.d && ctx.d.fxN || {}).games || 6000;
-      h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">What this weather does to a game</h3><p class="sec__sub">' +
-        (any ? "Against a calm, mild day, measured on " + N0.toLocaleString("en-US") + " outdoor college games since 2010 and checked on seasons it hadn't seen." :
+      h.push('<div class="sec"><div class="sec__h"><div><h3 class="sec__title">What this forecast does to a game</h3><p class="sec__sub">' +
+        (any ? "Against a calm, mild day, measured on " + N0.toLocaleString("en-US") + " outdoor college games since 2010. Strong wind mostly comes in lighter than forecast, so it's marked down first." :
           "Next to nothing: this is close to a calm, mild day. Wind above 12 mph and real cold are what move college games.") + "</p></div></div>" +
         '<div class="grid g2"><div class="card card--flat card--pad">' + F.fxBars([["Points", g.fx.pts], ["Passing yards", g.fx.pa], ["Completions", g.fx.cp], ["Rushing yards", null, "Doesn't move with weather"]]) + "</div>" +
         '<div class="card card--flat card--pad"><p class="muted" style="margin:0">The same size at every stadium. We checked whether some places are harder to score at in bad weather than others, and the differences were no bigger than chance.</p>' +

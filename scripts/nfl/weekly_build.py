@@ -37,7 +37,7 @@ OUT = os.path.join(ROOT, "site", "nfl", "data.json")
 GAMES_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
 FC_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
           "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,"
-          "wind_gusts_10m,precipitation,snowfall,"
+          "wind_gusts_10m,snowfall,"
           "cloud_cover,precipitation_probability,relative_humidity_2m,surface_pressure"
           "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch"
           "&timezone={tz}&forecast_days=16")
@@ -317,10 +317,10 @@ def main():
         ax = round(axis_angle(wdir, meta["bearing"])) if axis_known else None
         snow_h = h.get("snowfall") or [None] * len(h["time"])
         gust_h = h.get("wind_gusts_10m") or [None] * len(h["time"])
-        rain_h = h.get("precipitation") or [None] * len(h["time"])
-        fall = [sum(x or 0 for x in arr[idx:idx + 4]) for arr in (rain_h, snow_h)]   # kickoff to +3h
-        chance = max((x for x in h["precipitation_probability"][idx:idx + 4] if x is not None), default=0)
-        fx = None if dome else weather_effect(football, nums, temp, wind, *wx.falls(*fall, chance))
+        chance = max((x for x in h["precipitation_probability"][idx:idx + 4] if x is not None), default=0)   # to +3h
+        count_on = wx.expect(h["wind_speed_10m"][idx], (kick_local - datetime.now(ET)).total_seconds() / 3600,
+                             chance, sum(x or 0 for x in snow_h[idx:idx + 4]))
+        fx = None if dome else weather_effect(football, nums, temp, *count_on)
         icon, sky = ("🏟️", "Indoor") if dome else wx.sky_word(cloud, pp, local_h, temp, snow_h[idx])
 
         hourly = []
@@ -394,7 +394,7 @@ def main():
                     push=round(pushes / len(lined) * 100) if lined else 0,
                     n=len(lined)),
             total=today_line, underPx=under_px, lineSource="book" if today_line else None,
-            fall=None if dome else dict(rain=round(fall[0], 2), snow=round(fall[1], 1), pct=round(chance)),
+            expect=None if dome else dict(zip(("wind", "rain", "snow"), count_on)),
             fx=fx, note=note,
             histNote=(f"Through {meta['was'][0]} these games were played in the old stadium next door."
                       if meta.get("was") and not neutral else None),

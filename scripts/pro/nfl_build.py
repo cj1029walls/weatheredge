@@ -4,19 +4,21 @@
 Every number here is ours against the books', in games where the weather is
 strong enough to change one:
 
-  TOTAL   the game total, UNDER, when 12+ mph is forecast at kickoff
+  TOTAL   the game total, UNDER, when we count on 12+ mph at kickoff
   PASS    each starting quarterback's passing yards
   REC     each team's leading receiver, receiving yards
   KICK    each kicker's points
 
 Our number for a player is his recent form times what this weather has done to
-everyone at his position (scripts/nfl/ourline.py, where both are tested). It
-becomes a call -- always an under -- only when the books' line still sits above
-it by more than our own margin of error; otherwise the row says the books have
-already priced it in. Calls post inside three days of kickoff, when a wind
-forecast can be trusted, at the line and price then on the board, and that is
-the line they are graded at, whatever happens to it later. A posted call that
-today's forecast or line would not make stays up, and says so.
+everyone at his position (scripts/nfl/ourline.py, where both are tested). The
+weather is the forecast less its usual miss (wx.expect): strong wind mostly
+comes in lighter than forecast. It becomes a call -- always an under -- only
+when the books' line still sits above our number by more than our own margin of
+error; otherwise the row says the books have already priced it in.
+
+Calls post inside three days of kickoff, at the line and price then on the
+board, and that is the line they are graded at, whatever happens to it later. A
+posted call that today's forecast or line would not make stays up, and says so.
 
 What used to be here and is not any more (Dec 23, 2026): calls from a player's
 or a team's own record in wind or cold, backs to go over in bad weather, and
@@ -40,7 +42,6 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "scripts", "nfl"))
 import weekly_build as WB                      # GAMES_URL, get_json, ET, stage names
 import ourline                                 # our number for a player, and what it rests on
-from wx import falls                           # (weekly_build put scripts/ on the path)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "odds"))
 from prices import consensus_line, median_price, payout, valid   # noqa: E402
 from stadiums import STADIUMS
@@ -58,8 +59,8 @@ EVENT_ODDS_URL = ("https://api.the-odds-api.com/v4/sports/americanfootball_nfl/"
                   "&oddsFormat=american")
 
 MODEL = 2                # stamped on every call; the record counts it apart from the old rules
-CALL_DAYS = 3            # how far ahead of kickoff a wind forecast can carry a call
-WIND_TOTAL = 12          # mph at kickoff that has moved closing totals
+CALL_DAYS = 3            # how many days ahead of kickoff calls start to post
+WIND_TOTAL = 12          # mph at kickoff that has beaten closing totals
 MIN_FX = -6              # percent off a player's normal day before his prop is worth a look
 # kind -> prop wording, books' market, how far above our number (percent) the line must sit
 PROPS = {"PASS": ("pass", "pass yds", "player_pass_yds", 3),
@@ -147,19 +148,13 @@ def spread_txt(r, away, home):
 
 
 # ---------------------------------------------------------------- the numbers
-def wetness(wx):
-    """(rain, snow) as chances, from the same hours the free page's effect used."""
-    f = wx.get("fall") or {}
-    return falls(f.get("rain"), f.get("snow"), f.get("pct"))
-
-
 def weather_txt(wx):
-    rain, snow = wetness(wx)
+    """The forecast as the free page shows it."""
     bits = [f"{wx['wind']} mph wind" + (f" gusting to {wx['gust']}" if (wx.get("gust") or 0) >= wx["wind"] + 8 else ""),
             f"{wx['temp']}°"]
-    for p, word in ((snow, "snow"), (rain, "rain")):
-        if p >= 0.2:
-            bits.append(word if p >= 0.8 else f"a {100 * p:.0f}% chance of {word}")
+    wet = (wx.get("delay") or {}).get("pct") or 0
+    if wet >= 30:
+        bits.append(f"{wet}% chance of {dict(snow='snow', mix='rain or snow').get(wx.get('wet'), 'rain')}")
     return ", ".join(bits)
 
 
@@ -170,16 +165,16 @@ def surname(name):
 
 def game_rows(g, wx, nums, people):
     """Everything this game's weather is strong enough to change, before prices."""
-    fx = (wx or {}).get("fx")
-    if not fx or wx.get("dome"):
+    fx, x = (wx or {}).get("fx"), (wx or {}).get("expect")        # x: the forecast, less its usual miss
+    if not fx or not x or wx.get("dome"):
         return []
-    key, out = f"{g['away']}@{g['home']}", []
-    rain, snow = wetness(wx)
-    if (wx.get("wind") or 0) >= WIND_TOTAL:
+    key, out, day = f"{g['away']}@{g['home']}", [], (wx["temp"], x["wind"], x["rain"], x["snow"])
+    if x["wind"] >= WIND_TOTAL:
         t = nums.d["total"]
         out.append(dict(m=MODEL, k="TOTAL", side="UNDER", game=key, who="Game total", prop="game total",
                         factor="Wind", fx=fx.get("pts"), line=wx.get("total"), price=wx.get("underPx"),
-                        why=(f"{weather_txt(wx)} at kickoff. Since {t['since']}, games with 12 mph or more have "
+                        why=(f"The forecast is {weather_txt(wx)}, which has usually meant about {x['wind']:.0f} mph "
+                             f"at kickoff. Since {t['since']}, games with 12 mph or more have "
                              f"finished under their closing total {t['w']} times in {t['n']} "
                              f"({100 * t['w'] / t['n']:.0f}%), {-t['miss']:.1f} points under on average.")))
     for team in (g["away"], g["home"]):
@@ -189,28 +184,28 @@ def game_rows(g, wx, nums, people):
             if e is None or e > MIN_FX or not men:
                 continue
             name, form, n = men[0]
-            ours = nums.ours(kind, form, wx["temp"], wx["wind"], rain, snow)
+            ours = nums.ours(kind, form, *day)
             what = {"pass": "passing yards", "rec": "receiving yards", "kick": "kicking points"}[kind]
             out.append(dict(m=MODEL, k=k, side="UNDER", game=key, who=f"{name} ({team})", prop=prop,
-                            factor=nums.main(kind, wx["temp"], wx["wind"], rain, snow), fx=e, n=min(n, 20),
+                            factor=nums.main(kind, *day), fx=e, n=min(n, 20),
                             form=round(form, 1), ours=round(ours, 1) if kind == "kick" else round(ours),
                             why=(f"{surname(name)} has averaged {form:.{1 if kind == 'kick' else 0}f} {what} lately. "
-                                 f"Weather like this ({weather_txt(wx)}) has taken about {-e}% off that for "
+                                 f"A forecast like this ({weather_txt(wx)}) has taken about {-e}% off that for "
                                  f"{'kickers' if kind == 'kick' else 'passers' if kind == 'pass' else 'receivers'} across the league.")))
     return out
 
 
-def since(call, wx, fair):
-    """Why a posted call would not go up on today's numbers, or "" if it would.
-    `fair`: our number now says the books' line is about right."""
+def since(call, wx, today):
+    """Why a posted call would not go up now, or "" if it would. `today`: the row
+    today's forecast and line make for him, or {} if they make none."""
     wx, k = wx or {}, call["k"]
     e = (wx.get("fx") or {}).get(PROPS[k][0]) if k in PROPS else None
-    if fair:
-        txt = "The books' line now sits about where our number does"
+    if today.get("status") == "pass":
+        txt = f"On today's forecast our number is {today['ours']}, about where the books are"
     elif wx.get("dome"):
         txt = "The roof is closed for this one now"
-    elif k == "TOTAL" and wx.get("fx") and (wx.get("wind") or 0) < WIND_TOTAL:
-        txt = f"The forecast is down to {wx['wind']} mph now"
+    elif k == "TOTAL" and wx.get("expect") and wx["expect"]["wind"] < WIND_TOTAL:
+        txt = f"The forecast is {wx['wind']} mph now, less than a new call needs"
     elif e is not None and e > MIN_FX:
         txt = f"Today's forecast takes {f'about {-e}%' if e < 0 else 'nothing'} off, less than a new call needs"
     else:
@@ -416,7 +411,7 @@ def main():
     to_play = {f"{g['away']}@{g['home']}" for g in games if not kicked_off(g, now)}
     for key, p in posted.items():
         w = today.get(key, {})
-        note = since(p, free.get(tuple(p["game"].split("@"))), w.get("status") == "pass") if p["game"] in to_play else ""
+        note = since(p, free.get(tuple(p["game"].split("@"))), w) if p["game"] in to_play else ""
         board.append(dict(with_now(p, w), gone=bool(note), why=(p.get("why") or "") + note))
     watch = [w for w in watch if (w["game"], w["k"], w["who"]) not in posted]
     # what went up this week under the old rules, unless it is also on the board now

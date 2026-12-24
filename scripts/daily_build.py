@@ -244,7 +244,8 @@ def build_game(g, hist, worth, model, lines, people, prior, now):
     if dome:                                    # what the roof is keeping out
         out["outside"] = dict(wind=wind, sky=W.sky_word(at("cloud_cover"), pp, utc.astimezone(tz).hour)[1])
     avg = (hist.get(home) or {}).get("avg") or {}
-    out.update(hr=0 if dome else worth.pct("hr", home, temp, wind, rel), runs=0 if dome else worth.pct("r", home, temp, wind, rel),
+    count_on = W.expect(h["wind_speed_10m"][idx], (utc - now).total_seconds() / 3600)[0]     # the forecast, less its usual miss
+    out.update(hr=0 if dome else worth.pct("hr", home, temp, count_on, rel), runs=0 if dome else worth.pct("r", home, temp, count_on, rel),
                hrPark=avg.get("hr"), rPark=avg.get("r"), parkFx=worth.park(home))
     if not dome and avg.get("n"):
         rows, note = similar(hist[home], temp, wind, rel)
