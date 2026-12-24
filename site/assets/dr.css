@@ -314,7 +314,7 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 .hr-wrap--full{padding:0}
 
 /* weather watch list */
-.watch{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.watch{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px} .watch > :only-child{max-width:560px}
 @media (max-width:1140px){.watch:has(> :nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}   /* four cards: two rows of two, not three and one */
 .watch a{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-radius:14px;background:var(--panel);border:1px solid var(--line);color:inherit;
   transition:border-color .15s,transform .15s var(--ease)}
