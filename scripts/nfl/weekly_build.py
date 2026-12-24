@@ -173,6 +173,14 @@ def forecast(meta, until):
     return _FC[k]
 
 
+def where(r):
+    """(stadium record, its key in our history, neutral site?). No record: no venue on file."""
+    if (r.get("location") or "Home") == "Home":
+        return STADIUMS.get(r["home_team"]), r["home_team"], False
+    site = VENUE_TO_TEAM.get(_vkey(r.get("stadium")))
+    return (STADIUMS.get(site) if site else neutral_venue(r.get("stadium"))), site, True      # e.g. Rio, London
+
+
 def weather_effect(football, nums, temp, wind, rain, snow):
     """What this weather does, in percent against a calm, mild, dry day: points,
     passing yards, receiving yards and kicking points. One size for the whole
@@ -259,23 +267,17 @@ def main():
     upcoming = [] if args.offline else load_upcoming()
     totals = {} if args.offline else fetch_book_totals()
 
+    places = [m for m, _, _ in map(where, upcoming) if m]
+    _FC.update(wx.prefetch(get_json, FC_URL, [(m["name"], m["lat"], m["lon"], m["tz"]) for m in places]))
     games, held, before = [], [], wx.last_page(OUT)
     for r in upcoming:
         home, away = r["home_team"], r["away_team"]
-        site = home
-        neutral = (r.get("location") or "Home") != "Home"
-        meta = None
-        if neutral:
-            site = VENUE_TO_TEAM.get(_vkey(r.get("stadium")))
-            if not site:
-                meta = neutral_venue(r.get("stadium"))     # e.g. the Rio / London games
-                if not meta:
-                    print(f"::warning::{away}@{home} {r.get('gameday')} is a neutral-site game at "
-                          f"'{r.get('stadium')}' — no venue on file, card skipped (not shown "
-                          f"with {home}'s home-stadium weather). Add it to NEUTRAL_VENUES.")
-                    continue
-        meta = meta or STADIUMS.get(site)
+        meta, site, neutral = where(r)
         if not meta:
+            if neutral:
+                print(f"::warning::{away}@{home} {r.get('gameday')} is a neutral-site game at "
+                      f"'{r.get('stadium')}' — no venue on file, card skipped (not shown "
+                      f"with {home}'s home-stadium weather). Add it to NEUTRAL_VENUES.")
             continue
         gt = r.get("gametime") or "13:00"
         try:

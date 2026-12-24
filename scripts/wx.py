@@ -9,6 +9,7 @@ forecast(...)      a venue's hours from Open-Meteo, or from the US National Weat
                    Service when Open-Meteo will not answer. Its free limit is per
                    address, GitHub's machines share theirs with strangers, and a
                    refusal used to leave a page stale until the next build.
+prefetch(...)      the same for many venues in one request
 nws(...)           the National Weather Service in Open-Meteo's shape. Free for any
                    use, commercial included. WX_FIRST=nws asks it first. Compared
                    on Dec 23, 2026 at 35 of our venues, up to three days ahead: wind
@@ -151,6 +152,33 @@ def forecast(get, url, lat, lon, tz, until=None):
     except Exception as e:
         _refused.append(e)
         raise                                       # the builder says so on the page
+
+
+def prefetch(get, url, venues, size=40):
+    """{key: forecast} for many venues at once; `venues` = [(key, lat, lon, tz)]. Open-Meteo
+    takes comma-separated places and answers with a list in the same order. One request a
+    venue meant ~110 TLS handshakes on a college Saturday, and when each stalls for the
+    45-second timeout, as they did on Sept 25, 2026, a build cannot finish inside its time
+    limit (the NFL's 16 took two minutes on a good day). Whatever a batch doesn't bring is
+    left to forecast()."""
+    out, todo = {}, [] if nws_first() else list({v[0]: v for v in venues}.values())
+    for i in range(0, len(todo), size):
+        chunk = todo[i:i + size]
+        lat, lon, tz = (",".join(str(v[j]).replace("/", "%2F") for v in chunk) for j in (1, 2, 3))
+        try:
+            res = get(om(url.format(lat=lat, lon=lon, tz=tz)), tries=2)
+        except Exception as e:
+            print(f"    forecast batch of {len(chunk)} failed ({e}): asking one by one")
+            continue
+        res = res if isinstance(res, list) else [res]
+        if len(res) != len(chunk) or not all(
+                isinstance(r, dict) and "hourly" in r and int(r.get("location_id") or 0) == j for j, r in enumerate(res)):
+            print(f"    forecast batch answered {len(res)} of {len(chunk)} venues: asking one by one")
+            continue
+        out.update((v[0], r) for v, r in zip(chunk, res))
+    if todo:
+        print(f"  forecasts: {len(out)} of {len(todo)} venues in {-(-len(todo) // size)} request(s)")
+    return out
 
 
 def last_page(path):

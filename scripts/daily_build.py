@@ -393,6 +393,8 @@ def main():
         worth, model = effects.Baseball(hist), Model()
         lines = fetch_book_lines(now)
         people = arms([(g["teams"][s].get("probablePitcher") or {}).get("id") for g in sched for s in ("away", "home")])
+        home = [PARKS[c] for c in (MLBID_TO_CODE.get(g["teams"]["home"]["team"]["id"]) for g in sched) if c in PARKS]
+        _FC.update(W.prefetch(get_json, FC_URL, [(p["name"], p["lat"], p["lon"], p["tz"]) for p in home]))
         for g in sched:
             try:
                 built = build_game(g, hist, worth, model, lines, people, prior, now)
