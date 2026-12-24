@@ -130,8 +130,8 @@ document.addEventListener("DOMContentLoaded", function () {
   function lastWeek(k, rec, pro) {
     var r = rec && (rec.recent || [])[0], w = r && +String(r.week).split("-w")[1], now = pro && +pro.week;
     if (!r || !D.sport(k).season.on || !(w === now || now - w === 1) || !(r.leans || []).length) return;
-    var wk = F.weekKey(r.week, k === "nfl").split(" · ")[1];
-    post(D.sport(k).name + " · last week's calls", (k === "nfl" ? "NFL " : w === 99 ? "" : "College football ") + wk + " calls: " + wl(r.leans), r.leans.slice(0, 12).map(function (l) {
+    var bowls = k !== "nfl" && w === 99, wk = F.weekKey(r.week, k === "nfl").split(" · ")[1];
+    post(D.sport(k).name + (bowls ? " · bowl calls so far" : " · last week's calls"), (bowls ? "Bowl calls so far" : (k === "nfl" ? "NFL " : "College football ") + wk + " calls") + ": " + wl(r.leans), r.leans.slice(0, 12).map(function (l) {
       if (k === "nfl" && F.nfl.kinds[l.k] === "Game total") l = Object.assign({}, l, { who: teams(k, l.game), prop: "" });     // a game total belongs to the game, not a team
       return k === "nfl" ? mark(l) + " " + String(l.side).toLowerCase() + " " + l.line + (l.prop ? " " + l.prop : "") + (isNum(l.act) ? ", finished with " + l.act : "")
         : mark(l) + (l.side === "FADE" ? " held down" : "'s run game") + (l.act ? ", " + D.fixed(l.act.ypc, 1) + " a carry" : "");
