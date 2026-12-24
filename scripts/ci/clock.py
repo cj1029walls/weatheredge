@@ -8,14 +8,13 @@ And on Oct 6, 2026 one daily run's deploy job hung in "waiting": it held the
 queue for 30 days, every later MLB build was cancelled behind it, the rest of
 the postseason was never covered -- and nothing said so.
 
-So the builds no longer depend on *when* GitHub fires them. On every tick --
-this workflow's own half-hourly schedule, however late it arrives, or an
-outside pinger calling the workflow -- this script:
+So the builds no longer depend on *when* GitHub fires them: the clock sets its
+own next tick. On every tick this script:
 
   1. STARTS WHAT IS DUE. For each workflow in SLOTS it finds the latest slot
      that has passed (Eastern time, so DST needs no edits) and, if no run of
      that workflow has been created since, dispatches one. A late tick costs
-     only its own lateness; an on-time pinger makes the builds exact.
+     only its own lateness.
   2. UNBLOCKS THE QUEUE. A daily/publish run that has made no progress for
      longer than a healthy run can take is cancelled, so the runs queued
      behind it move again. The tick then fails, on purpose: a red run is the
@@ -27,13 +26,16 @@ outside pinger calling the workflow -- this script:
      red X is that email. At most one alarm every ALARM_EVERY_H hours, so a
      long outage is a few emails, not one every half hour.)
 
-  4. WAITS FOR THE BUILDS AHEAD. GitHub delivers a tick every three to eight
-     hours, so the refresh before a kickoff used to depend on luck. If a
-     pre-game build is due in the next WAIT_H hours, the tick stays up and
-     starts it on time. Ticks that arrive meanwhile queue behind it, so on a
-     game day one hands over to the next. No games ahead: it ends at once.
-     Only while the repository is public: a private one pays for every minute,
-     so there an outside pinger has to keep the time instead.
+  4. SETS THE NEXT TICK. It names one of TIMERS, and the workflow's second job
+     waits on that timer and then starts a new tick. The timers are GitHub's
+     own (repository Settings > Environments, each with a wait timer) and no
+     machine runs while one counts down. The hour timer is used until a build
+     is less than an hour away, then the ten-minute one, so a build starts
+     within about ten minutes of its time, day and night. The half-hourly
+     `schedule:` is only the starter: GitHub delivers one of those every three
+     to fourteen hours, and any of them sets the clock going again if it ever
+     stops. (Measured on 131 of them, Nov 10 - Dec 24, 2026: a clock that only
+     acted when one arrived ran the morning builds about six hours late.)
 
 The sport workflows keep one `schedule:` line each as a fallback: if this
 clock ever stops, they still run once a day, late.
@@ -101,12 +103,14 @@ SKIP_IF_STARTING = {"odds-props.yml": "daily.yml"}
 # two hours before each group of today's kickoffs. The table above is what is
 # used when the slate can't be read, and for college Saturdays in the regular season.
 KICKOFFS = {"nfl-weekly.yml": "/nfl/data.json", "cfb-weekly.yml": "/cfb/data.json"}
-WAIT_H = 5.5            # clock.yml's timeout-minutes must be a little more than this
+# Environments in the repository's settings, each with a wait timer of that many minutes.
+TIMERS = {"clock-60-minutes": 60, "clock-10-minutes": 10}
 
 # workflow -> minutes without any progress after which a run is stuck.
 # daily.yml: build <= 30 min, deploy <= 10, report <= 5. publish.yml: one job,
-# 60-minute timeout (it may wait up to 50 for a daily build).
-STUCK_MIN = {"daily.yml": 75, "publish.yml": 90}
+# 60-minute timeout (it may wait up to 50 for a daily build). clock.yml: the
+# longest timer and then some.
+STUCK_MIN = {"daily.yml": 75, "publish.yml": 90, "clock.yml": 90}
 
 # live feed -> (timestamp field, max age in hours). Daily builds run 4x between
 # 6 AM and 5 PM ET (longest gap 13.3 h); the sport builds run every morning.
@@ -238,47 +242,6 @@ def dispatch(wf, when, late_h):
         return False
 
 
-def ahead(now_et, until, fetch=None):
-    """When the next build that has to beat a game is due today, or None: before
-    football kickoffs, and MLB's midday and evening builds on days with games."""
-    fetch, best = fetch or fetch_feed, None
-    for wf in [*KICKOFFS, "daily.yml"]:
-        if wf == "daily.yml":
-            try:
-                slate = fetch("/data.json")
-            except Exception:
-                continue
-            if not slate.get("games") or slate.get("date") != now_et.strftime("%Y-%m-%d"):
-                continue
-        for days, hhmm, _ in pregame(wf, SLOTS[wf], now_et, fetch):
-            if now_et.weekday() not in days or (days == EVERY and (wf in KICKOFFS or hhmm < "09:00")):
-                continue
-            h, m = (int(x) for x in hhmm.split(":"))
-            due = now_et.replace(hour=h, minute=m, second=0, microsecond=0)
-            if now_et < due <= until and (best is None or due < best):
-                best = due
-    return best
-
-
-def wait_for_games(end, now=lambda: datetime.now(ET), sleep=time.sleep, fetch=None, runs=runs_of, start=dispatch):
-    """Stay up for the pre-game builds due before `end`, starting each on time."""
-    while due := ahead(now(), end, fetch):
-        print(f"waiting for the {due.strftime('%-I:%M %p ET')} build")
-        while (left := (due - now()).total_seconds()) > 0:
-            sleep(min(left + 5, 600))
-        _RUNS.clear()
-        for wf, when, late_h in due_now(now(), runs, fetch):
-            start(wf, when, late_h)
-
-
-def minutes_are_free():
-    """Actions minutes cost nothing on a public repository, and only there."""
-    try:
-        return gh("api", f"repos/{REPO}", "--jq", ".private").strip() == "false"
-    except Exception:
-        return False
-
-
 # ------------------------------------------------------------ 2. stuck runs
 def unblock(now=None, runs=runs_of):
     """Cancel runs that stopped making progress. Returns what was cancelled."""
@@ -389,6 +352,53 @@ def alarmed_recently(runs=runs_of, now=None):
         return False
 
 
+# ------------------------------------------------------------ 4. the next tick
+def next_due(now_et, fetch=None):
+    """When the next build is due: what is left of today's slots, else tomorrow's."""
+    for day in (now_et, now_et + timedelta(days=1)):
+        due = []
+        for wf, slots in SLOTS.items():
+            for days, hhmm, _ in (pregame(wf, slots, now_et, fetch or fetch_feed) if day is now_et else slots):
+                h, m = (int(x) for x in hhmm.split(":"))
+                at = day.replace(hour=h, minute=m, second=0, microsecond=0)
+                if day.weekday() in days and at > now_et:
+                    due.append(at)
+        if due:
+            return min(due)
+
+
+def next_timer(now_et, runs=runs_of, fetch=None, me=None):
+    """The timer that brings the next tick, or "none" when another run will bring it."""
+    now, me = now_et.astimezone(timezone.utc), me or os.environ.get("GITHUB_RUN_ID", "")
+    _RUNS.pop("clock.yml", None)
+    others = {str(r["databaseId"]): r for r in runs("clock.yml") if r["status"] != "completed"}
+    mine = others.pop(me, None)
+    for r in others.values():
+        made = ts(r["createdAt"])
+        # one that came after this one has yet to tick; one that is waiting is on a timer
+        if (mine and made > ts(mine["createdAt"])) or (
+                r["status"] == "waiting" and now - made < timedelta(minutes=STUCK_MIN["clock.yml"])):
+            print(f"  run {r['databaseId']} ({r['status']}) brings the next tick")
+            return "none"
+    due = next_due(now_et, fetch)
+    left = (due - now_et).total_seconds() / 60
+    name = next((n for n, m in TIMERS.items() if m <= left + 1), list(TIMERS)[-1])
+    print(f"  next build {due.strftime('%a %-I:%M %p ET')}, so {name}")
+    return name
+
+
+def set_next(now_et):
+    print("next tick:")
+    try:
+        name = next_timer(now_et)
+    except Exception as e:
+        name = next(iter(TIMERS))
+        note("warning", "clock", f"could not work out the next build ({e}), so {name}")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"timer={name}\n")
+
+
 def main():
     now_et = datetime.now(ET)
     print(f"tick {now_et.strftime('%a %b %-d %-I:%M %p ET')}" + (" (dry run)" if DRY else ""))
@@ -446,17 +456,9 @@ def main():
             f.write(f"- tick {now_et.strftime('%a %-I:%M %p ET')}: started {', '.join(started) or 'nothing'}"
                     f"{'; cancelled ' + str(len(gone)) + ' stuck run(s)' if gone else ''}"
                     f"{'; ' + str(len(old)) + ' feed(s) or build(s) need a look' if old else ''}\n")
-    end = now_et + timedelta(hours=WAIT_H)
-    if DRY or not fail:
-        if not DRY and ahead(now_et, end) and minutes_are_free():
-            wait_for_games(end)
-        return
-    if ahead(now_et, end) and minutes_are_free():          # the red run is the alarm, so it can't wait: a fresh one does
-        try:
-            gh("workflow", "run", "clock.yml", "-R", REPO, "--ref", "main")
-        except Exception as e:
-            note("warning", "clock", f"could not hand over to a new tick: {e}")
-    sys.exit(1)
+    set_next(now_et)
+    if fail and not DRY:
+        sys.exit(1)          # the red run is the alarm; the timer runs all the same
 
 
 if __name__ == "__main__":

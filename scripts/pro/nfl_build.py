@@ -393,6 +393,11 @@ def main():
         c["status"] = decide(c, (kick[c["game"]].date() - now.date()).days)
         (calls if c["status"] == "call" else watch).append(c)
 
+    def with_now(p, c):
+        """A posted call, plus the books' line today when it has moved."""
+        moved = c.get("line") is not None and (p.get("line"), p.get("price")) != (c["line"], c.get("price"))
+        return dict(p, now=dict(line=c["line"], price=c.get("price"))) if moved else p
+
     # A call never comes down and never changes its line once it is posted
     arc = os.path.join(ARCHIVE_DIR, f"{season}-w{week}.json")
     try:
@@ -404,16 +409,15 @@ def main():
     for c in calls:
         p = posted.pop((c["game"], c["k"], c["who"]), None)
         if p:
-            if (p.get("line"), p.get("price")) != (c.get("line"), c.get("price")):
-                p = dict(p, now=dict(line=c.get("line"), price=c.get("price")))
-            c = dict(p, best=c.get("best"))
+            c = dict(with_now(p, c), best=c.get("best"))
         board.append(c)
     # ... but until kickoff the board says so when we would not make it now
-    fair = {(w["game"], w["k"], w["who"]) for w in watch if w["status"] == "pass"}
+    today = {(w["game"], w["k"], w["who"]): w for w in watch}
     to_play = {f"{g['away']}@{g['home']}" for g in games if not kicked_off(g, now)}
     for key, p in posted.items():
-        note = since(p, free.get(tuple(p["game"].split("@"))), key in fair) if p["game"] in to_play else ""
-        board.append(dict(p, gone=bool(note), why=(p.get("why") or "") + note))
+        w = today.get(key, {})
+        note = since(p, free.get(tuple(p["game"].split("@"))), w.get("status") == "pass") if p["game"] in to_play else ""
+        board.append(dict(with_now(p, w), gone=bool(note), why=(p.get("why") or "") + note))
     watch = [w for w in watch if (w["game"], w["k"], w["who"]) not in posted]
     # what went up this week under the old rules, unless it is also on the board now
     now_up = {bet(c) for c in board}

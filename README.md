@@ -40,7 +40,9 @@ Each model file says how it was tested and what failed. Calls are archived when 
 ## What runs when
 
 - **`clock.yml`** starts everything else at Eastern times (`scripts/ci/clock.py` holds the
-  timetable), because GitHub delivers scheduled triggers hours late.
+  timetable), because GitHub delivers scheduled triggers hours late. It keeps its own time on
+  two GitHub wait timers: the environments `clock-60-minutes` and `clock-10-minutes` in the
+  repository's settings. Don't delete them.
 - **`daily.yml`** MLB, four times a day. Its four files (`site/data.json`, `accuracy.json`,
   `pro/data.json`, `pro/record.json`) are deployed but not committed.
 - **`nfl-weekly.yml` `cfb-weekly.yml` `pga-weekly.yml` `nascar-weekly.yml`** daily.

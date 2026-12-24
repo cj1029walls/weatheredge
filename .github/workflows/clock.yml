@@ -4,14 +4,13 @@ name: Clock
 # and the schedule table live in scripts/ci/clock.py -- read its header.
 #
 # GitHub delivers `schedule:` triggers for this repository hours late, so the
-# builds no longer hang on any one of them: whenever a tick does arrive, the
-# script starts whatever has come due since, then waits for the pre-game builds
-# due in the next few hours. For to-the-minute timing all day, have an outside
-# scheduler (cron-job.org or similar) call this workflow every 10-15 minutes:
-#   POST https://api.github.com/repos/cj1029walls/weatheredge/actions/workflows/clock.yml/dispatches
-#   headers  Authorization: Bearer <fine-grained token: this repo, Actions read+write>
-#            Accept: application/vnd.github+json
-#   body     {"ref":"main"}
+# clock keeps its own time: every tick picks one of GitHub's wait timers, and
+# when that runs out the next tick starts. The `schedule:` below only has to
+# start it off, or start it again if it ever stops.
+#
+# The timers are two environments in Settings > Environments, each with a wait
+# timer: clock-60-minutes (60) and clock-10-minutes (10). They work on public
+# repositories only; without them the clock ticks when GitHub's schedule does.
 on:
   workflow_dispatch:
     inputs:
@@ -23,26 +22,51 @@ on:
     - cron: "12,42 * * * *"
 
 permissions:
-  actions: write      # start the build workflows, cancel a stuck run
+  actions: write      # start the build workflows and the next tick, cancel a stuck run
   contents: read
-
-# One tick at a time: a tick that arrives while another is up waits for it
-# (and is replaced if a newer one arrives meanwhile), so on a game day the next
-# one takes over the moment this one ends.
-concurrency:
-  group: clock
-  cancel-in-progress: false
 
 jobs:
   tick:
+    name: Start what is due
     runs-on: ubuntu-latest
-    timeout-minutes: 345      # a tick stays up for the pre-game builds due in the next 5.5 hours (WAIT_H)
+    timeout-minutes: 15
+    concurrency:            # one at a time, so two ticks can't both start the same build
+      group: clock
+      cancel-in-progress: false
+    outputs:
+      timer: ${{ steps.clock.outputs.timer }}
     steps:
       - uses: actions/checkout@v5
         with:
           sparse-checkout: scripts/ci
       - name: Start what is due, unblock the queue, check the live feeds
+        id: clock
         env:
           GH_TOKEN: ${{ github.token }}
           START: ${{ inputs.start }}
         run: python3 scripts/ci/clock.py
+
+  # Waits on the timer the tick picked, then starts the next tick. No machine is
+  # in use while it waits. It runs after a red tick too: that is only the alarm.
+  next:
+    name: Wait, then tick again
+    needs: tick
+    if: ${{ !cancelled() && needs.tick.outputs.timer != 'none' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: ${{ needs.tick.outputs.timer || 'clock-60-minutes' }}
+      deployment: false
+    steps:
+      - name: Start the next tick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TIMER: ${{ needs.tick.outputs.timer || 'clock-60-minutes' }}
+        run: |
+          began=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          waited=$(( ($(date +%s) - $(date -d "$began" +%s)) / 60 ))
+          if [ "$waited" -lt $(( ${TIMER//[!0-9]/} - 2 )) ]; then
+            echo "::warning title=clock::$TIMER let go after $waited minutes. Its wait timer must have been removed (Settings > Environments), so the clock stops here instead of spinning; GitHub's schedule will start it again."
+            exit 0
+          fi
+          gh workflow run clock.yml -R "$GITHUB_REPOSITORY" --ref main
