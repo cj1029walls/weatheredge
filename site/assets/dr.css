@@ -111,6 +111,11 @@ b,strong{font-weight:700;color:var(--text)}
 .sec__title{font-size:clamp(20px,2.1vw,24px);line-height:1.2}
 .sec__sub{color:var(--dim);font-size:14.5px;margin-top:6px;max-width:70ch}
 .sec__more{font-weight:500;font-size:14.5px;white-space:nowrap}
+.policy{display:grid;grid-template-columns:minmax(180px,270px) minmax(0,68ch)}            /* privacy and terms: what it is about, then what it says */
+.policy > *{border-top:1px solid var(--line2);padding:24px 0}
+.policy > h2{font:700 17px/1.45 var(--display);padding-right:36px}
+.policy > p{color:var(--muted);font-size:16px;line-height:1.7}
+@media (max-width:720px){.policy{grid-template-columns:1fr}.policy > h2{padding:22px 0 0}.policy > p{border-top:0;padding:8px 0 22px}}
 .band{background:var(--band);border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:48px 0;margin-top:64px}
 @media (max-width:640px){.sec{margin-top:44px}.band{padding:36px 0;margin-top:48px}}
 
@@ -507,5 +512,7 @@ main.wrap > .band:last-child{margin-bottom:0}
 #msOverlay #SignupModal{--ms-color-primary:#F08A3C;--ms-color-primary-hover:#FFA868;--ms-color-primary-disabled:#93643f;--ms-color-primary-text:#1B1206}
 #msOverlay .ms-modal__title{font-family:var(--display);letter-spacing:-.02em}
 #msOverlay .ms-form__input::placeholder{color:var(--dim)}
+#msOverlay .ms-legal{margin:14px 0 0;text-align:center;font-size:12.5px;line-height:1.55;color:var(--ms-color-muted)}
+#msOverlay .ms-legal a{color:var(--ms-color-link);text-decoration:underline;text-underline-offset:2px}
 #msOverlay .ms-modal__figure:not(.ms-modal__figure--profile):not(:has(img)) > svg{display:none}
 #msOverlay .ms-modal__figure:not(.ms-modal__figure--profile):not(:has(img))::before{content:"";width:46px;height:46px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none'%3E%3Ccircle cx='22' cy='22' r='20' stroke='%2322d3ee' stroke-width='1.8'/%3E%3Ccircle cx='22' cy='22' r='13.5' stroke='%2367e8f9' opacity='.7'/%3E%3Ccircle cx='22' cy='22' r='7' stroke='%2367e8f9' opacity='.5'/%3E%3Cpath d='M22 22V2.6' stroke='%23EFF1F7' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='29.5' cy='13.5' r='2.4' fill='%23F08A3C'/%3E%3Ccircle cx='22' cy='22' r='1.7' fill='%23EFF1F7'/%3E%3C/svg%3E") center/contain no-repeat}

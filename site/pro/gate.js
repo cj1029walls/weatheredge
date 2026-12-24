@@ -337,6 +337,22 @@
     });
   }
 
+  /* Terms and privacy in front of anyone joining. Memberstack's window has no place for
+     them, so the line is added to it while it is open. */
+  function withTerms(open) {
+    var add = function () {
+      var b = document.querySelector("#msOverlay #SignupModal .ms-form button[type=submit]");
+      if (b && !document.querySelector("#msOverlay .ms-legal")) b.parentNode.insertAdjacentHTML("afterend",
+        '<p class="ms-legal">By signing up you agree to our <a href="/terms/" target="_blank" rel="noopener">Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</p>');
+    };
+    var seen = new MutationObserver(add), end = function () { seen.disconnect(); };
+    seen.observe(document.body, { childList: true, subtree: true });
+    var closed = new Promise(function (go) { go(open()); });
+    add();
+    closed.then(end, end);
+    return closed;
+  }
+
   function buy() {
     var m = ms();
     var go = m ? Promise.resolve(m) : needService("Checkout needs it too.");
@@ -347,7 +363,7 @@
         .then(function (r) { member = r && r.data; }, function () { /* treat as logged out */ })
         .then(function () {
           if (member) return member;
-          return Promise.resolve().then(function () { return mm.openModal("SIGNUP"); })
+          return Promise.resolve().then(function () { return withTerms(function () { return mm.openModal("SIGNUP"); }); })
             .then(function (r) { try { mm.hideModal(); } catch (e) { /* closed */ } return r && r.data; },
                   function () { return null; });
         })

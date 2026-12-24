@@ -14,6 +14,7 @@ Part of the DFS Kitchen family.
 | `/record/` | Every graded call, wins and losses |
 | `/pro/` | Membership ($15/mo, or DFS Kitchen All-Access) |
 | `/posts/` | Posts for X, written from the live numbers. Not linked or listed for search |
+| `/privacy/` `/terms/` | What is specific to DFSRADAR, on top of DFS Kitchen's own policies. Linked in the footer, under Get PRO and in the sign-up window |
 
 Static GitHub Pages: plain HTML, one stylesheet (`site/assets/dr.css`) and a few shared
 scripts (`dr.js` shell and helpers, `feeds.js` one shape for every feed, `props.js` boards

@@ -116,15 +116,16 @@ document.addEventListener("DOMContentLoaded", function () {
   D.shell({ section: "pro" });
   var ORDER = D.SPORTS.map(function (s) { return s.k; });      // in-season sports first
   var buy = document.getElementById("buy-box");
+  var agree = '<p class="small dim mt12" style="text-align:center">By joining you agree to our <a href="../terms/">Terms</a> and <a href="../privacy/">Privacy Policy</a>.</p>';
   D.gate.on(function (st) {
     var m = st === "member";
     document.getElementById("member-view").hidden = !m;
     document.getElementById("sales-view").hidden = m;
     document.getElementById("live-sec").hidden = m;            // a member has the same row at the top
     if (st === "billing") buy.innerHTML = '<div class="note note--warn">' + D.IC.warn + '<div><b>Your last payment didn\'t go through.</b> Update the card on file and every desk reopens right away.</div></div><button class="btn btn--pro btn--block mt12" type="button" data-gate-portal>Fix billing</button>';
-    else if (st === "lapsed") buy.innerHTML = '<a class="btn btn--pro btn--block pay-cta" href="#">Get PRO · $15/mo</a><p class="small dim mt8">You\'re logged in, but this account doesn\'t have PRO yet. <button class="dr-link ms-logout" type="button" style="padding:0">Log out</button></p>';
+    else if (st === "lapsed") buy.innerHTML = '<a class="btn btn--pro btn--block pay-cta" href="#">Get PRO · $15/mo</a><p class="small dim mt8">You\'re logged in, but this account doesn\'t have PRO yet. <button class="dr-link ms-logout" type="button" style="padding:0">Log out</button></p>' + agree;
     else if (st === "unreachable") buy.innerHTML = '<div class="note note--warn">' + D.IC.warn + '<div><b>Couldn\'t reach the login service.</b> That\'s usually a content blocker. Allow dfsradar.com, then retry.</div></div><div class="row mt12"><button class="btn btn--ghost" type="button" data-gate-retry>Retry</button><a class="btn btn--pro pay-cta" href="#">Get PRO</a></div>';
-    else buy.innerHTML = '<a class="btn btn--pro btn--block pay-cta" href="#" style="min-height:52px;font-size:16px">Get PRO · $15/mo</a><div class="row mt12" style="justify-content:center"><a class="dr-link ms-login" href="#login">Already a member? Log in</a></div>';
+    else buy.innerHTML = '<a class="btn btn--pro btn--block pay-cta" href="#" style="min-height:52px;font-size:16px">Get PRO · $15/mo</a><div class="row mt12" style="justify-content:center"><a class="dr-link ms-login" href="#login">Already a member? Log in</a></div>' + agree;
   });
   ["gets", "desks"].forEach(function (id) {          // the same order in the checklist and the desk cards
     var box = document.getElementById(id);
