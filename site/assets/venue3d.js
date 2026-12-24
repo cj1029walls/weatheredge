@@ -571,11 +571,11 @@ function leafCards(T, K, clumps, n, seed) {
     for (let i = 0; i < m; i++) {
       const h = 1 - (i + 0.5) / m * 1.8, a = i * 2.39996 + c * 1.3, r = Math.sqrt(Math.max(0, 1 - h * h)), x = q[0] + Math.cos(a) * r * q[3] * 0.95, y = q[1] + h * q[3] * 0.88, z = q[2] + Math.sin(a) * r * q[3] * 0.95;
       if (clumps.some((o, k) => k !== c && Math.hypot(x - o[0], y - o[1], z - o[2]) < o[3] * 0.7)) continue;      // buried in the clump next to it
-      d.set(Math.cos(a) * r * 0.65 + x * 0.9, h * 0.65 + (y - (y0 + y1) / 2) * 0.9 + 0.22, Math.sin(a) * r * 0.65 + z * 0.9).normalize();
+      d.set(Math.cos(a) * r * 0.65 + x * 0.9, h * 0.65 + (y - (y0 + y1) / 2) * 0.9 + 0.4, Math.sin(a) * r * 0.65 + z * 0.9).normalize();
       L.push([x, y, z, d.x, d.y, d.z, q[3] * (0.9 + R() * 0.34), R() * 6.28, (0.6 + 0.6 * clamp((y - y0) / (y1 - y0), 0, 1)) * (0.84 + R() * 0.3)]);
     }
   });
-  return cards(T, L);
+  return cards(T, L.sort((a, b) => b[1] - a[1]));      // top first: from above, what is hidden is then skipped
 }
 /* what the leaves look like: color in one picture, outline in the other */
 const LEAF = {
@@ -596,7 +596,7 @@ function leafMat(T, K, kind) {
   K.sway = K.sway || { t: { value: 0 }, w: { value: 0 } };
   const tx = memo[kind] || (memo[kind] = { map: K.pattern(w, 128, draw(false, "#989898"), { repeat: undefined }), alphaMap: K.pattern(w, 128, draw(true, "#000"), { repeat: undefined, linear: true }) });
   /* edges are smoothed by coverage; the picture's own transparency is left alone */
-  const m = K.std("#ffffff", Object.assign({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.25, side: kind === "frond" ? T.DoubleSide : T.FrontSide, alphaTest: 0.38, alphaToCoverage: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor }, tx));
+  const m = new T.MeshLambertMaterial(Object.assign({ color: new T.Color(1.42, 1.42, 1.42), vertexColors: true, side: kind === "frond" ? T.DoubleSide : T.FrontSide, alphaTest: 0.38, alphaToCoverage: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor }, tx));
   if (kind === "frond") return m;
   m.defines = Object.assign(m.defines || {}, kind === "needle" ? { HANGS: "" } : {});
   m.onBeforeCompile = s => {
@@ -619,17 +619,17 @@ function leafMat(T, K, kind) {
 }
 /* trees, one geometry a kind, shaded darker underneath: [what casts the shadow, trunk, leaves] */
 const CROWN = [[0, 0.62, 0, 0.34], [0.24, 0.5, 0.1, 0.25], [-0.22, 0.54, 0.13, 0.26], [0.03, 0.48, -0.26, 0.25], [-0.08, 0.82, -0.04, 0.22]], CROWN2 = [[0.16, 0.74, -0.12, 0.21], [-0.2, 0.42, -0.14, 0.2], [0.12, 0.44, 0.27, 0.2], [0.1, 0.86, 0.08, 0.15], [-0.26, 0.7, -0.05, 0.18]];
-const core = (T, K, L, k) => { const b = K.bag(), ico = new T.IcosahedronGeometry(1, 1); L.forEach(q => b.add(ico, K.at(q[0], q[1], q[2], q[3] * 0.8, q[3] * 0.74, q[3] * 0.8, q[0] * 5), "#ffffff", v => k * (0.6 + 0.4 * clamp(v.y * 0.5 + 0.5, 0, 1)))); return b.geo(); };
+const core = (T, K, L, k, d) => { const b = K.bag(), ico = new T.IcosahedronGeometry(1, d); L.forEach(q => b.add(ico, K.at(q[0], q[1], q[2], q[3] * 0.8, q[3] * 0.74, q[3] * 0.8, q[0] * 5), "#ffffff", v => k * (0.6 + 0.4 * clamp(v.y * 0.5 + 0.5, 0, 1)))); return b.geo(); };
 const TREE = {
-  oak(T, K, fine) {
-    const L = fine ? CROWN.concat(CROWN2) : CROWN;
-    return [core(T, K, L, 0.42), K.bag().cyl(0.045, 0.03, 0.4, 0, 0.2, 0, PAL.trunk, 6).geo(), leafCards(T, K, L, K.q.hi ? (fine ? 210 : 92) : fine ? 120 : 58, 3)];
+  oak(T, K, fine, many) {                          // a forest seen from afar gets fewer leaves a tree
+    const L = fine ? CROWN.concat(CROWN2) : CROWN, n = fine ? (K.q.hi ? 170 : 100) : clamp((K.q.hi ? 9000 : 4500) / many, 28, K.q.hi ? 80 : 50);
+    return [core(T, K, L, 0.42, fine ? 1 : 0), K.bag().cyl(0.045, 0.03, 0.4, 0, 0.2, 0, PAL.trunk, 6).geo(), leafCards(T, K, L, n, 3)];
   },
-  pine(T, K, fine) {
-    const b = K.bag(), R = rng(6), L = [], n = fine ? 8 : 6, rad = f => lerp(0.25, 0.055, Math.pow(f, 0.85)), per = K.q.hi ? (fine ? 17 : 12) : 9;
+  pine(T, K, fine, many) {
+    const b = K.bag(), R = rng(6), L = [], n = fine ? 8 : many > 160 ? 5 : 6, rad = f => lerp(0.25, 0.055, Math.pow(f, 0.85)), per = K.q.hi ? (fine ? 16 : many > 160 ? 8 : 11) : fine ? 9 : 7;
     for (let i = 0; i < n; i++) {
       const f = i / (n - 1), r = rad(f), y = 0.15 + f * 0.63, h = lerp(0.27, 0.22, f), m = Math.max(5, Math.round(per * r / 0.25));
-      b.add(new T.ConeGeometry(r * 0.86, h, 9, 1), K.at(0, y + h / 2, 0, 1, 1, 1, i), "#ffffff", v => 0.5 - v.y * 0.9);
+      b.add(new T.ConeGeometry(r * 0.86, h, fine ? 9 : 6, 1, true), K.at(0, y + h / 2, 0, 1, 1, 1, i), "#ffffff", v => 0.5 - v.y * 0.9);
       for (let j = 0; j < m; j++) { const a = (j + R() * 0.5) / m * 6.2832 + i * 1.1, c = Math.cos(a), z = Math.sin(a), u = r * (0.7 + R() * 0.16); L.push([c * u, y + h * 0.27 + R() * 0.016, z * u, c * 0.8, 0.6, z * 0.8, r * 0.52 + 0.052, (R() - 0.5) * 0.36, (0.74 + 0.42 * f) * (0.82 + R() * 0.36)]); }
     }
     b.add(new T.ConeGeometry(0.011, 0.12, 5, 1), K.at(0, 0.98, 0, 1, 1, 1), "#ffffff", () => 0.95); [[0.93, 0.105], [0.965, 0.085], [1, 0.066]].forEach((q, i) => [0, 1].forEach(j => L.push([(j - 0.5) * 0.02, q[0], (i % 2 - 0.5) * 0.02, j - 0.5, 1, 0.2, q[1], (j - 0.5) * 0.5, 1.12])));
@@ -652,13 +652,13 @@ const TREE = {
   },
   bush(T, K, fine) {
     const L = [[0, 0.4, 0, 0.5], [0.4, 0.3, 0.1, 0.36], [-0.36, 0.28, -0.12, 0.38]];
-    return [core(T, K, L, 0.42), null, leafCards(T, K, L, K.q.hi ? (fine ? 54 : 36) : 26, 5)];
+    return [core(T, K, L, 0.42, 0), null, leafCards(T, K, L, K.q.hi ? (fine ? 50 : 34) : 26, 5)];
   }
 };
 /* list = [{x, y, z, h, w, c}] of one kind */
 function trees(T, K, grp, kind, list, fine) {
   if (!list.length) return;
-  const g = TREE[kind](T, K, fine), L = list.map(t => ({ x: t.x, y: t.y || 0, z: t.z, ry: (t.x * 7.3 + t.z * 3.1) % 6.28, s: [(t.w || 1) * t.h, t.h, (t.w || 1) * t.h], c: t.c }));
+  const g = TREE[kind](T, K, fine, list.length), L = list.map(t => ({ x: t.x, y: t.y || 0, z: t.z, ry: (t.x * 7.3 + t.z * 3.1) % 6.28, s: [(t.w || 1) * t.h, t.h, (t.w || 1) * t.h], c: t.c }));
   const m = g[3] === "frond" ? leafMat(T, K, "frond") : K.std("#ffffff", { vertexColors: true, roughness: 0.95, envMapIntensity: 0.25 }), body = K.many(g[0], m, L); grp.add(body);
   if (m.alphaMap) body.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, alphaMap: m.alphaMap, alphaTest: 0.5 });
   if (g[1]) grp.add(K.many(g[1], K.std("#ffffff", { vertexColors: true }), L.map(p => Object.assign({}, p, { c: null }))));
