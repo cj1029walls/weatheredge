@@ -108,6 +108,16 @@ def why(g, test):
             f"{test['n']} ({100 * test['w'] / test['n']:.0f}%), {-test['miss']:.1f} points under on average.")
 
 
+def shown(call, g):
+    """An open call as the board shows it: as posted, and saying so when today's
+    forecast would not make it."""
+    fx = ((g or {}).get("fx") or {}).get("pts")
+    if fx is None or fx <= CALL_FX:
+        return call
+    return dict(call, gone=True, why=f"{call['why']} The forecast is down to {g['wind']} mph and {g['temp']}° now, "
+                                     "less than a new call needs. The call stands as posted.")
+
+
 def main():
     hist = json.load(open(HISTORY))
     test = replay(hist)
@@ -120,8 +130,8 @@ def main():
     free = json.load(open(FREE)) if os.path.exists(FREE) else {}
     now = datetime.now(timezone.utc)
     have = {c["id"]: c for c in calls}
-    watch = []
-    for g in free.get("games") or []:
+    watch, slate = [], {g["id"]: g for g in free.get("games") or []}
+    for g in slate.values():
         fx = (g.get("fx") or {}).get("pts")
         if g.get("dome") or fx is None or fx > CALL_FX or g["id"] in have or g.get("fcs"):
             continue
@@ -146,7 +156,7 @@ def main():
     record = dict(n=len(judged), w=sum(c["hit"] for c in judged))
     open_ = [c for c in calls if c.get("hit") is None and not c.get("push")]
     attach(BOARD, dict(updated=now.astimezone(ET).strftime("%Y-%m-%d %H:%M ET"), rule=dict(fx=CALL_FX, days=CALL_DAYS),
-                       test=test, calls=open_, watch=watch, record=record))
+                       test=test, calls=[shown(c, slate.get(c["id"])) for c in open_], watch=watch, record=record))
     attach(RECORD, dict(record, recent=[c for c in reversed(calls) if c.get("hit") is not None or c.get("push")][:12]))
     print(f"weather totals: {len(open_)} open call(s) · {len(watch)} to watch · {done} newly graded · record {record}")
 

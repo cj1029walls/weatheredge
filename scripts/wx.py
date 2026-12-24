@@ -15,6 +15,7 @@ nws(...)           the National Weather Service in Open-Meteo's shape. Free for 
                    10.7 mph against 10.5 on average (2.5 apart in a typical hour),
                    temperature 2.4 degrees apart, direction 7 degrees.
 wet(temp, snow)    what falls when something falls: "rain", "mix" or "snow"
+falls(...)         how likely this is to be a wet game, or a snowy one
 sky_word(...)      the icon and words for an hour
 axis_angle(...)    wind against a field's long axis; wind_class() names it
 clock_et(...)      an hour at the venue as Eastern time -- the site's one clock
@@ -177,6 +178,17 @@ def wet(temp, snow=None):
     if snow and snow > 0 and temp <= 38:
         return "snow" if temp <= 35 else "mix"
     return "snow" if temp <= 32 else "mix" if temp <= 35 else "rain"
+
+
+def falls(rain, snow, pct):
+    """(rain, snow): the chance, 0 to 1, that the game is a wet one or a snowy one,
+    which is what a tested effect is worth. `rain` and `snow` are the inches the
+    forecast drops from kickoff to three hours on (a tenth of an inch, or half an inch
+    of snow, is what the tests call wet); `pct` is the highest hourly chance in those
+    hours. The inches come from a single model run: alone, they called a 9% chance of
+    rain a wet game and put a call up on it (Patriots at Jets, posted Dec 24, 2026)."""
+    p = max(0, min(100, pct or 0)) / 100
+    return (0.0, p) if (snow or 0) >= 0.5 else (p, 0.0) if (rain or 0) >= 0.1 else (0.0, 0.0)
 
 
 def sky_word(cloud, pp, hour, temp=None, snow=None, at=55):

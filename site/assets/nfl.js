@@ -16,7 +16,7 @@
 
   function hourRows(detail, g) {
     var r = [
-      { k: g.wet === "mix" ? "Rain/snow" : F.wetWord(g), f: function (h) { return isNum(h.rain) ? h.rain + "%" : null; }, cls: function (h) { return D.rainCls(h.rain); } },
+      { k: g.wet === "mix" ? "Rain/\u200bsnow" : F.wetWord(g), f: function (h) { return isNum(h.rain) ? h.rain + "%" : null; }, cls: function (h) { return D.rainCls(h.rain); } },
       { k: "Temp", f: function (h) { return isNum(h.t) ? h.t + "°" : null; } },
       { k: "Wind" + (detail ? " mph" : ""), f: function (h) { return isNum(h.w) ? h.w : null; } },
       { k: "Vs field", f: function (h) { return h.ax == null ? null : axWord(h.ax); } }
@@ -119,7 +119,7 @@
   /* ------------------------------------------------------------ props in this game */
   function oursTxt(p) { return isNum(p.ours) ? D.fixed(p.ours, p.k === "KICK" ? 1 : 0) : "—"; }
   function leanRow(p, isFree) {
-    return '<tr><td class="who">' + esc(p.player) + " " + D.phaseChip(p.phase) + (isFree ? ' <span class="chip chip--free">FREE PICK</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + esc(p.market) + "</small></td>" +
+    return '<tr><td class="who">' + esc(p.player) + " " + D.phaseChip(p.phase, p.gone) + (isFree ? ' <span class="chip chip--free">FREE PICK</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + esc(p.k === "TOTAL" ? "Both teams' points" : p.market) + "</small></td>" +
       '<td><span class="nb">' + window.P.sideTag(p.side) + (isNum(p.line) ? '<b class="tnum">' + p.line + "</b>" : "") + "</span></td>" +
       '<td class="num"><b>' + oursTxt(p) + "</b></td>" +
       '<td class="num">' + (D.validOdds(p.price) ? "<b>" + D.odds(p.price) + "</b>" + bestLine(p) : '<span class="dim">no price</span>') + "</td></tr>";

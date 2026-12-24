@@ -15,7 +15,8 @@ becomes a call -- always an under -- only when the books' line still sits above
 it by more than our own margin of error; otherwise the row says the books have
 already priced it in. Calls post inside three days of kickoff, when a wind
 forecast can be trusted, at the line and price then on the board, and that is
-the line they are graded at, whatever happens to it later.
+the line they are graded at, whatever happens to it later. A posted call that
+today's forecast or line would not make stays up, and says so.
 
 What used to be here and is not any more (Dec 23, 2026): calls from a player's
 or a team's own record in wind or cold, backs to go over in bad weather, and
@@ -39,6 +40,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "scripts", "nfl"))
 import weekly_build as WB                      # GAMES_URL, get_json, ET, stage names
 import ourline                                 # our number for a player, and what it rests on
+from wx import falls                           # (weekly_build put scripts/ on the path)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "odds"))
 from prices import consensus_line, median_price, payout, valid   # noqa: E402
 from stadiums import STADIUMS
@@ -145,24 +147,19 @@ def spread_txt(r, away, home):
 
 
 # ---------------------------------------------------------------- the numbers
-def main_weather(wx):
-    """The part of the forecast doing the work, in one word."""
+def wetness(wx):
+    """(rain, snow) as chances, from the same hours the free page's effect used."""
     f = wx.get("fall") or {}
-    if (f.get("snow") or 0) >= 0.5:
-        return "Snow"
-    if (wx.get("wind") or 0) >= WIND_TOTAL:
-        return "Wind"
-    return "Rain" if (f.get("rain") or 0) >= 0.1 else "Cold"
+    return falls(f.get("rain"), f.get("snow"), f.get("pct"))
 
 
 def weather_txt(wx):
-    f = wx.get("fall") or {}
+    rain, snow = wetness(wx)
     bits = [f"{wx['wind']} mph wind" + (f" gusting to {wx['gust']}" if (wx.get("gust") or 0) >= wx["wind"] + 8 else ""),
             f"{wx['temp']}°"]
-    if (f.get("snow") or 0) >= 0.5:
-        bits.append("snow")
-    elif (f.get("rain") or 0) >= 0.1:
-        bits.append("rain")
+    for p, word in ((snow, "snow"), (rain, "rain")):
+        if p >= 0.2:
+            bits.append(word if p >= 0.8 else f"a {100 * p:.0f}% chance of {word}")
     return ", ".join(bits)
 
 
@@ -177,9 +174,7 @@ def game_rows(g, wx, nums, people):
     if not fx or wx.get("dome"):
         return []
     key, out = f"{g['away']}@{g['home']}", []
-    f = wx.get("fall") or {}
-    snow = float((f.get("snow") or 0) >= 0.5)
-    rain = float(not snow and (f.get("rain") or 0) >= 0.1)
+    rain, snow = wetness(wx)
     if (wx.get("wind") or 0) >= WIND_TOTAL:
         t = nums.d["total"]
         out.append(dict(m=MODEL, k="TOTAL", side="UNDER", game=key, who="Game total", prop="game total",
@@ -197,12 +192,30 @@ def game_rows(g, wx, nums, people):
             ours = nums.ours(kind, form, wx["temp"], wx["wind"], rain, snow)
             what = {"pass": "passing yards", "rec": "receiving yards", "kick": "kicking points"}[kind]
             out.append(dict(m=MODEL, k=k, side="UNDER", game=key, who=f"{name} ({team})", prop=prop,
-                            factor=main_weather(wx), fx=e, n=min(n, 20),
+                            factor=nums.main(kind, wx["temp"], wx["wind"], rain, snow), fx=e, n=min(n, 20),
                             form=round(form, 1), ours=round(ours, 1) if kind == "kick" else round(ours),
                             why=(f"{surname(name)} has averaged {form:.{1 if kind == 'kick' else 0}f} {what} lately. "
                                  f"Weather like this ({weather_txt(wx)}) has taken about {-e}% off that for "
                                  f"{'kickers' if kind == 'kick' else 'passers' if kind == 'pass' else 'receivers'} across the league.")))
     return out
+
+
+def since(call, wx, fair):
+    """Why a posted call would not go up on today's numbers, or "" if it would.
+    `fair`: our number now says the books' line is about right."""
+    wx, k = wx or {}, call["k"]
+    e = (wx.get("fx") or {}).get(PROPS[k][0]) if k in PROPS else None
+    if fair:
+        txt = "The books' line now sits about where our number does"
+    elif wx.get("dome"):
+        txt = "The roof is closed for this one now"
+    elif k == "TOTAL" and wx.get("fx") and (wx.get("wind") or 0) < WIND_TOTAL:
+        txt = f"The forecast is down to {wx['wind']} mph now"
+    elif e is not None and e > MIN_FX:
+        txt = f"Today's forecast takes {f'about {-e}%' if e < 0 else 'nothing'} off, less than a new call needs"
+    else:
+        return ""
+    return f" {txt}. The call stands as posted."
 
 
 def decide(row, days):
@@ -395,9 +408,13 @@ def main():
                 p = dict(p, now=dict(line=c.get("line"), price=c.get("price")))
             c = dict(p, best=c.get("best"))
         board.append(c)
-    held = {(p["game"], p["k"], p["who"]) for p in posted.values()}
-    watch = [w for w in watch if (w["game"], w["k"], w["who"]) not in held]
-    board += [dict(p, held=True) for p in posted.values()]
+    # ... but until kickoff the board says so when we would not make it now
+    fair = {(w["game"], w["k"], w["who"]) for w in watch if w["status"] == "pass"}
+    to_play = {f"{g['away']}@{g['home']}" for g in games if not kicked_off(g, now)}
+    for key, p in posted.items():
+        note = since(p, free.get(tuple(p["game"].split("@"))), key in fair) if p["game"] in to_play else ""
+        board.append(dict(p, gone=bool(note), why=(p.get("why") or "") + note))
+    watch = [w for w in watch if (w["game"], w["k"], w["who"]) not in posted]
     # what went up this week under the old rules, unless it is also on the board now
     now_up = {bet(c) for c in board}
     old = [{k: p.get(k) for k in ("game", "who", "side", "prop", "line", "price")}

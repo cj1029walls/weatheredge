@@ -700,7 +700,8 @@
     return n < 0 ? "pre" : n < (hours || 3.75) * 36e5 ? "live" : "done";
   }
   var PHASE = { live: "Underway", done: "Played" };
-  function phaseChip(ph) { return PHASE[ph] ? '<span class="chip chip--sm' + (ph === "live" ? " chip--cyan" : "") + '">' + PHASE[ph] + "</span>" : ""; }
+  /* gone: a posted call, still to play, that we would not make on today's numbers */
+  function phaseChip(ph, gone) { var t = PHASE[ph] || (gone ? "Wouldn't post now" : ""); return t ? '<span class="chip chip--sm' + (ph === "live" ? " chip--cyan" : "") + '">' + t + "</span>" : ""; }
   function etParts(d) {
     try {
       var o = {};

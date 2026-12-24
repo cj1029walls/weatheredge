@@ -305,7 +305,7 @@ a.card:hover{border-color:var(--line3);transform:translateY(-2px);box-shadow:var
 .hr-tbl thead .tz{text-align:left;vertical-align:bottom;font:500 11.5px/1.2 var(--font);color:var(--dim);padding-left:0}
 .hr-tbl thead .ic{display:block;font-size:17px;line-height:1.2;margin-bottom:2px}
 .hr-tbl thead .ic .wxi{width:18px;height:18px}
-.hr-tbl tbody th{text-align:left;font:700 10.5px/1.2 var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding-left:0}
+.hr-tbl tbody th{text-align:left;white-space:normal;font:700 10.5px/1.2 var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding-left:0}
 .hr-tbl td{color:var(--text);border-top:1px solid var(--line2)}
 .hr-tbl .fp{background:rgba(34,211,238,.07)}
 .hr-tbl thead .fp{color:var(--cyan2)}
@@ -489,7 +489,8 @@ details.more > .in p + p{margin-top:10px}
 
 /* phone tables: let the name column wrap instead of pushing numbers off-screen */
 @media (max-width:640px){.tbl .who{white-space:normal;min-width:132px}.tbl td,.tbl th{padding-left:7px;padding-right:7px}.tbl td:first-child,.tbl th:first-child{padding-left:9px}.tbl td:last-child,.tbl th:last-child{padding-right:9px}}
-@media (max-width:350px){.hr-tbl{font-size:12px}.hr-tbl th,.hr-tbl td{padding-left:2px;padding-right:2px}.tbl .who{min-width:96px}.tbl td,.tbl th{padding-left:6px;padding-right:6px}}
+@media (max-width:374px){.tbl .who{min-width:96px}.tbl td,.tbl th{padding-left:6px;padding-right:6px}.tbl .chip--sm{font-size:10.5px;padding:0 6px}}
+@media (max-width:350px){.hr-tbl{font-size:12px}.hr-tbl th,.hr-tbl td{padding-left:2px;padding-right:2px}.tbl td,.tbl th{padding-left:4px;padding-right:4px}}
 
 main > .band:last-child{margin-bottom:-72px}
 /* inside the page column a band is a panel, not a stripe cut off at both ends */

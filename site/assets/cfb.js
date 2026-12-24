@@ -20,7 +20,7 @@
 
   function hourRows(detail, g) {
     var r = [
-      { k: g.wet === "mix" ? "Rain/snow" : F.wetWord(g), f: function (h) { return isNum(h.rain) ? h.rain + "%" : null; }, cls: function (h) { return D.rainCls(h.rain); } },
+      { k: g.wet === "mix" ? "Rain/\u200bsnow" : F.wetWord(g), f: function (h) { return isNum(h.rain) ? h.rain + "%" : null; }, cls: function (h) { return D.rainCls(h.rain); } },
       { k: "Temp", f: function (h) { return isNum(h.t) ? h.t + "°" : null; } },
       { k: "Wind" + (detail ? " mph" : ""), f: function (h) { return isNum(h.w) ? h.w : null; } }
     ];

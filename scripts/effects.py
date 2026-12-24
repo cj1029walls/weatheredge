@@ -83,7 +83,8 @@ def centred(groups):
 # ------------------------------------------------------------------ football
 def terms(t, w, rain=0.0, snow=0.0):
     """Wind per 10 mph, the part of it above 12, cold per 10 degrees below 45,
-    a real rain (1 = a tenth of an inch or more over the game), snow on the way."""
+    a real rain (1 = a tenth of an inch or more over the game), snow (1 = half an
+    inch). For a game still to come, the chance of each (wx.falls)."""
     return [w / 10, max(w - 12, 0) / 10, max(45 - t, 0) / 10, rain, snow]
 
 

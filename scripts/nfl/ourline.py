@@ -105,11 +105,20 @@ class Numbers:
         a, b, mid = self.d[kind]["form"]
         return mid * (a + b * f)
 
-    def fx(self, kind, t, w, rain=0.0, snow=0.0):
-        """Percent change against a calm, mild, dry day."""
-        c = self.d[kind]["wx"]
+    def parts(self, kind, t, w, rain=0.0, snow=0.0):
+        """What wind, the wind above 12 mph, cold, rain and snow each do to him, against
+        a calm, mild, dry day. `rain` and `snow`: how likely, 0 to 1 (see wx.falls)."""
         here, base = terms(t, max(w, 6), rain, snow), terms(60, 6)
-        return round(100 * sum(a * (x - y) for a, x, y in zip(c[1:], here, base)))
+        return [a * (x - y) for a, x, y in zip(self.d[kind]["wx"][1:], here, base)]
+
+    def fx(self, *forecast):
+        """All of it together, in percent."""
+        return round(100 * sum(self.parts(*forecast)))
+
+    def main(self, *forecast):
+        """The part doing the most, in one word."""
+        wind, more, cold, rain, snow = self.parts(*forecast)
+        return min((wind + more, "Wind"), (cold, "Cold"), (rain, "Rain"), (snow, "Snow"))[1]
 
     def ours(self, kind, f, t, w, rain=0.0, snow=0.0):
         c = self.d[kind]["wx"]

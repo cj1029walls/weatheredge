@@ -242,16 +242,16 @@
     return {
       sport: "nfl", k: l.k, market: NKIND[l.k] || l.prop || l.k, factor: l.factor || "Weather", side: l.side, player: who.replace(/\s*\([A-Z]{2,3}\)\s*$/, ""), team: team, game: l.game,
       gameTxt: game ? pairing(game) : String(l.game || "").replace("@", " @ "), phase: game ? nflPhase(game) : "pre", status: l.status || "call",
-      line: l.line, price: l.price, books: l.books, ours: l.ours, form: l.form, fx: l.fx, gap: l.gap, n: l.n, priced: D.validOdds(l.price) && isNum(l.line),
+      line: l.line, price: l.price, books: l.books, ours: l.ours, form: l.form, fx: l.fx, gap: l.gap, gone: l.gone, n: l.n, priced: D.validOdds(l.price) && isNum(l.line),
       score: l.k === "TOTAL" ? 8 : isNum(l.gap) ? l.gap / (l.k === "PASS" ? 1 : 3) : 0, why: l.why, raw: l
     };
   }
-  /* best first; calls in games already under way drop below everything still to play */
+  /* best first; then any we would not post on today's numbers; then games already under way */
   function nflPicks(pro) {
     if (!pro || !pro.leans) return [];
     var by = {};
     (pro.games || []).forEach(function (g) { by[g.away + "@" + g.home] = g; });
-    return pro.leans.map(function (l) { return nflPick(l, by[l.game]); }).sort(function (a, b) { return (a.phase !== "pre") - (b.phase !== "pre") || b.score - a.score; });
+    return pro.leans.map(function (l) { return nflPick(l, by[l.game]); }).sort(function (a, b) { return (a.phase !== "pre") - (b.phase !== "pre") || !!a.gone - !!b.gone || b.score - a.score; });
   }
   /* every number on the board, calls first: the rest say why they are not one */
   function nflNumbers(pro) {
@@ -295,7 +295,7 @@
   /* weather totals still to play, the strongest forecast first */
   function cfbTotPhase(c) { return D.phase(Date.parse(c.sortTime), 4); }
   function cfbTotals(pro, pre) {
-    return (pro && pro.totals && pro.totals.calls || []).filter(function (c) { return cfbTotPhase(c) !== "done" && (!pre || cfbTotPhase(c) === "pre"); }).sort(function (a, b) { return a.fx - b.fx; });
+    return (pro && pro.totals && pro.totals.calls || []).filter(function (c) { return cfbTotPhase(c) !== "done" && (!pre || cfbTotPhase(c) === "pre"); }).sort(function (a, b) { return !!a.gone - !!b.gone || a.fx - b.fx; });
   }
 
   /* ============================================================ PGA */

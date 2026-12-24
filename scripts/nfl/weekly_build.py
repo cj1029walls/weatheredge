@@ -319,9 +319,8 @@ def main():
         gust_h = h.get("wind_gusts_10m") or [None] * len(h["time"])
         rain_h = h.get("precipitation") or [None] * len(h["time"])
         fall = [sum(x or 0 for x in arr[idx:idx + 4]) for arr in (rain_h, snow_h)]   # kickoff to +3h
-        is_snow = fall[1] >= 0.5
-        fx = None if dome else weather_effect(football, nums, temp, wind,
-                                              float(not is_snow and fall[0] >= 0.1), float(is_snow))
+        chance = max((x for x in h["precipitation_probability"][idx:idx + 4] if x is not None), default=0)
+        fx = None if dome else weather_effect(football, nums, temp, wind, *wx.falls(*fall, chance))
         icon, sky = ("🏟️", "Indoor") if dome else wx.sky_word(cloud, pp, local_h, temp, snow_h[idx])
 
         hourly = []
@@ -395,7 +394,7 @@ def main():
                     push=round(pushes / len(lined) * 100) if lined else 0,
                     n=len(lined)),
             total=today_line, underPx=under_px, lineSource="book" if today_line else None,
-            fall=None if dome else dict(rain=round(fall[0], 2), snow=round(fall[1], 1)),
+            fall=None if dome else dict(rain=round(fall[0], 2), snow=round(fall[1], 1), pct=round(chance)),
             fx=fx, note=note,
             histNote=(f"Through {meta['was'][0]} these games were played in the old stadium next door."
                       if meta.get("was") and not neutral else None),

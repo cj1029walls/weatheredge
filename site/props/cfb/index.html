@@ -86,7 +86,7 @@ document.addEventListener("DOMContentLoaded", function () {
   /* weather totals: the under, when the forecast takes 10%+ off scoring */
   var totPhase = FC.totPhase;
   var TOT_COLS = [
-    { k: "game", label: "Game", html: function (c, i, free) { return '<div class="who">' + esc(F.pairing(c)) + " " + D.phaseChip(totPhase(c)) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc((c.bowl ? c.bowl + " · " : "") + c.day + " · " + c.time) + "</small></div>"; } },
+    { k: "game", label: "Game", html: function (c, i, free) { return '<div class="who">' + esc(F.pairing(c)) + " " + D.phaseChip(totPhase(c), c.gone) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc((c.bowl ? c.bowl + " · " : "") + c.day + " · " + c.time) + "</small></div>"; } },
     { k: "side", label: "Call", html: function (c) { return c.status ? '<span class="small dim">' + (c.status === "early" ? "Posts three days out" : "Waiting on a total") + "</span>" : '<span class="nb">' + P.sideTag(c.side) + '<b class="tnum">' + c.line + "</b></span>"; } },
     { k: "fx", label: "Points", num: true, sort: function (c) { return -c.fx; }, html: function (c) { return '<b class="cool">' + D.signed(c.fx, 0, "%") + "</b>"; } },
     { k: "wx", label: "Forecast", num: true, sm: false, html: function (c) { return c.temp + "° · " + c.wind + " mph"; } }

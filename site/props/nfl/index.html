@@ -58,7 +58,7 @@
     </div></div>
     <div class="toolbar" id="tools"><select class="select" id="game" aria-label="Game"><option value="">All games</option></select></div>
     <div data-panel="calls"><div id="b-calls"></div>
-      <p class="small dim mt12">Always the under: weather only takes away. A call keeps the line and price it was posted at, and that's what it's graded on. Lines and prices are the books', the median across US books at our last pull.</p>
+      <p class="small dim mt12">Always the under: weather only takes away. A call keeps the line and price it was posted at, and that's what it's graded on, even when the forecast or the line has moved and we wouldn't post it now. Lines and prices are the books', the median across US books at our last pull.</p>
       <div id="earlier"></div></div>
     <div data-panel="numbers" hidden><div id="b-numbers"></div>
       <p class="small dim mt12"><b>Gap</b> is how far the books' line sits above our number. A passer becomes a call at 3%, a kicker at 8% and a receiver at 10%, because their numbers are that much harder to pin down.</p></div>
@@ -79,7 +79,7 @@
 
   <section class="sec"><div class="grid g2">
     <details class="more"><summary>How our number is made</summary><div class="in">
-      <p>We start from what the player has done lately, his most recent games counting most, and set it at the middle of his range, where the books hang a line. Then we take off what the forecast has cost players at his position across the league: wind (more above 12 mph), cold, rain and snow.</p>
+      <p>We start from what the player has done lately, his most recent games counting most, and set it at the middle of his range, where the books hang a line. Then we take off what the forecast has cost players at his position across the league: wind (more above 12 mph), cold, rain and snow. Rain and snow count by how likely they are.</p>
       <p>Game totals work the other way round. In games with 12 mph or more at kickoff, the closing total has been too high often enough to call the under on its own.</p>
       <p>Calls post inside three days of kickoff, when a wind forecast can be trusted, and only for players the books have a line on.</p>
     </div></details>
@@ -114,9 +114,9 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   function books(p) { return D.validOdds(p.price) ? "<b>" + D.odds(p.price) + "</b>" + N.bestLine(p) : '<span class="dim">' + (isNum(p.line) ? "no price" : "not posted") + "</span>"; }
   function who(p, free) {
-    return '<div class="who">' + esc(p.player) + " " + D.phaseChip(p.phase) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + esc(p.market) + " · " + esc(p.gameTxt) + "</small></div>";
+    return '<div class="who">' + esc(p.player) + " " + D.phaseChip(p.phase, p.gone) + (free ? ' <span class="chip chip--free">FREE</span>' : "") + "<small>" + esc(p.team ? p.team + " · " : "") + (p.k === "TOTAL" ? "" : esc(p.market) + " · ") + esc(p.gameTxt) + "</small></div>";
   }
-  function gapHtml(p) { return isNum(p.gap) ? '<b class="' + (p.status === "call" ? "good" : "") + '">' + D.signed(p.gap, 0, "%") + "</b>" : '<span class="dim">—</span>'; }
+  function gapHtml(p) { return isNum(p.gap) ? '<b class="' + (p.status === "call" && !p.gone ? "good" : "") + '">' + D.signed(p.gap, 0, "%") + "</b>" : '<span class="dim">—</span>'; }
   var COLS = [
     { k: "player", label: "Player · prop", html: function (p, i, free) { return who(p, free); } },
     { k: "lean", label: "Call", html: function (p) { return '<span class="nb">' + P.sideTag(p.side) + (isNum(p.line) ? '<b class="tnum">' + p.line + "</b>" : "") + '</span><span class="show-sm"><br><span class="small">' + books(p) + "</span></span>"; } },
