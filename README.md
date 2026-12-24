@@ -38,6 +38,16 @@ Python 3.12, no third-party packages except numpy in the yearly MLB fit.
 Each model file says how it was tested and what failed. Calls are archived when they post
 (`data/pro/*_predictions/`), never change afterwards, and are graded by `scripts/pro/*_grade.py`.
 
+## The 3D models
+
+`site/assets/venue3d.js` draws every venue (three.js, loaded only when a model is shown).
+What we know to be true of a place sits in a few tables there: real fence distances
+(`PARKS`), what stands beyond the wall (`LANDMARK`), tracks (`TRACKS`), golf courses
+(`COURSES`) and team colors. Everything else is generic, and the captions say so. The road
+courses are drawn from OpenStreetMap: outline, pit lane and grandstands are in
+`scripts/nascar/schedule.py`. Wind is only drawn when the forecast has its direction;
+otherwise it shows in a flag.
+
 ## What runs when
 
 - **`clock.yml`** starts everything else at Eastern times (`scripts/ci/clock.py` holds the

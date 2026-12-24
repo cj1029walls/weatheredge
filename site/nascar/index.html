@@ -106,8 +106,8 @@ document.addEventListener("DOMContentLoaded", function () {
       document.querySelector("#race-sec .sec__title").textContent = rc.name;
     }
     document.getElementById("race-sub").textContent = rc.track + " · " + rc.city;
-    /* the track: live in 3D when it's an oval layout we can draw, the outline otherwise */
-    var sh = rc.shape || {}, drawable = /^(oval|flat|paperclip|bullring|trioval|quadoval|dshape|egg|dogleg)$/.test(sh.kind || "");
+    /* the track: live in 3D when it's an oval layout we can draw, or a road course we have the real outline of */
+    var sh = rc.shape || {}, drawable = /^(oval|flat|paperclip|bullring|trioval|quadoval|dshape|egg|dogleg)$/.test(sh.kind || "") || !!sh.path;
     var KIND = { oval: "oval", flat: "flat oval", paperclip: "paperclip oval", bullring: "short oval", trioval: "tri-oval", quadoval: "quad-oval", dshape: "D-shaped oval", egg: "egg-shaped oval", dogleg: "oval with a dogleg" };
     var outline = D.trackSVG(sh, rc.track + " from above");
     var trackBlock = '<div class="sec__h mt32"><div><h3 class="sec__title" style="font-size:20px">The track</h3><p class="sec__sub">' + esc(rc.track) +
@@ -122,7 +122,7 @@ document.addEventListener("DOMContentLoaded", function () {
         chips: rc.inWindow ? ['<span class="chip' + (hot ? " chip--warn" : "") + '">' + D.wx("temp") + rc.temp + "°" + (hot ? " · hot track" : " at the green flag") + "</span>",
           '<span class="chip">' + D.wx("wind") + rc.wind + " mph" + (isNum(rc.gust) ? ", gusts " + rc.gust : " wind") + "</span>"].concat(rc.rain >= 40 ? ['<span class="chip chip--warn">' + D.wx("drop") + rc.rain + "% rain</span>"] : []) :
           ['<span class="chip">Race-day forecast not in range yet</span>'],
-        cap: "Drawn from the track's layout, length and banking (banking and track width exaggerated so they read). The forecast has no wind direction, so wind shows only in the flag.",
+        cap: (sh.path ? "The track, its pit lane and its grandstands are drawn from the map; N marks north. The track is drawn wider than it is so it reads, and hills and banking are not shown. " : "Drawn from the track's layout, length and banking (banking and track width exaggerated so they read). ") + "The forecast has no wind direction, so wind shows only in the flag.",
         label: "3D view of " + rc.track });
     };
     if (!rc.inWindow) {

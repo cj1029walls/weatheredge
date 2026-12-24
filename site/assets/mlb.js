@@ -251,7 +251,7 @@
     v3 = D.view3d({ auto: true, onLabel: "Show the diagram", btn: btn, box: box, flat: box.querySelector("[data-flat]"), spec: { sport: "mlb", g: g },
       chips: ['<span class="chip' + (k === "calm" ? "" : " chip--cyan") + '">' + D.wx("wind") + (k === "calm" ? "Light wind" : g.wind + " mph " + esc(w)) + "</span>",
         '<span class="chip">' + (isNum(g.temp) ? g.temp + "°" : "") + " at first pitch</span>"],
-      cap: "Wind drawn against " + park + "'s real field layout at the forecast angle. Walls shown 1.5× taller so they read.",
+      cap: "Wind drawn against " + park + "'s real field layout at the forecast angle. Walls are shown 1.5× taller so they read, and the stands are not a likeness.",
       label: "3D view of " + park + (k === "calm" ? " in light wind" : " with the wind blowing " + w) });
   }
   function dispose() { if (v3) v3.close(); v3 = null; }

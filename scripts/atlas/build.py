@@ -44,6 +44,7 @@ NFL = dict(ARI="Arizona Cardinals", ATL="Atlanta Falcons", BAL="Baltimore Ravens
            SEA="Seattle Seahawks", SF="San Francisco 49ers", TB="Tampa Bay Buccaneers", TEN="Tennessee Titans",
            WAS="Washington Commanders", WSH="Washington Commanders")
 ROOF = dict(open="Open air", retract="Retractable roof", dome="Dome")
+LANDMARKS = {"BAL", "CHC", "CIN", "PIT", "SD", "SF", "STL", "TOR"}      # parks the 3D model draws something beyond the wall for
 
 
 def mod(path, name):
@@ -155,7 +156,8 @@ def mlb():
         sx = sum(x["w"] * math.sin(math.radians(x["rel"])) for x in air)
         sy = sum(x["w"] * math.cos(math.radians(x["rel"])) for x in air)
         tot = sum(x["w"] for x in air)
-        model = "The outfield wall is drawn to this park's real distances and heights; the stands are not a likeness."
+        model = ("The outfield wall is drawn to this park's real distances and heights; the stands are not a likeness"
+                 + (", and what stands beyond the wall is not to scale." if code in LANDMARKS else "."))
         if tot and math.hypot(sx, sy) / tot >= 0.2 and p["roof"] != "dome":
             ang = round(math.degrees(math.atan2(sx, sy)))
             way = ("out toward center field" if abs(ang) <= 45 else "in from center field" if abs(ang) >= 135
@@ -311,8 +313,8 @@ def pga():
                         bars=dict(title="Average wind by edition", unit=" mph",
                                   rows=[[y, round(statistics.mean(ws), 1), len(ws)] for y, ws in rows.items()]) if len(rows) > 1 else None,
                         notes=notes,
-                        model=f"Hole {h['n']} drawn from its par, yardage, dogleg and water: a sketch of how "
-                              f"it plays, not a survey of the course.",
+                        model=f"Hole {h['n']} drawn from its par, yardage, dogleg and water: a sketch of how it plays, "
+                              + ("drawn shorter than it is, " if h["par"] > 3 else "") + "not a survey of the course.",
                         spec=dict(sport="pga", event=dict(hole=h), g={})))
     return out
 
@@ -356,9 +358,10 @@ def nascar():
                         tiles=tiles,
                         bars=dict(title="Race-day high by season", unit="°", rows=rows) if len(rows) > 1 else None,
                         notes=notes,
-                        model="The track as it lies on the ground, north up." if sh.get("path") else
+                        model="The track, its pit lane and its grandstands are drawn from the map; N marks north. The track is drawn "
+                              "wider than it is so it reads, and hills and banking are not shown." if sh.get("path") else
                               "The track's shape class, length and banking are right; the grandstands are generic.",
-                        outline=dict(kind=sh["kind"], path=sh["path"]) if sh.get("path") else None,
+                        outline={k: sh[k] for k in ("kind", "path", "pit", "stands", "sf") if k in sh} if sh.get("path") else None,
                         spec=dict(sport="nascar", g=dict(shape=sh, time="3:00 PM ET", sky="Clear")) if sh["kind"] in OVALS else None))
     return out
 
@@ -375,7 +378,7 @@ def page_title(v):
 
 
 def page_desc(v):
-    d = f"{v['name']} in 3D with its weather history:"
+    d = f"{v['name']}{' in 3D' if v.get('spec') or v.get('outline') else ''} with its weather history:"
     for n in v["notes"]:                       # whole sentences only, about 160 characters
         for part in re.split(r"(?<=[.])\s+", n):
             if len(d) + len(part) + 1 > 165:

@@ -760,7 +760,7 @@
     if (pref3d() === "off") return false;
     return hasGL();
   }
-  /* stage3d(box, { spec, chips, cap, label }): the 3D stage (a loading state
+  /* stage3d(box, { spec, chips, cap, credit, label }): the 3D stage (a loading state
      first), mounted into box. -> { el, ready: Promise<bool>, close() } */
   function stage3d(box, o) {
     var wrap = document.createElement("div"), inst = null, dead = false;
@@ -769,7 +769,7 @@
       '<div class="v3d__load" aria-hidden="true"><i></i>Loading the 3D view</div>' +
       (o.chips && o.chips.length ? '<div class="v3d__hud">' + o.chips.join("") + "</div>" : "") +
       (COARSE ? "" : '<div class="v3d__hint">Drag to turn · Ctrl + scroll to zoom · double-click to reset</div>') + "</div>" +
-      (o.cap ? '<p class="v3d__note">' + (COARSE ? "<b>Swipe sideways to turn, pinch to zoom.</b> " : "") + esc(o.cap) + "</p>" : "");
+      (o.cap ? '<p class="v3d__note">' + (COARSE ? "<b>Swipe sideways to turn, pinch to zoom.</b> " : "") + esc(o.cap) + (o.credit || "") + "</p>" : "");
     box.appendChild(wrap);
     var ready = load3d().then(function () {
       if (dead) return false;

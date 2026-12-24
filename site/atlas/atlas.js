@@ -95,14 +95,16 @@ document.addEventListener("DOMContentLoaded", function () {
       '<a class="btn btn--cyan" href="' + D.u(sp.weather) + '">' + sp.name + (sp.season.on ? " weather this week" : " weather") + " →</a>" +
       '<a class="btn btn--ghost" href="' + base + next.slug + '/">' + esc(next.name) + " →</a></div></section>";
     var box = document.getElementById("at-3d");
-    if (!v.spec && v.outline) {                 // a road course: its real outline from above instead of a 3D oval
-      box.innerHTML = '<div style="display:flex;justify-content:center;padding:28px 18px">' + D.trackSVG(v.outline, v.name + " from above") + '</div><p class="small dim" style="padding:0 20px 18px">' + esc(v.model) +
-        ' Map data © <a class="cyan" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>';
-      return;
-    }
-    if (!v.spec || !D.hasGL()) { document.getElementById("at-3d-sec").hidden = true; return; }
-    D.stage3d(box, { spec: v.spec, label: v.name + " in 3D", cap: v.model }).ready.then(function (ok) {
-      if (!ok) document.getElementById("at-3d-sec").hidden = true;
-    });
+    /* the model is told whose venue it is; a road course is drawn from its real outline */
+    var spec = v.spec || (v.outline ? { sport: "nascar", g: { shape: v.outline, time: "3:00 PM ET", sky: "Clear" } } : null);
+    if (spec && spec.sport === "nascar") spec.g.track = v.name;
+    if (spec && spec.sport === "pga") { spec.event.course = v.name; spec.event.city = v.sub; }
+    var credit = v.outline ? ' Map data © <a class="cyan" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.' : "";
+    var flat = function () {                      // no 3D here: a road course still has its outline from above
+      if (!v.outline) { document.getElementById("at-3d-sec").hidden = true; return; }
+      box.innerHTML = '<div style="display:flex;justify-content:center;padding:28px 18px">' + D.trackSVG(v.outline, v.name + " from above") + '</div><p class="small dim" style="padding:0 20px 18px">The track as it lies on the ground, north up.' + credit + "</p>";
+    };
+    if (!spec || !D.hasGL()) { flat(); return; }
+    D.stage3d(box, { spec: spec, label: v.name + " in 3D", cap: v.model, credit: credit }).ready.then(function (ok) { if (!ok) flat(); });
   }
 });

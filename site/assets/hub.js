@@ -249,11 +249,11 @@
       }
     }
     var R = all.nascar && all.nascar.wx, rc = R && R.race;
-    if (rc && !R.waiting && rc.shape && /^(oval|flat|paperclip|bullring|trioval|quadoval|dshape|egg|dogleg)$/.test(rc.shape.kind || "")) {
+    if (rc && !R.waiting && rc.shape && (rc.shape.path || /^(oval|flat|paperclip|bullring|trioval|quadoval|dshape|egg|dogleg)$/.test(rc.shape.kind || ""))) {
       var raceDay = rc.day === D.longDate(today);
       out.push({ k: "nascar", s: (raceDay ? 14 : rc.inWindow ? 5 : 1) + (rc.wind || 0) * 0.4, spec: { sport: "nascar", g: rc }, venue: rc.track, match: rc.name + " · " + String(rc.day || "").split(",")[0] + (rc.tba ? "" : " " + (rc.time || "")),
         chips: rc.inWindow ? [tempChip(rc.temp, rc.temp >= 88 ? "· hot track" : "at the green flag"), '<span class="chip">' + D.wx("wind") + rc.wind + " mph" + (isNum(rc.gust) ? ", gusts " + rc.gust : " wind") + "</span>", rainChip(rc.rain)].filter(Boolean) : ['<span class="chip">Race-day forecast not in range yet</span>'],
-        cap: "Drawn from the track's layout, length and banking. The forecast has no wind direction, so wind shows in the flag.", href: D.u("/nascar/"),
+        cap: (rc.shape.path ? "The track as it lies on the ground (map data © OpenStreetMap contributors)." : "Drawn from the track's layout, length and banking.") + " The forecast has no wind direction, so wind shows in the flag.", href: D.u("/nascar/"),
         label: "3D view of " + rc.track });
     }
     var P = all.pga && all.pga.wx, ev = P && P.event;
