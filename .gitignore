@@ -1,3 +1,4 @@
 site/data.json
 __pycache__/
 site/record/log.json
+data/cfb/cache/
