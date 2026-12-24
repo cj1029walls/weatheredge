@@ -5,7 +5,7 @@ site/og-card.png (free pages) and site/og-pro.png (props and PRO).
 Drawn from the site's own colors, fonts and 3D venues, so they can be redrawn
 whenever those change: run the "Share cards" workflow, or
 
-    pip install playwright && python scripts/ci/share_cards.py
+    pip install playwright pillow && python scripts/ci/share_cards.py
 
 Uses the Chrome that is already on the machine (or Playwright's own).
 """
@@ -30,10 +30,10 @@ PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
 *{box-sizing:border-box;margin:0}
 body{width:1200px;height:630px;background:#2E3240;position:relative;overflow:hidden;font-family:Ubuntu,sans-serif;color:#EFF1F7;--on:#22d3ee}
 body.pro{--on:#F08A3C}
-#scene{position:absolute;right:-150px;top:0;width:900px;height:630px}
+#scene{position:absolute;right:-205px;top:0;width:900px;height:630px}
 #scene .v3d-wrap,#scene .v3d,#scene canvas{width:900px!important;height:630px!important;max-height:none!important;aspect-ratio:auto!important;border:0!important;border-radius:0!important;margin:0!important;background:#2E3240!important}
 #scene .v3d__hud,#scene .v3d__hint,#scene .v3d__note,#scene .v3d__load{display:none!important}
-.shade{position:absolute;inset:0;background:linear-gradient(90deg,#2E3240 0%,#2E3240 34%,rgba(46,50,64,.86) 47%,rgba(46,50,64,.18) 66%,rgba(46,50,64,0) 80%)}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,#2E3240 0%,#2E3240 44%,rgba(46,50,64,.9) 53%,rgba(46,50,64,.3) 65%,rgba(46,50,64,0) 76%)}
 .bar{position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--on)}
 .in{position:absolute;left:64px;top:58px;bottom:56px;width:660px;display:flex;flex-direction:column}
 .brand{display:flex;align-items:center;gap:16px;font:700 34px/1 Sora,sans-serif;letter-spacing:.01em}
@@ -56,10 +56,20 @@ window.ready = (async function () {
   document.getElementById("logo").innerHTML = DR.IC.logo;
   await document.fonts.ready;
   var ok = await DR.stage3d(document.getElementById("scene"), { spec: __SCENE__ }).ready;
-  await new Promise(function (r) { setTimeout(r, 3000); });       // let the wind fill the air
+  for (var i = 0; i < 60; i++) await new Promise(requestAnimationFrame);   // let the view settle and the wind fill the air
   return ok;
 })();
 </script></body></html>"""
+
+
+def shrink(path):
+    """256 well-chosen colors: a quarter of the size, and no one can tell. Some
+    apps skip the picture of a link when it is heavy."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return
+    Image.open(path).convert("RGB").quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(path, optimize=True)
 
 
 def main():
@@ -76,12 +86,16 @@ def main():
             b = pw.chromium.launch(args=flags)
         for name, c in CARDS.items():
             page = b.new_page(viewport=dict(width=1200, height=630))
+            # the models draw themselves simpler on a machine with few cores, like the one this runs on
+            page.add_init_script("Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 8 })")
             doc = PAGE.replace("__PRO__", c["pro"]).replace("__HEAD__", c["head"]).replace("__SUB__", c["sub"]).replace("__SPORTS__", SPORTS).replace("__SCENE__", c["scene"])
             page.route("**/share-card", lambda r, _q, doc=doc: r.fulfill(body=doc, content_type="text/html; charset=utf-8"))
+            page.set_default_timeout(180000)
             page.goto(f"http://127.0.0.1:{srv.server_port}/share-card")
             if not page.evaluate("window.ready"):
                 raise SystemExit(f"{name}: the 3D scene did not draw — keeping the card on file")
             page.screenshot(path=os.path.join(SITE, name))
+            shrink(os.path.join(SITE, name))
             page.close()
             print(name, os.path.getsize(os.path.join(SITE, name)) // 1024, "KB")
         b.close()

@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
       - name: Draw site/og-card.png and site/og-pro.png
         run: |
-          pip install --quiet playwright
+          pip install --quiet playwright pillow
           python scripts/ci/share_cards.py
       - name: Commit the cards
         run: bash scripts/ci/commit_push.sh "Redraw the share cards" site/og-card.png site/og-pro.png
