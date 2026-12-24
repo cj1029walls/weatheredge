@@ -598,19 +598,16 @@ function leafMat(T, K, kind) {
   /* edges are smoothed by coverage; the picture's own transparency is left alone */
   const m = new T.MeshLambertMaterial(Object.assign({ color: new T.Color(1.42, 1.42, 1.42), vertexColors: true, side: kind === "frond" ? T.DoubleSide : T.FrontSide, alphaTest: 0.38, alphaToCoverage: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor }, tx));
   if (kind === "frond") return m;
-  m.defines = Object.assign(m.defines || {}, kind === "needle" ? { HANGS: "" } : {});
   m.onBeforeCompile = s => {
-    s.uniforms.uT = K.sway.t; s.uniforms.uW = K.sway.w;
-    s.vertexShader = "attribute vec2 puff;\nuniform float uT;\nuniform float uW;\n" + s.vertexShader.replace("#include <project_vertex>", [
+    s.uniforms.uT = K.sway.t; s.uniforms.uW = K.sway.w; s.uniforms.uHang = { value: kind === "needle" ? 1.1 : 0 };
+    s.vertexShader = "attribute vec2 puff;\nuniform float uT;\nuniform float uW;\nuniform float uHang;\n" + s.vertexShader.replace("#include <project_vertex>", [
       "vec4 mvPosition = vec4( transformed, 1.0 ), stem = vec4( 0.0, transformed.y, 0.0, 1.0 ); float grow = 1.0, turn = puff.y;",
       "#ifdef USE_INSTANCING",
       "mvPosition = instanceMatrix * mvPosition; stem = instanceMatrix * stem; grow = length( instanceMatrix[ 1 ].xyz );",
       "#endif",
       "float gust = uW * ( sin( uT * 1.7 + mvPosition.x * 0.021 + mvPosition.z * 0.017 ) + 0.5 * sin( uT * 4.3 + puff.y * 3.0 ) );",
       "mvPosition = modelViewMatrix * mvPosition;",
-      "#ifdef HANGS",
-      "turn += clamp( ( mvPosition.x - ( modelViewMatrix * stem ).x ) / ( grow * 0.15 ), - 1.0, 1.0 ) * 1.1;",
-      "#endif",
+      "turn += clamp( ( mvPosition.x - ( modelViewMatrix * stem ).x ) / ( grow * 0.15 ), - 1.0, 1.0 ) * uHang;",      // boughs splay to either side of the stem
       "turn += gust * 0.09; vec2 e = ( uv - 0.5 ) * puff.x * grow;",
       "mvPosition.xy += vec2( e.x * cos( turn ) - e.y * sin( turn ) + gust * grow * position.y * 0.012, e.x * sin( turn ) + e.y * cos( turn ) );",
       "gl_Position = projectionMatrix * mvPosition;"].join("\n"));
@@ -626,13 +623,13 @@ const TREE = {
     return [core(T, K, L, 0.42, fine ? 1 : 0), K.bag().cyl(0.045, 0.03, 0.4, 0, 0.2, 0, PAL.trunk, 6).geo(), leafCards(T, K, L, n, 3)];
   },
   pine(T, K, fine, many) {
-    const b = K.bag(), R = rng(6), L = [], n = fine ? 8 : many > 160 ? 5 : 6, rad = f => lerp(0.25, 0.055, Math.pow(f, 0.85)), per = K.q.hi ? (fine ? 16 : many > 160 ? 8 : 11) : fine ? 9 : 7;
-    for (let i = 0; i < n; i++) {
-      const f = i / (n - 1), r = rad(f), y = 0.15 + f * 0.63, h = lerp(0.27, 0.22, f), m = Math.max(5, Math.round(per * r / 0.25));
-      b.add(new T.ConeGeometry(r * 0.86, h, fine ? 9 : 6, 1, true), K.at(0, y + h / 2, 0, 1, 1, 1, i), "#ffffff", v => 0.5 - v.y * 0.9);
-      for (let j = 0; j < m; j++) { const a = (j + R() * 0.5) / m * 6.2832 + i * 1.1, c = Math.cos(a), z = Math.sin(a), u = r * (0.7 + R() * 0.16); L.push([c * u, y + h * 0.27 + R() * 0.016, z * u, c * 0.8, 0.6, z * 0.8, r * 0.52 + 0.052, (R() - 0.5) * 0.36, (0.74 + 0.42 * f) * (0.82 + R() * 0.36)]); }
+    const b = K.bag(), R = rng(6), L = [], n = fine ? 11 : many > 160 ? 6 : 8, per = K.q.hi ? (fine ? 17 : many > 160 ? 8 : 11) : fine ? 10 : 7;
+    for (let i = 0; i < n; i++) {                   // tiers of boughs, closer together toward the top
+      const t = 1 - Math.pow(1 - i / (n - 1), 1.5), r = lerp(0.25, 0.026, Math.pow(t, 0.92)), y = 0.14 + t * 0.74, h = lerp(0.26, 0.1, t), m = Math.max(4, Math.round(per * r / 0.25));
+      b.add(new T.ConeGeometry(r * 0.84, h, fine ? 9 : 6, 1, true), K.at(0, y + h / 2, 0, 1, 1, 1, i), "#ffffff", v => 0.5 - v.y * 0.9);
+      for (let j = 0; j < m; j++) { const a = (j + R() * 0.7) / m * 6.2832 + i * 1.1, c = Math.cos(a), z = Math.sin(a), u = r * (0.62 + R() * 0.3); L.push([c * u, y + h * 0.3 + (R() - 0.5) * 0.03, z * u, c * 0.8, 0.6, z * 0.8, (r * 0.52 + 0.056) * (0.85 + R() * 0.3), (R() - 0.5) * 0.5, (0.72 + 0.44 * t) * (0.8 + R() * 0.4)]); }
     }
-    b.add(new T.ConeGeometry(0.011, 0.12, 5, 1), K.at(0, 0.98, 0, 1, 1, 1), "#ffffff", () => 0.95); [[0.93, 0.105], [0.965, 0.085], [1, 0.066]].forEach((q, i) => [0, 1].forEach(j => L.push([(j - 0.5) * 0.02, q[0], (i % 2 - 0.5) * 0.02, j - 0.5, 1, 0.2, q[1], (j - 0.5) * 0.5, 1.12])));
+    b.add(new T.ConeGeometry(0.01, 0.1, 5, 1), K.at(0, 0.99, 0, 1, 1, 1), "#ffffff", () => 0.95); L.push([0, 0.955, 0, 0, 1, 0, 0.078, 0, 1.15]);
     return [b.geo(), K.bag().cyl(0.035, 0.03, 0.24, 0, 0.12, 0, PAL.trunk, 6).geo(), cards(T, L), "needle"];
   },
   palm(T, K) {
@@ -1280,8 +1277,8 @@ function landmarks(ctx, o) {
     if (!RM.matches) anims.push((dt, t) => { L.forEach((p, i) => jm.setMatrixAt(i, K.at(p.x, p.y, p.z, 1.7, p.s[1] * (0.72 + 0.28 * Math.sin(t * 1.4 + i * 0.7)), 1.7))); jm.instanceMatrix.needsUpdate = true; });
   }
   if (LM.crown && top) { const c = Math.cos(top.ry), s = Math.sin(top.ry), G = "#E2B94C"; parts.box(76, 5, 4, top.x, top.y + 1, top.z, top.ry, G); [-34, -17, 0, 17, 34].forEach((u, i) => { const h = i === 2 ? 25 : i % 2 ? 19 : 14, x = top.x + c * u, z = top.z - s * u; high.push(V3(x, top.y + 6 + h, z)); parts.cyl(7.5, 0.7, h, x, top.y + 3 + h / 2, z, G, 4, top.ry + Math.PI / 4).add(new T.SphereGeometry(2.2, 10, 8), K.at(x, top.y + 4 + h, z, 1, 1, 1), "#F6E3A8"); }); }
-  if (LM.pines) { const L = []; for (let i = 0; i < 46; i++) { const a = -13 + R() * 26, r = wallR(a).r + 5 + R() * 24, p = polar(a, r); L.push({ x: p.x, z: -p.y, y: 9, h: 28 + R() * 24, c: K.mixHex(PAL.pine, "#2F6B50", R()) }); } trees(T, K, grp, "pine", L); const rk = new T.DodecahedronGeometry(1, 0), Q = []; for (let i = 0; i < 26; i++) { const a = -11 + R() * 22, p = polar(a, wallR(a).r + 4 + R() * 10); Q.push({ x: p.x, y: 11, z: -p.y, s: [3 + R() * 4, 2 + R() * 3, 3 + R() * 4], ry: R() * 6, c: K.mixHex("#8C7F78", "#6D6A72", R()) }); } grp.add(K.many(rk, K.std("#ffffff", { flatShading: true }), Q)); }
-  if (LM.rocks) { const rk = new T.DodecahedronGeometry(1, 0), Q = []; for (let i = 0; i < 70; i++) { const a = -23 + R() * 13, u = R(), p = polar(a, wallR(a).r + 5 + u * 44); Q.push({ x: p.x, y: 6 + u * 24, z: -p.y, s: [6 + R() * 8, 5 + R() * 7, 6 + R() * 8], ry: R() * 6, rx: R(), c: K.mixHex("#A58B74", "#7D6A60", R()) }); } grp.add(K.many(rk, K.std("#ffffff", { flatShading: true }), Q)); [-19.5, -15.5].forEach(a => { const p = polar(a, wallR(a).r + 8), q = polar(a, wallR(a).r + 34); parts.bar(P3(q, 34), P3(p, 12), 2.4, "#BFE6F5", 6); }); trees(T, K, grp, "palm", [-24, -21, -17, -12].map(a => { const p = polar(a, wallR(a).r + 46); return { x: p.x, z: -p.y, y: 20, h: 34, w: 0.8, c: PAL.palm }; })); }
+  if (LM.pines) { const L = []; for (let i = 0; i < 46; i++) { const a = -13 + R() * 26, r = wallR(a).r + 5 + R() * 24, p = polar(a, r); L.push({ x: p.x, z: -p.y, y: 9, h: 28 + R() * 24, c: K.mixHex(PAL.pine, "#2F6B50", R()) }); } trees(T, K, grp, "pine", L); const rk = new T.DodecahedronGeometry(1, 0), Q = []; for (let i = 0; i < 26; i++) { const a = -11 + R() * 22, p = polar(a, wallR(a).r + 4 + R() * 10); Q.push({ x: p.x, y: 11, z: -p.y, s: [3 + R() * 4, 2 + R() * 3, 3 + R() * 4], ry: R() * 6, c: K.mixHex("#8C7F78", "#6D6A72", R()) }); } grp.add(K.many(rk, K.std("#ffffff"), Q)); }
+  if (LM.rocks) { const rk = new T.DodecahedronGeometry(1, 0), Q = []; for (let i = 0; i < 70; i++) { const a = -23 + R() * 13, u = R(), p = polar(a, wallR(a).r + 5 + u * 44); Q.push({ x: p.x, y: 6 + u * 24, z: -p.y, s: [6 + R() * 8, 5 + R() * 7, 6 + R() * 8], ry: R() * 6, rx: R(), c: K.mixHex("#A58B74", "#7D6A60", R()) }); } grp.add(K.many(rk, K.std("#ffffff"), Q)); [-19.5, -15.5].forEach(a => { const p = polar(a, wallR(a).r + 8), q = polar(a, wallR(a).r + 34); parts.bar(P3(q, 34), P3(p, 12), 2.4, "#BFE6F5", 6); }); trees(T, K, grp, "palm", [-24, -21, -17, -12].map(a => { const p = polar(a, wallR(a).r + 46); return { x: p.x, z: -p.y, y: 20, h: 34, w: 0.8, c: PAL.palm }; })); }
   if (LM.metal) { const c = V2(poleL.x + uL.x * 34 + nL.x * 38, poleL.y + uL.y * 34 + nL.y * 38), side = windows(K, "#8A5440", 5, 4, env.lit); block(64, 64, 68, c.x, -c.y, Math.atan2(uL.y, uL.x), side, "#6B5A54"); parts.box(67, 2.4, 71, c.x, 65, -c.y, Math.atan2(uL.y, uL.x), "#B98A70"); }
   if (LM.arch) { const c = polar(9, 492), ry = Math.atan2(-c.x, c.y), W = 60, H = 122; let a = null; high.push(V3(c.x, H, -c.y)); for (let i = 0; i <= 36; i++) { const u = i / 18 - 1, y = H * (1 - (Math.cosh(u * 2.6) - 1) / (Math.cosh(2.6) - 1)), v = V3(c.x + Math.cos(ry) * u * W, y, -c.y - Math.sin(ry) * u * W); if (a) parts.bar(a, v, lerp(1.9, 4, Math.abs(u)), "#D3DCE8", 5); a = v; } }
   if (LM.stacks) [15, 19].forEach(a => { const p = polar(a, wallR(a).r + 50); parts.cyl(4.2, 3.6, 72, p.x, 36, -p.y, "#D9DFE9", 12).cyl(4.6, 5.8, 7, p.x, 75, -p.y, "#1B2230", 12).cyl(4.35, 4.3, 5, p.x, 58, -p.y, ctx.home[0], 12); });
@@ -1613,11 +1610,11 @@ function buildPGA(ctx) {
     const cells = [], ix = [], uvw = [], wc = [], seen = {}, nv = NV + 1, cSh = K.lin(sea ? "#2E8C98" : "#2B7478"), cDp = K.lin(sea ? "#10465F" : "#113E50"); let n = 0; const vid = i => { if (seen[i] == null) { seen[i] = n++; { const t = smooth(0.4, 7, WY - ys[i]), q = cSh.clone().lerp(cDp, t); wc.push(q.r, q.g, q.b); } cells.push(pts[i].x, WY, -pts[i].y); uvw.push(pts[i].x / 95, pts[i].y / 95); } return seen[i]; };
     for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * nv + j, q = [a, a + 1, a + nv, a + nv + 1]; if (q.some(k => ys[k] < WY)) ix.push(vid(q[0]), vid(q[1]), vid(q[2]), vid(q[1]), vid(q[3]), vid(q[2])); }
     const m = water(ctx, [V2(0, 0), V2(1, 0), V2(0, 1)], WY, { color: "#ffffff", rough: sea ? 0.34 : 0.2 }), wg = new T.BufferGeometry(); wg.setAttribute("position", new T.Float32BufferAttribute(cells, 3)); wg.setAttribute("uv", new T.Float32BufferAttribute(uvw, 2)); wg.setAttribute("color", new T.Float32BufferAttribute(wc, 3)); wg.setIndex(ix); wg.computeVertexNormals(); m.material.vertexColors = true; m.material.needsUpdate = true; m.geometry.dispose(); m.geometry = wg; m.position.y = 0;
-    if (sea || desert || C.rock || C.cliff) { const rk = []; for (let i = 0; i < 2600 && rk.length < (sea ? 190 : 80); i++) { const s = rnd(sA + 8, sB - 8), w = rnd(-wide + 14, wide - 14), d = inWater(s, w); if (d > 0.92 && d < 1.18 && green.d(s, w) > 1.3 && on5(s, w)) { const p = at(s, w), z = rnd(2.4, sea ? 8 : 5); rk.push({ x: p.x, y: Math.max(y(s, w), WY) + z * 0.1, z: -p.y, s: [z, z * 0.75, z * rnd(0.8, 1.3)], ry: R() * 6, rx: R(), c: K.mixHex(sea ? "#6E6A66" : "#8A7A68", "#4E4E56", R()) }); } } grp.add(K.many(new T.DodecahedronGeometry(1, 0), K.std("#ffffff", { flatShading: true }), rk)); }
+    if (sea || desert || C.rock || C.cliff) { const rk = []; for (let i = 0; i < 2600 && rk.length < (sea ? 190 : 80); i++) { const s = rnd(sA + 8, sB - 8), w = rnd(-wide + 14, wide - 14), d = inWater(s, w); if (d > 0.92 && d < 1.18 && green.d(s, w) > 1.3 && on5(s, w)) { const p = at(s, w), z = rnd(2.4, sea ? 8 : 5); rk.push({ x: p.x, y: Math.max(y(s, w), WY) + z * 0.1, z: -p.y, s: [z, z * 0.75, z * rnd(0.8, 1.3)], ry: R() * 6, rx: R(), c: K.mixHex(sea ? "#6E6A66" : "#8A7A68", "#4E4E56", R()) }); } } grp.add(K.many(new T.DodecahedronGeometry(1, 0), K.std("#ffffff"), rk)); }
   }
   if (island) { const A = [], D = [], e = green.pts(1.33, 96); e.push(e[0]); e.forEach(q => { const p = P3(q[0], q[1], gH + 0.4); A.push(p); D.push(V3(p.x, WY - 1, p.z)); }); if (!C.neck) { grp.add(K.strip([A, D], K.std("#ffffff", { map: K.pattern(256, 64, (x2, w, h) => { x2.fillStyle = "#7A5F48"; x2.fillRect(0, 0, w, h); for (let i = 0; i < 16; i++) { x2.fillStyle = i % 2 ? "rgba(0,0,0,.22)" : "rgba(255,255,255,.07)"; x2.fillRect(i * 16, 0, 15, h); } x2.fillStyle = "rgba(255,255,255,.2)"; x2.fillRect(0, 0, w, 6); }), side: DS }), { cast: true, uScale: 60 })); const a = at(L + 44, 34), b = at(L + 101, 62), m = a.clone().add(b).multiplyScalar(0.5); parts.box(a.distanceTo(b), 1, 8, m.x, gH * 0.6, -m.y, Math.atan2(b.y - a.y, b.x - a.x), "#A08468"); } }
   Object.keys(plants).forEach(k => trees(T, K, grp, k, plants[k], true)); if (flowers.length) trees(T, K, grp, "bush", flowers);
-  if (C.lava) { const rk = []; for (let i = 0; i < 260; i++) { const s = rnd(sA + 8, sB - 8), w = rnd(-172, 172); if (!clear(s, w, 4)) continue; const p = at(s, w), z = rnd(3, 10); rk.push({ x: p.x, y: y(s, w) + z * 0.15, z: -p.y, s: [z, z * 0.6, z * 1.2], ry: R() * 6, rx: R(), c: K.mixHex("#2A2628", "#4A4042", R()) }); } grp.add(K.many(new T.DodecahedronGeometry(1, 0), K.std("#ffffff", { flatShading: true }), rk)); }
+  if (C.lava) { const rk = []; for (let i = 0; i < 260; i++) { const s = rnd(sA + 8, sB - 8), w = rnd(-172, 172); if (!clear(s, w, 4)) continue; const p = at(s, w), z = rnd(3, 10); rk.push({ x: p.x, y: y(s, w) + z * 0.15, z: -p.y, s: [z, z * 0.6, z * 1.2], ry: R() * 6, rx: R(), c: K.mixHex("#2A2628", "#4A4042", R()) }); } grp.add(K.many(new T.DodecahedronGeometry(1, 0), K.std("#ffffff"), rk)); }
 
   /* landmarks */
   if (has(C.lighthouse)) { const s = L + 82, w = -44, p = at(s, w), h = y(s, w); for (let i = 0; i < 7; i++) parts.cyl(9.4 - i * 0.62, 8.8 - i * 0.62, 11, p.x, h + 5.5 + i * 11, -p.y, i % 2 ? "#F4F7FB" : "#C8303C", 16); parts.cyl(8.4, 8.4, 1.6, p.x, h + 78, -p.y, "#1E2532", 16).cyl(4, 4, 7, p.x, h + 82, -p.y, "#FFE3A0", 12).cyl(5.4, 0.4, 5.5, p.x, h + 88, -p.y, "#C8303C", 16); }
@@ -1716,6 +1713,18 @@ function envFor(T, spec) {
     S: { mlb: 480, nfl: 420, cfb: 420, nascar: 750, pga: 700 }[spec.sport] || 500, center: new T.Vector3(0, 0, spec.sport === "mlb" ? -150 : 0), tableY: -16 };
 }
 
+/* Every different mix of features is a shader of its own, and each one holds up
+   the first frame. So plain parts get what the painted ones have (a white
+   picture, white vertices) and a venue needs three or four instead of a dozen. */
+function alike(T, scene) {
+  const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), one = new T.Color(1, 1, 1); white.encoding = T.sRGBEncoding; white.needsUpdate = true;
+  scene.traverse(o => {
+    const ms = o.isMesh ? [].concat(o.material) : []; if (!ms.some(m => m.isMeshStandardMaterial)) return;
+    ms.forEach(m => { m.map = m.map || white; m.vertexColors = true; if (!o.isInstancedMesh && m.side !== T.DoubleSide) { m.side = T.DoubleSide; m.shadowSide = T.BackSide; } });
+    if (!o.geometry.attributes.color) o.geometry.setAttribute("color", new T.BufferAttribute(new Float32Array(o.geometry.attributes.position.count * 3).fill(1), 3));
+    if (o.isInstancedMesh && !o.instanceColor) for (let i = 0; i < o.count; i++) o.setColorAt(i, one);
+  });
+}
 function mount(canvas, spec) {
   const T = window.THREE;
   if (!T || !canvas || !spec || !BUILD[spec.sport]) return null;
@@ -1745,6 +1754,7 @@ function mount(canvas, spec) {
     for (let th = v.cam.aim[0]; th <= v.cam.aim[1] + 1e-6; th += 0.05) { const sc = Math.abs(v.dir.x * Math.cos(th) - v.dir.z * Math.sin(th)) - 0.1 * Math.abs(th - v.cam.theta); if (sc > bs) { bs = sc; best = th; } }
     v.cam.theta = best;
   }
+  alike(T, scene);
   const W = canvas.clientWidth || 800, H = canvas.clientHeight || 400;
   /* a long venue (a golf hole) is shown side-on in any landscape box */
   if (v.cam.wide != null && W / H > 1.22) v.cam.theta = v.cam.wide;
