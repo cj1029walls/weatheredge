@@ -1769,15 +1769,16 @@ function mount(canvas, spec) {
       const a = v.cam.theta + sway * k / 2; f3.set(-Math.sin(a) * Math.cos(el), -Math.sin(el), -Math.cos(a) * Math.cos(el)); r3.set(Math.cos(a), 0, -Math.sin(a)); u3.set(-Math.sin(a) * Math.sin(el), Math.cos(el), -Math.cos(a) * Math.sin(el));
       for (let i = 0; i < pts.length; i++) { tmp.copy(pts[i]).sub(tg); const z = tmp.dot(f3) + d; if (z < 1) return null; x = Math.max(x, Math.abs(tmp.dot(r3)) / (z * th)); const y = tmp.dot(u3) / (z * tv); lo = Math.min(lo, y); hi = Math.max(hi, y); if (!k) { l0 = Math.min(l0, y); h0 = Math.max(h0, y); } }
     }
-    const s = (l0 + h0) / 2; return { x, s, near: (h0 - l0) / 2, far: Math.max(hi - s, s - lo) };
+    const s = (l0 + h0) / 2; return { x, lo, hi, s, near: (h0 - l0) / 2 };
   }
   /* the chips laid over the top of the stage get their own room */
   const hud = canvas.parentNode && canvas.parentNode.querySelector ? canvas.parentNode.querySelector(".v3d__hud") : null, inset = () => hud && canvas.clientHeight ? clamp((hud.offsetHeight + 8) / canvas.clientHeight, 0, 0.16) : 0;
   function fitTo(aspect) {
     const t = inset();
     const el = aspect < 1.35 ? baseEl + 0.14 : aspect > 2 ? baseEl - 0.07 : baseEl, mx = aspect < 1.35 ? 1.1 * (v.cam.crop || 1) : 0.985, my = 0.945 * (1 - t) * (aspect < 1.35 && v.cam.tall || 1); let a = env.S * 0.3, b = env.S * 14, B = null;
-    for (let i = 0; i < 26; i++) { const m = (a + b) / 2, q = bounds(m, el, aspect); if (q && q.x <= mx && q.near <= my && q.far <= 1.03 * (1 - t * 0.6)) { b = m; B = q; } else a = m; }
-    return { d: b, el, shift: B ? B.s + t : 0 };
+    for (let i = 0; i < 26; i++) { const m = (a + b) / 2, q = bounds(m, el, aspect); if (q && q.x <= mx && q.near <= my && q.hi - q.lo <= 2.015 - 1.2 * t) { b = m; B = q; } else a = m; }
+    /* centered in the free room, but never so low that the sway takes the near edge out of the picture */
+    return { d: b, el, shift: B ? clamp(B.s + t, B.hi - 1.03 + 1.2 * t, B.lo + 0.985) : 0 };
   }
   const lens = (w, h, s) => { cam.aspect = w / h; cam.setViewOffset(w, h, 0, -s * h / 2, w, h); };
   /* the haze is set from where the camera ends up, not from the venue's size alone */
