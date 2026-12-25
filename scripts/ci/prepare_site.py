@@ -6,8 +6,8 @@ job is on its own -- if one fails, it is reported and the site still goes out
 with everything else.
 
   stamp    every page asks for its scripts and styles with ?v=<hash of those
-           files>, so a browser never pairs a new page with an old script (it
-           used to be edited by hand on every page, and was forgotten once)
+           files>, so a browser never pairs a new page with an old script. A
+           tag that comes without a version gets one, so none can be forgotten
   sitemap  the dates search engines read: pages that carry forecasts, props or
            the record changed today; the rest keep the date in the file
   log      every graded call of every sport in one file, for the record page's
@@ -41,13 +41,14 @@ def pages():
 
 def stamp():
     h = hashlib.sha1()
-    for p in sorted(glob.glob(os.path.join(SITE, "assets", "*.*")) + glob.glob(os.path.join(SITE, "atlas", "*.js"))):
+    for p in sorted(glob.glob(os.path.join(SITE, "assets", "*.*")) + glob.glob(os.path.join(SITE, "atlas", "*.js"))) + [os.path.join(SITE, "pro", "gate.js")]:
         with open(p, "rb") as f:
             h.update(f.read())
     v, n = h.hexdigest()[:8], 0
+    ours = re.compile(r'((?:src|href)="(?:[^":?]*/)?(?:assets/[^"/?]+|atlas|gate)\.(?:js|css))(?:\?v=\w+)?"')     # with or without a version already
     for p in pages():
         s = read(p)
-        t = re.sub(r'((?:src|href)="[^"?]*(?:assets/|atlas\.)[^"?]*\?v=)[0-9A-Za-z]+', r"\g<1>" + v, s)
+        t = ours.sub(r'\g<1>?v=' + v + '"', s)
         if t != s:
             write(p, t)
             n += 1
