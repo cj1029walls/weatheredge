@@ -62,7 +62,8 @@
       var lv = function (k) { return cu.filter(function (x) { return (x.edge || {}).level === k; }).length; }, sv = lv("severe"), el = lv("elevated");
       r.sub = !c.length ? "Inside the forecast window" : !cu.length ? "Every game has kicked off" :
         (cu.length < c.length ? cu.length + " still to play" : roofs(cu.filter(function (x) { return x.dome; }).length)) + " · " +
-        (sv || el ? [sv ? sv + " severe" : "", el ? el + " where weather matters" : ""].filter(Boolean).join(", ") : "no big weather yet");
+        (sv || el ? [sv ? sv + " severe" : "", el ? el + " where weather matters" : ""].filter(Boolean).join(", ") :
+          "next kickoff " + F.kickoff(cu.slice().sort(function (a, b) { return String(a.sortTime).localeCompare(String(b.sortTime)); })[0], "today"));
       r.idle = !c.length;
       r.fresh = { built: w.generated, stale: w.stale, status: w.status, maxAgeH: 30 };
     } else if (k === "pga") {

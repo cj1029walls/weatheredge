@@ -49,7 +49,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function post(label, title, lines) { out.push({ label: label, text: [title.toUpperCase()].concat(lines.filter(Boolean)).join("\n\n") }); }
   function clock(t) { return String(t || "").replace(":00 ", " "); }                         // "1:00 PM ET" -> "1 PM ET"
-  function when(g) { return String(g.day || "").split(" ")[0] + " " + clock(g.time); }
+  function when(g) { return clock(F.kickoff(g)); }
   function price(p) { return D.validOdds(p) ? " (" + D.odds(p) + ")" : ""; }
   function name(k, g) { var n = k === "nfl" ? F.nfl.name : String; return n(g.away) + " " + F.vs(g, true) + " " + n(g.home); }
   function teams(k, game) {                   // "MIL @ LAD" -> "Brewers at Dodgers"

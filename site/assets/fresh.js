@@ -53,7 +53,8 @@
 
   function pad(n) { return (n < 10 ? "0" : "") + n; }
 
-  function todayET() { var p = et(new Date()); return p.y + "-" + pad(p.mo) + "-" + pad(p.d); }
+  function dateET(t) { var p = et(t); return p.y + "-" + pad(p.mo) + "-" + pad(p.d); }
+  function todayET() { return dateET(new Date()); }
 
   function clock(p) {
     var h12 = p.h % 12 || 12;
@@ -63,9 +64,8 @@
   /* 7:31 PM ET  |  Sun 9:53 AM ET (when not today) */
   function fmt(t, forceDay) {
     if (!t) return "";
-    var p = et(t), today = todayET();
-    var same = (p.y + "-" + pad(p.mo) + "-" + pad(p.d)) === today;
-    return (forceDay || !same ? p.wd + " " : "") + clock(p);
+    var p = et(t);
+    return (forceDay || dateET(t) !== todayET() ? p.wd + " " : "") + clock(p);
   }
 
   function ago(h) {
@@ -156,6 +156,6 @@
     el.innerHTML = "<div><b>" + esc(title) + "</b>" + (body ? " " + esc(body) : "") + "</div>";
   }
 
-  window.RadarFresh = { parseET: parseET, fmt: fmt, todayET: todayET, dayLabel: dayLabel,
+  window.RadarFresh = { parseET: parseET, fmt: fmt, todayET: todayET, dateET: dateET, dayLabel: dayLabel,
                         ago: ago, assess: assess, render: render, banner: banner };
 })();

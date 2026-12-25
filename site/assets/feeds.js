@@ -3,7 +3,7 @@
  *
  * Each sport exposes:
  *   F.<sport>.url / F.<sport>.proUrl     where its feeds live (always the live site root)
- *   F.<sport>.watch(data)                weather-watch items, most severe first
+ *   F.<sport>.watch(data)                weather-watch items, biggest first
  *   F.<sport>.picks(pro, extra)          its prop board, ranked — [0] is the free #1
  *   F.<sport>.record(rec)                headline record numbers
  * Items share one shape so any page can list them together.
@@ -91,6 +91,21 @@
       return isNum(r[1]) && r[1] <= -3 ? D.impact(r[0], r[1]) :
         '<div class="imp"><span class="k">' + D.esc(r[0]) + '</span><span class="small dim" style="grid-column:span 2">' + D.esc(r[2] || "No real change") + "</span></div>";
     }).join("");
+  }
+  function startOf(g) { return /T/.test(g.sortTime || g.kick || "") ? cfbStart(g) : nflStart(g); }
+  /* "Sun 1:00 PM ET". Bowls are listed more than a week ahead, where a bare weekday
+     reads as this week's, so the date joins it: "Fri Jan 1, 8:00 PM ET". today: the
+     word for a game being played today, where the page wants one. */
+  function kickoff(g, today) {
+    var n = D.daysOut(startOf(g)), day = String(g.day || "");
+    return (today && n === 0 ? today + " " : isNum(n) && n < 6 ? day.split(" ")[0] + " " : day ? day + ", " : "") + (g.time || "");
+  }
+  /* A game's place on the watch list: how severe the forecast reads, plus what
+     weather like it has done to passing and scoring, less a little for each day
+     still to go, since a far-off forecast is the one most likely to change. */
+  function weight(g, R) {
+    var big = Math.max(-(passFx(g) || 0), -((g.fx || {}).pts || 0), 0);
+    return R[0].sev + R.length * 0.1 + Math.min(big, 24) / 6 - Math.max(D.daysOut(startOf(g)) || 0, 0) * 0.3;
   }
   /* Reasons a game is worth watching for weather (both leagues). Heat on its own
      has not moved scoring in either; neither has cold without wind in the NFL. */
@@ -225,7 +240,7 @@
       var R = footballReasons(g, 12);
       if (!R.length) return;
       var top = R[0];
-      out.push({ sport: "nfl", id: g.id, game: pairing(g), when: (g.day ? g.day.split(" ")[0] + " " : "") + g.time, sev: top.sev + R.length * 0.1,
+      out.push({ sport: "nfl", id: g.id, game: pairing(g), when: kickoff(g, "Today"), sev: weight(g, R),
         icon: top.icon, tone: top.tone, title: top.title, sub: top.sub, also: R.slice(1).map(function (r) { return r.short; }) });
     });
     out.sort(function (a, b) { return b.sev - a.sev; });
@@ -275,7 +290,7 @@
       if (!R.length && lv && lv[2] >= 3) R.push({ sev: lv[2], icon: D.wx("warn"), tone: lv[1], title: lv[0], sub: fxTxt(g) ? "A forecast like this has meant " + fxTxt(g) + "." : "The forecast here is strong enough to move this game's numbers.", short: lv[0].toLowerCase() });
       if (!R.length) return;
       var top = R[0];
-      out.push({ sport: "cfb", id: g.id, game: pairing(g), when: String(g.day || "").split(" ")[0] + " " + g.time, sev: top.sev + (g.p4 ? 0.5 : 0) + R.length * 0.1,
+      out.push({ sport: "cfb", id: g.id, game: pairing(g), when: kickoff(g, "Today"), sev: weight(g, R) + (g.p4 ? 0.5 : 0),
         icon: top.icon, tone: top.tone, title: top.title, sub: top.sub, also: R.slice(1).map(function (r) { return r.short; }), p4: g.p4 });
     });
     out.sort(function (a, b) { return b.sev - a.sev; });
@@ -358,6 +373,6 @@
       axis: fieldAxis, delayOf: delayOf, phase: cfbPhase, week: cfbWeek },
     pga: { url: "/pga/data.json", proUrl: "/pro/pga.json", recUrl: "/pro/pga_record.json", watch: pgaWatch, picks: pgaPicks },
     nascar: { url: "/nascar/data.json", proUrl: "/pro/nascar.json", recUrl: "/pro/nascar_record.json", watch: nascarWatch, picks: nascarPicks },
-    cap: cap, etHHMM: etHHMM, vs: vs, pairing: pairing, wetWord: wetWord, wetPct: wetPct, gusty: gusty, windFrom: windFrom, windEnd: windEnd, windCap: windCap, weekKey: weekKey, fxTxt: fxTxt, fxTile: fxTile, fxBars: fxBars
+    cap: cap, etHHMM: etHHMM, vs: vs, pairing: pairing, kickoff: kickoff, wetWord: wetWord, wetPct: wetPct, gusty: gusty, windFrom: windFrom, windEnd: windEnd, windCap: windCap, weekKey: weekKey, fxTxt: fxTxt, fxTile: fxTile, fxBars: fxBars
   };
 })();

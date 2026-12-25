@@ -694,6 +694,10 @@
     var d = window.RadarFresh.parseET(String(day || "").slice(0, 10) + " " + h + ":" + t[2]);
     return d ? d.getTime() : null;
   }
+  /* calendar days from today to a start, both Eastern: 0 is today, null when the start isn't known */
+  function daysOut(start) {
+    return isNum(start) && window.RadarFresh ? Math.round((Date.parse(window.RadarFresh.dateET(new Date(start))) - Date.parse(todayET())) / 864e5) : null;
+  }
   /* where an event stands: pre (or start unknown) · live · done. hours = how
      long one usually runs. */
   function phase(start, hours) {
@@ -843,7 +847,7 @@
     get: get, IC: IC, wx: wx, emo: emo, sky: sky, SPORTS: SPORTS, sport: sport, season: season, between: between, trackSVG: trackSVG, shell: shell, gate: gate, lockbar: lockbar, fakeRows: fakeRows,
     fresh: fresh, banner: banner, sheet: { open: openSheet, close: closeSheet }, hashParam: hashParam, setHash: setHash,
     hourly: hourly, rainCls: rainCls, compass: compass, parkWind: parkWind, parkWindBig: parkWindBig, fieldWindBig: fieldWindBig, fieldWind: fieldWind, compassWind: compassWind,
-    impact: impact, tabs: tabs, longDate: longDate, shortDate: shortDate, ordinal: ordinal, todayET: todayET, etParts: etParts, etMs: etMs, phase: phase, phaseChip: phaseChip, PHASE: PHASE, compassWord: compassWord,
+    impact: impact, tabs: tabs, longDate: longDate, shortDate: shortDate, ordinal: ordinal, todayET: todayET, etParts: etParts, etMs: etMs, daysOut: daysOut, phase: phase, phaseChip: phaseChip, PHASE: PHASE, compassWord: compassWord,
     view3d: view3d, stage3d: stage3d, btn3d: btn3d, auto3d: auto3d, hasGL: hasGL, load3d: load3d
   };
 })();
