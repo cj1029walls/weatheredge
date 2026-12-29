@@ -124,14 +124,14 @@ document.addEventListener("DOMContentLoaded", function () {
     if (p) post(title.replace(" free", " · free"), title, [p.player + ", " + p.market.toLowerCase(), ev.name, isNum(p.chance) ? "Our chance: " + D.pct(p.chance, 0) : "", p.why]);
   }
 
-  /* ---- graded results: the last slate, hits and misses alike, then the season */
+  /* ---- graded results: the last slate, every hit and every miss so the list adds up to its headline, then the season */
   function wl(n) { var w = n.filter(function (l) { return l.hit; }).length; return w + "–" + (n.length - w); }
   function mark(l) { return (l.hit ? "Hit: " : "Missed: ") + F.nfl.name(String(l.who).replace(/\s*\([A-Z]{2,3}\)/, "")); }     // a bare "PHI" becomes Eagles
   function lastWeek(k, rec, pro) {
     var r = rec && (rec.recent || [])[0], w = r && +String(r.week).split("-w")[1], now = pro && +pro.week;
     if (!r || !D.sport(k).season.on || !(w === now || now - w === 1) || !(r.leans || []).length) return;
     var bowls = k !== "nfl" && w === 99, wk = F.weekKey(r.week, k === "nfl").split(" · ")[1];
-    post(D.sport(k).name + (bowls ? " · bowl calls so far" : " · last week's calls"), (bowls ? "Bowl calls so far" : (k === "nfl" ? "NFL " : "College football ") + wk + " calls") + ": " + wl(r.leans), r.leans.slice(0, 12).map(function (l) {
+    post(D.sport(k).name + (bowls ? " · bowl calls so far" : " · last week's calls"), (bowls ? "Bowl calls so far" : (k === "nfl" ? "NFL " : "College football ") + wk + " calls") + ": " + wl(r.leans), r.leans.map(function (l) {
       if (k === "nfl" && F.nfl.kinds[l.k] === "Game total") l = Object.assign({}, l, { who: teams(k, l.game), prop: "" });     // a game total belongs to the game, not a team
       return k === "nfl" ? mark(l) + " " + String(l.side).toLowerCase() + " " + l.line + (l.prop ? " " + l.prop : "") + (isNum(l.act) ? ", finished with " + l.act : "")
         : mark(l) + (l.side === "FADE" ? " held down" : "'s run game") + (l.act ? ", " + D.fixed(l.act.ypc, 1) + " a carry" : "");
@@ -141,7 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var r = rec && (rec.recent || [])[0];
     if (!r || !(r.leans || []).length || (Date.now() - Date.parse(r.date + "T12:00:00Z")) > 8 * 864e5) return;
     var ls = r.leans.filter(function (l) { return l.side !== "FADE"; });
-    post(sport + " · last event", r[key] + " targets: " + wl(ls), [bar].concat(ls.slice(0, 12).map(function (l) { return mark(l) + (l.pos ? ", " + (l.pos === 1 ? "won" : D.ordinal(l.pos)) : ""); })));
+    post(sport + " · last event", r[key] + " targets: " + wl(ls), [bar].concat(ls.map(function (l) { return mark(l) + (l.pos ? ", " + (l.pos === 1 ? "won" : D.ordinal(l.pos)) : ""); })));
   }
   function season(all) {
     var lab = { mlb: "MLB top home run pick", nfl: "NFL weather calls", cfb: "College football rushing calls", pga: "Golf, top-20 finish", nascar: "NASCAR, top-10 finish" };
